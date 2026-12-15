@@ -472,16 +472,20 @@ final class DemoTests: XCTestCase {
             _ document: WidgetDocument, family: WidgetFamily, width: CGFloat, height: CGFloat, name: String
         ) throws {
             let widget = DynamicWidget(document: document, now: date)
-            let renderer = ImageRenderer(
-                content: DynamicWidgetView(widget: widget, date: date, family: family)
-                    .frame(width: width, height: height, alignment: .topLeading)
-            )
-            renderer.scale = 3
-            let image = try XCTUnwrap(renderer.uiImage)
-            let data = try XCTUnwrap(image.pngData())
-            let path = snapshots.appending(path: name)
-            try data.write(to: path, options: .atomic)
-            print("WIDGET_SNAPSHOT_PATH=\(path.path)")
+            for (appearance, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
+                let renderer = ImageRenderer(
+                    content: DynamicWidgetView(widget: widget, date: date, family: family)
+                        .environment(\.colorScheme, scheme)
+                        .frame(width: width, height: height, alignment: .topLeading)
+                )
+                renderer.scale = 3
+                let image = try XCTUnwrap(renderer.uiImage)
+                let data = try XCTUnwrap(image.pngData())
+                let filename = name.replacingOccurrences(of: ".png", with: "-\(appearance)-v2.png")
+                let path = snapshots.appending(path: filename)
+                try data.write(to: path, options: .atomic)
+                print("WIDGET_SNAPSHOT_PATH=\(path.path)")
+            }
         }
 
         let subway = try loadProgram("subway")
