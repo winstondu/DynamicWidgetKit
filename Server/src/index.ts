@@ -6,6 +6,7 @@ interface Env {
 interface ProgramRow {
   programKey: string;
   revision: number;
+  kitVersion: number;
   digest: string;
   metadata: string;
 }
@@ -55,26 +56,38 @@ function decodeCursor(value: string | null): number {
 async function catalog(request: Request, query: URLSearchParams, db: D1Database): Promise<Response> {
   const limit = query.get("limit") ?? "2";
   const offset = decodeCursor(query.get("cursor"));
+  const kit = query.get("kit");
   if (!/^([1-9]|[1-4][0-9]|50)$/.test(limit) || query.getAll("limit").length > 1) {
     return error(400, "Use a limit between 1 and 50.");
   }
   if (!Number.isFinite(offset) || query.getAll("cursor").length > 1) {
     return error(400, "Invalid cursor.");
   }
+  if (kit !== null && (!/^[1-9][0-9]*$/.test(kit) || !Number.isSafeInteger(Number(kit))
+                      || query.getAll("kit").length > 1)) {
+    return error(400, "Use a positive integer kit version.");
+  }
 
-  // Keep the count and page on one database snapshot, including for an empty catalog.
+  // With a kit version, each program's newest revision for exactly that version; programs without
+  // one are absent. Without it, each program's newest revision. Keep the count and page on one
+  // database snapshot, including for an empty catalog.
+  const filter = kit === null ? "" : "kit_version = ?1 AND";
   const [count, page] = await db.batch<{ total: number } | ProgramRow>([
-    db.prepare("SELECT COUNT(DISTINCT program_key) AS total FROM programs"),
+    db.prepare(`SELECT COUNT(DISTINCT program_key) AS total FROM programs WHERE ${filter} 1`)
+      .bind(...(kit === null ? [] : [Number(kit)])),
     db.prepare(`
-      SELECT program_key AS programKey, revision, digest, metadata
+      SELECT program_key AS programKey, revision, kit_version AS kitVersion, digest, metadata
       FROM programs AS p
-      WHERE revision = (SELECT MAX(revision) FROM programs WHERE program_key = p.program_key)
-      ORDER BY sort_order, program_key LIMIT ? OFFSET ?
-    `).bind(Number(limit), offset),
+      WHERE ${filter} revision = (
+        SELECT MAX(revision) FROM programs WHERE ${filter} program_key = p.program_key
+      )
+      ORDER BY sort_order, program_key LIMIT ?2 OFFSET ?3
+    `).bind(kit === null ? null : Number(kit), Number(limit), offset),
   ]);
   const { total } = count.results[0] as { total: number };
-  const items = (page.results as ProgramRow[]).map(({ metadata, ...item }) => ({
-    ...item, ...JSON.parse(metadata),
+  // The column is authoritative for kitVersion; metadata holds the rest of the manifest.
+  const items = (page.results as ProgramRow[]).map(({ metadata, kitVersion, ...item }) => ({
+    ...item, ...JSON.parse(metadata), kitVersion,
   }));
   const end = offset + items.length;
   const body = JSON.stringify({

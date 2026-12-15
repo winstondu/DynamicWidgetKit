@@ -71,7 +71,10 @@ struct CatalogTests {
         let (_, item) = try listing(counter)
         let page = try pageData([item])
         let catalog = try stubCatalog { request in
-            guard request.url?.path() == "/v1/programs" else { return (404, [:], Data()) }
+            guard let url = request.url, url.path() == "/v1/programs" else { return (404, [:], Data()) }
+            let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+            guard query.filter({ $0.name == "kit" }).map(\.value) == [String(WidgetProgram.kitVersion)],
+                  query.contains(URLQueryItem(name: "limit", value: "2")) else { return (400, [:], Data()) }
             if request.value(forHTTPHeaderField: "If-None-Match") == "\"v1\"" { return (304, [:], Data()) }
             return (200, ["ETag": "\"v1\""], page)
         }
@@ -88,10 +91,16 @@ struct CatalogTests {
         badDigest["digest"] = "xyz"
         var badKey = item
         badKey["programKey"] = "Not Valid"
+        var otherKit = item
+        otherKit["kitVersion"] = WidgetProgram.kitVersion + 1
+        var noKit = item
+        noKit.removeValue(forKey: "kitVersion")
         let pages = [
             try pageData([item, item]),
             try pageData([badDigest]),
             try pageData([badKey]),
+            try pageData([otherKit]),
+            try pageData([noKit]),
             try pageData([item], total: 0),
             Data("not json".utf8)
         ]
@@ -111,7 +120,9 @@ struct CatalogTests {
         #expect(throws: WidgetError.download("digest mismatch")) {
             try WidgetCatalog.verify(bundle + Data(" ".utf8), for: item)
         }
-        for (field, value) in [("title", "Other"), ("families", ["small"]), ("permissions", ["location"])] as [(String, Any)] {
+        let fields: [(String, Any)] = [("title", "Other"), ("families", ["small"]), ("permissions", ["location"]),
+                                       ("kitVersion", WidgetProgram.kitVersion + 1)]
+        for (field, value) in fields {
             var changed = json
             changed[field] = value
             let item = try catalogItem(changed)

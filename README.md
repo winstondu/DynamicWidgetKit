@@ -48,9 +48,11 @@ The demo doesn't bundle its example widgets. The app and the Console widget
 load them at runtime from the catalog server at
 `https://dynamicwidgetkit.winstondu.com`, set as `Demo.origin` in
 `Examples/WidgetDemo/Shared/Services.swift`. The server is the Cloudflare
-Worker in [Server](Server). It lists programs at `GET /v1/programs` and serves
-each immutable bundle at `/v1/programs/{programKey}/revisions/{revision}`.
-`WidgetCatalog` checks each download's digest before installing it.
+Worker in [Server](Server). It lists programs at `GET /v1/programs?kit={kitVersion}`
+and serves each immutable bundle at `/v1/programs/{programKey}/revisions/{revision}`.
+`WidgetCatalog` sends this build's kit version, so the demo lists only the
+newest revision of each program written for it, and checks each download's
+digest before installing it.
 
 The bundles are built from the sources in [Examples/Programs](Examples/Programs)
 when the catalog is published, so a change to a program shows up in the demo
@@ -58,11 +60,9 @@ only after the catalog is republished with a new revision. `WidgetCatalog`
 accepts only HTTPS origins. To test against your own catalog, deploy the Worker
 (see [Server](Server)) and point `Demo.origin` at its HTTPS URL.
 
-This build renders only library version 3 (see [Download format](#download-format)).
-Bundles published for library version 2 do not install or render; they need to
-be republished as new revisions. The examples are at counter revision 4, travel
-revision 3 and subway revision 5, and the demo shows them only once the catalog
-serves those revisions.
+This build is kit version 3 (see [Kit version](#kit-version)). The examples are
+at counter revision 4, travel revision 3 and subway revision 5, all for kit
+version 3, and the demo shows them only once the catalog serves those revisions.
 
 ## Targets
 
@@ -91,7 +91,8 @@ concurrency checks.
    bundle's initializer, so `ExecuteWidgetAction` can find the host with
    `WidgetHost.current()`.
 3. **Install programs.** `WidgetCatalog(origin:)` lists a catalog with
-   `page(cursor:limit:ifNoneMatch:)` and downloads and verifies a bundle with
+   `page(cursor:limit:ifNoneMatch:)`, which asks for the newest revision of
+   each program for this build's kit version, and downloads and verifies a bundle with
    `program(for:)`. Pass the result to `host.install(_:digest:)`. Installing
    validates the program, rejects it if it asks for a capability the host does
    not have or names a script function that `actions.js` does not define, and
@@ -158,8 +159,7 @@ Each program is an immutable JSON bundle:
   "permissions": [],
   "network": [],
   "families": ["small", "medium", "large"],
-  "libraryVersion": 3,
-  "languageVersion": "1.3",
+  "kitVersion": 3,
   "files": {
     "layout.openui": "$count = 0\n...",
     "actions.js": "",
@@ -172,10 +172,38 @@ Each program is an immutable JSON bundle:
 - `network` lists the exact lowercase hosts that `fetch` may reach.
 - `refresh` (optional) names the `actions.js` function the host runs on a
   timeline reload.
-- `libraryVersion` must be `3` and `languageVersion` must be `"1.3"`.
+- `kitVersion` must be `3`, the kit version of this build (see below).
 
 The sources are under `Examples/Programs/<key>/` as `program.json`,
 `layout.openui`, `actions.js` and `state.json`.
+
+### Kit version
+
+`kitVersion` names the build of DynamicWidgetKit a program is written for: its
+component library, its OpenUILang version (the kit pins one), its JavaScript
+context and this bundle format. `WidgetProgram.kitVersion` is the version a
+build runs, currently `3`; it continues the numbering of the former
+`libraryVersion` field, which together with `languageVersion` it replaces. A
+program runs only when its `kitVersion` equals the build's; any other value is
+rejected as `unsupportedProgram("kit version")`. Programs stored by earlier
+builds, which carry `libraryVersion` instead, still decode with that number as
+their kit version, so their documents stay listed: `libraryVersion: 3` programs
+run as kit version 3, and older ones render the error card until a newer
+revision replaces them.
+
+The catalog keeps revisions for every kit version. `WidgetCatalog` asks for
+`GET /v1/programs?kit=3`, which lists for each program only its newest revision
+published for exactly that version and omits programs that have none.
+
+When a change to the kit is not compatible with existing programs, increment
+`WidgetProgram.kitVersion`, then publish a new revision of each program with
+the new `kitVersion`. Revisions stay unique per program across kit versions, so
+the new revision takes the next number. Clients of the old build keep receiving
+the newest revision for their version; a fix for them is published as another
+revision with the old `kitVersion`. An installed document from an older kit
+version updates when its program has a revision for the new version with a
+higher number; an installed document never moves to a lower revision, so after
+such a fix also publish the new version's program again as a higher revision.
 
 ## Layouts
 
@@ -188,7 +216,7 @@ from `root`; an unused one is an error.
 Two read-only variables are injected: `$family` (`"small"`, `"medium"` or
 `"large"`) and `$now` (the Unix time in seconds of the entry being rendered).
 
-### Components (library version 3)
+### Components (kit version 3)
 
 Arguments are positional.
 

@@ -519,8 +519,7 @@ private struct ProgramManifest: Decodable {
     let network: [String]
     let families: [WidgetProgram.Family]
     let refresh: String?
-    let libraryVersion: Int
-    let languageVersion: String
+    let kitVersion: Int
 }
 
 /// Reads `Examples/Programs/<key>/`, bundled as the test resource folder `Programs`.
@@ -533,7 +532,7 @@ private func loadProgram(_ key: String, programKey: String? = nil) throws -> Wid
         programKey: programKey ?? manifest.programKey, revision: manifest.revision, title: manifest.title,
         summary: manifest.summary, permissions: manifest.permissions, network: manifest.network,
         families: manifest.families, refresh: manifest.refresh,
-        libraryVersion: manifest.libraryVersion, languageVersion: manifest.languageVersion,
+        kitVersion: manifest.kitVersion,
         files: .init(
             layout: try String(contentsOf: directory.appending(path: "layout.openui"), encoding: .utf8),
             actions: try String(contentsOf: directory.appending(path: "actions.js"), encoding: .utf8),

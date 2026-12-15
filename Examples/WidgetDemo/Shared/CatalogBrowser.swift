@@ -71,13 +71,17 @@ struct CatalogBrowser: Sendable {
     init(host: WidgetHost, origin: URL) throws {
         self.host = host
         self.catalog = try WidgetCatalog(origin: origin)
-        self.key = "catalog-v1-" + origin.absoluteString
+        // Cached pages hold `CatalogItem`s, whose fields follow the kit version. A record written by an
+        // earlier build under another key is never read; the browser starts from the first page again.
+        self.key = "catalog-kit\(WidgetProgram.kitVersion)-" + origin.absoluteString
     }
 
     func snapshot() throws -> Snapshot {
         let record = try read()
         var statuses: [String: Status] = [:]
         for item in record.page?.items ?? [] {
+            // Every listed item is for this build's kit version. An installed revision for another kit
+            // version, from an earlier build, does not run here, so an item with a newer revision updates it.
             let installed = try host.store.installedDocument(programKey: item.id)
             if let installed, installed.program.revision >= item.revision {
                 statuses[item.id] = .downloaded

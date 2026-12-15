@@ -433,8 +433,8 @@ import Testing
             return program
         }
         let cases: [(String, WidgetProgram)] = [
-            ("library version", program { $0.libraryVersion = 2 }),
-            ("language version", program { $0.languageVersion = "1.2" }),
+            ("kit version", program { $0.kitVersion = 2 }),
+            ("kit version", program { $0.kitVersion = WidgetProgram.kitVersion + 1 }),
             ("revision", program { $0.revision = 0 }),
             ("program key", program { $0.programKey = "" }),
             ("families", program { $0.families = [] }),
@@ -465,5 +465,46 @@ import Testing
             $0.families = [.large]
         }
         #expect(throws: Never.self) { try WidgetRuntime(program: valid) }
+    }
+
+    @Test func kitVersionRoundTripsUnderItsOwnKey() throws {
+        let program = testProgram(layout: "root = Widget([])")
+        let encoded = try JSONEncoder().encode(program)
+        let object = try #require(try JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+        #expect(object["kitVersion"] as? Int == WidgetProgram.kitVersion)
+        #expect(object["libraryVersion"] == nil)
+        #expect(object["languageVersion"] == nil)
+        #expect(try JSONDecoder().decode(WidgetProgram.self, from: encoded) == program)
+    }
+
+    /// A bundle stored by a build before the kit version still decodes, so its document lists,
+    /// and the runtime rejects it.
+    @Test func legacyBundleDecodesAndIsRejected() throws {
+        let legacy = Data("""
+            {"programKey": "old", "revision": 2, "title": "Old", "summary": "", "permissions": [],
+             "network": [], "families": ["small"], "libraryVersion": 2, "languageVersion": "1.2",
+             "files": {"layout.openui": "root = Widget([])", "actions.js": "", "state.json": {}}}
+            """.utf8)
+        let program = try JSONDecoder().decode(WidgetProgram.self, from: legacy)
+        #expect(program.kitVersion == 2)
+        #expect(program.refresh == nil)
+        #expect(program.families == [.small])
+        #expect(throws: WidgetError.unsupportedProgram("kit version")) { try WidgetRuntime(program: program) }
+
+        let reencoded = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(program)) as? [String: Any])
+        #expect(reencoded["kitVersion"] as? Int == 2)
+        #expect(reencoded["libraryVersion"] == nil)
+        // The store's revision-conflict check compares decoded programs, so a legacy program must equal its re-encoding.
+        #expect(try JSONDecoder().decode(WidgetProgram.self, from: JSONEncoder().encode(program)) == program)
+
+        // Bundles from earlier version-3 builds carry `libraryVersion: 3` and run as kit version 3.
+        let three = Data(String(decoding: legacy, as: UTF8.self).replacingOccurrences(of: "\"libraryVersion\": 2", with: "\"libraryVersion\": 3")
+            .replacingOccurrences(of: "\"1.2\"", with: "\"1.3\"").utf8)
+        let current = try JSONDecoder().decode(WidgetProgram.self, from: three)
+        #expect(current.kitVersion == WidgetProgram.kitVersion)
+        #expect(throws: Never.self) { try WidgetRuntime(program: current) }
+
+        let neither = Data(String(decoding: legacy, as: UTF8.self).replacingOccurrences(of: "\"libraryVersion\": 2,", with: "").utf8)
+        #expect(throws: DecodingError.self) { try JSONDecoder().decode(WidgetProgram.self, from: neither) }
     }
 }

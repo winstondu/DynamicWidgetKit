@@ -1,7 +1,7 @@
 import Foundation
 import OpenUILang
 
-/// The version-3 component library (`WidgetProgram.libraryVersion`), its `@Execute` action and its
+/// The component library of kit version 3 (`WidgetProgram.kitVersion`), its `@Execute` action and its
 /// host formatting functions.
 enum ComponentLibrary {
     struct Param: Sendable {

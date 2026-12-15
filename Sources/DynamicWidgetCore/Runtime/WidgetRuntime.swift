@@ -81,8 +81,7 @@ public struct WidgetRuntime: Sendable {
     private static func validate(_ program: WidgetProgram) throws {
         func unique<T: Hashable>(_ values: [T]) -> Bool { Set(values).count == values.count }
         let checks: [(reason: String, passed: () throws -> Bool)] = [
-            ("library version", { program.libraryVersion == WidgetProgram.libraryVersion }),
-            ("language version", { program.languageVersion == WidgetProgram.languageVersion }),
+            ("kit version", { program.kitVersion == WidgetProgram.kitVersion }),
             ("revision", { program.revision > 0 }),
             ("program key", { !program.programKey.isEmpty }),
             ("families", { !program.families.isEmpty && unique(program.families) }),

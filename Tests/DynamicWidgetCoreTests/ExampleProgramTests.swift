@@ -9,7 +9,7 @@ import Testing
     @Test(arguments: keys) func loadsWithinLimitsAndRendersEveryFamily(key: String) throws {
         let program = try examples(key)
         #expect(program.programKey == key)
-        #expect(program.libraryVersion == WidgetProgram.libraryVersion)
+        #expect(program.kitVersion == WidgetProgram.kitVersion)
         #expect(try JSONEncoder().encode(program).count <= WidgetProgram.Limit.bundle)
         let runtime = try WidgetRuntime(program: program)
         #expect(program.families == WidgetProgram.Family.allCases)
@@ -200,8 +200,7 @@ private func examples(_ key: String) throws -> WidgetProgram {
         let network: [String]
         let families: [WidgetProgram.Family]
         let refresh: String?
-        let libraryVersion: Int
-        let languageVersion: String
+        let kitVersion: Int
     }
     let directory = URL(filePath: #filePath).deletingLastPathComponent()
         .appending(path: "../../Examples/Programs/\(key)", directoryHint: .isDirectory)
@@ -213,8 +212,7 @@ private func examples(_ key: String) throws -> WidgetProgram {
     return WidgetProgram(programKey: manifest.programKey, revision: manifest.revision, title: manifest.title,
                          summary: manifest.summary, permissions: manifest.permissions, network: manifest.network,
                          families: manifest.families, refresh: manifest.refresh,
-                         libraryVersion: manifest.libraryVersion, languageVersion: manifest.languageVersion,
-                         files: files)
+                         kitVersion: manifest.kitVersion, files: files)
 }
 
 private extension WidgetNode {

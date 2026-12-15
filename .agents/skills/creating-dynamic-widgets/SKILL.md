@@ -13,13 +13,13 @@ Start by copying the closest example in `Examples/Programs/`: `counter` (built-i
 
 `Examples/Programs/<key>/` holds `program.json` and `layout.openui`, `actions.js`, `state.json`.
 
-- **Manifest:** `programKey` (matches the directory, `^[a-z0-9_-]+$`), `revision`, `title`, `summary`, `families`, `permissions` (capability names such as `"location"`; the host must provide each one or install fails), `network` (exact lowercase hosts), `libraryVersion: 3`, `languageVersion: "1.3"`, and an optional `refresh` (a JS function name).
+- **Manifest:** `programKey` (matches the directory, `^[a-z0-9_-]+$`), `revision`, `title`, `summary`, `families`, `permissions` (capability names such as `"location"`; the host must provide each one or install fails), `network` (exact lowercase hosts), `kitVersion: 3` (`WidgetProgram.kitVersion`: the component library, OpenUILang version, JS context and bundle format the program is written for; the runtime rejects any other value), and an optional `refresh` (a JS function name). There is no `libraryVersion` or `languageVersion`.
 - **State:** declare every persisted key in the layout as `$key = <default>` and in `state.json`; keep both defaults equal (`@Reset` uses the layout's). `state.json` cannot add keys. Never declare `$family` or `$now`.
 - **Limits:** layout 32 KiB UTF-8, JS 128 KiB UTF-8, encoded state 64 KiB, and encoded program/download bundle 256 KiB.
 
 ## 2. Layout
 
-Primitives (library version 3, positional arguments; signatures in `Sources/DynamicWidgetCore/Runtime/ComponentLibrary.swift`):
+Primitives (kit version 3, positional arguments; signatures in `Sources/DynamicWidgetCore/Runtime/ComponentLibrary.swift`):
 
 ```
 Widget(children, spacing?, align?, style?)          root, a vertical stack
@@ -67,6 +67,7 @@ Branch per size on `$family` (`$now` is Unix seconds of the entry). Make medium 
 
 ## 5. Version and publish
 
-- Published bytes are immutable. Any change to a published bundle means `revision + 1`, keeping every old state key compatible, or installed widgets stay on the old revision. Library version 2 bundles do not load; republish them as new revisions with `libraryVersion: 3`.
+- Published bytes are immutable. Any change to a published bundle means `revision + 1`, keeping every old state key compatible, or installed widgets stay on the old revision. Revision numbers are unique per program across kit versions.
+- The catalog lists, for `GET /v1/programs?kit=N`, each program's newest revision with exactly `kitVersion: N`; apps send their build's kit version. When `WidgetProgram.kitVersion` changes, port each program and publish it as a new revision with the new `kitVersion` (its D1 row carries `kit_version`). Old apps keep receiving the newest revision for their version; publish fixes for them as further revisions with the old `kitVersion`, then republish the newest kit version's program as a higher revision too: an installed document never moves to a lower revision, so an updated app could not replace an old-kit revision numbered above its own. Bundles for older kit versions do not load in a newer build.
 - `npm --prefix Server test` runs TypeScript checks and Node tests; update the revisions pinned in `Server/test/catalog.test.mjs`. `npm --prefix Server run seed:sql` writes `.wrangler/seed.sql` and bundle files under `.wrangler/bundles/<key>/<revision>/<sha256>.json`; it computes each digest but does not print it.
 - Publish **only the new revision**: upload that one R2 object, then insert its D1 row. Don't run the full remote seed, which re-uploads each current bundle and upserts catalog rows. Then check that the API digest, the download hash, the 304 response and the website source tabs match.

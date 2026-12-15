@@ -241,4 +241,26 @@ private func install(_ store: WidgetStore, _ program: WidgetProgram = program(),
         try connection.execute("PRAGMA user_version = 3")
         #expect(throws: WidgetError.newerStorage) { try self.store() }
     }
+
+    /// A document installed by a build before the kit version stores its program with `libraryVersion`.
+    /// It still lists, and a newer revision for this build's kit version updates it in place.
+    @Test func legacyDocumentListsAndUpdates() throws {
+        let document = try install(try store())
+        let legacy = Data("""
+            {"programKey": "test", "revision": 1, "title": "Counter", "summary": "", "permissions": [],
+             "network": [], "families": ["small", "medium", "large"], "libraryVersion": 2,
+             "languageVersion": "1.2", "files": {"layout.openui": "root = Widget([])", "actions.js": "",
+             "state.json": {}}}
+            """.utf8)
+        let connection = try SQLiteConnection(url: url)
+        _ = try connection.execute("UPDATE revisions SET program = ? WHERE program_key = 'test'", [.blob(legacy)])
+
+        let listed = try #require(try store().documents().first)
+        #expect(listed.id == document.id && listed.program.kitVersion == 2 && listed.state == defaults)
+        #expect(try store().installedDocument(programKey: "test")?.program.revision == 1)
+
+        let updated = try store().install(program(2), digest: "two", defaults: defaults) { $0 }
+        #expect(updated.id == document.id && updated.program.kitVersion == WidgetProgram.kitVersion)
+        #expect(updated.state == defaults)
+    }
 }

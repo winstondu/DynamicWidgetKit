@@ -12,8 +12,8 @@ public struct CatalogItem: Codable, Hashable, Sendable, Identifiable {
     public let network: [String]
     public let families: [String]
     public let refresh: String?
-    public let libraryVersion: Int
-    public let languageVersion: String
+    /// The kit version the revision is written for: always `WidgetProgram.kitVersion` in a validated page.
+    public let kitVersion: Int
     /// Lowercase hexadecimal SHA-256 of the bundle.
     public let digest: String
     public var id: String { programKey }
@@ -26,7 +26,9 @@ public struct CatalogPage: Codable, Hashable, Sendable {
     public let total: Int
 }
 
-/// A client for a catalog server: `GET v1/programs` pages and `GET v1/programs/<key>/revisions/<n>` bundles.
+/// A client for a catalog server: `GET v1/programs?kit=<n>` pages and `GET v1/programs/<key>/revisions/<n>` bundles.
+///
+/// Pages ask for `WidgetProgram.kitVersion`, so they list each program's newest revision for this build.
 public struct WidgetCatalog: Sendable {
     private let endpoint: URL
     private let session: URLSession
@@ -44,10 +46,12 @@ public struct WidgetCatalog: Sendable {
         }
     }
 
-    /// One validated page, or nil when the server answers 304 to `etag`.
+    /// One validated page of the newest revisions for this build's kit version, or nil when the server
+    /// answers 304 to `etag`.
     public func page(cursor: String? = nil, limit: Int,
                      ifNoneMatch etag: String? = nil) async throws -> (page: CatalogPage, etag: String?)? {
-        var query = [URLQueryItem(name: "limit", value: String(limit))]
+        var query = [URLQueryItem(name: "kit", value: String(WidgetProgram.kitVersion)),
+                     URLQueryItem(name: "limit", value: String(limit))]
         if let cursor { query.append(URLQueryItem(name: "cursor", value: cursor)) }
         var request = URLRequest(url: endpoint.appending(queryItems: query),
                                  cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 6)
@@ -86,7 +90,7 @@ public struct WidgetCatalog: Sendable {
               program.title == item.title, program.summary == item.summary,
               program.permissions == item.permissions, program.network == item.network,
               program.families.map(\.rawValue) == item.families, program.refresh == item.refresh,
-              program.libraryVersion == item.libraryVersion, program.languageVersion == item.languageVersion else {
+              program.kitVersion == item.kitVersion else {
             throw WidgetError.download("manifest mismatch")
         }
         return program
@@ -111,7 +115,8 @@ public struct WidgetCatalog: Sendable {
     private static func isValid(_ item: CatalogItem) -> Bool {
         !item.programKey.isEmpty && item.programKey.utf8.count <= 80
             && item.programKey.utf8.allSatisfy { (97...122).contains($0) || (48...57).contains($0) || $0 == 45 || $0 == 95 }
-            && item.revision > 0 && item.digest.utf8.count == 64 && item.digest.allSatisfy(\.isHexDigit)
+            && item.revision > 0 && item.kitVersion == WidgetProgram.kitVersion
+            && item.digest.utf8.count == 64 && item.digest.allSatisfy(\.isHexDigit)
     }
 
     private static func isValidCursor(_ cursor: String) -> Bool {

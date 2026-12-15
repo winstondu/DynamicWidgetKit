@@ -2,9 +2,10 @@ import Foundation
 
 /// An immutable downloaded program: a manifest and its three files.
 public struct WidgetProgram: Codable, Hashable, Sendable {
-    /// The version of the component library in `ComponentLibrary` that this build renders.
-    public static let libraryVersion = 3
-    public static let languageVersion = "1.3"
+    /// The kit version this build runs: one number for its component library (`ComponentLibrary`), its
+    /// OpenUILang version, its JavaScript context and its bundle format. A program runs only when its
+    /// `kitVersion` equals this. It continues the numbering of the former `libraryVersion` field.
+    public static let kitVersion = 3
 
     public enum Family: String, Codable, Hashable, Sendable, CaseIterable {
         case small, medium, large
@@ -47,14 +48,13 @@ public struct WidgetProgram: Codable, Hashable, Sendable {
     public var families: [Family]
     /// The `actions.js` function that the host runs to refresh state on a timeline reload.
     public var refresh: String?
-    public var libraryVersion: Int
-    public var languageVersion: String
+    /// The build of DynamicWidgetKit the program is written for; see `WidgetProgram.kitVersion`.
+    public var kitVersion: Int
     public var files: Files
 
     public init(programKey: String, revision: Int, title: String, summary: String = "",
                 permissions: [String] = [], network: [String] = [], families: [Family] = Family.allCases,
-                refresh: String? = nil, libraryVersion: Int = WidgetProgram.libraryVersion,
-                languageVersion: String = WidgetProgram.languageVersion, files: Files) {
+                refresh: String? = nil, kitVersion: Int = WidgetProgram.kitVersion, files: Files) {
         self.programKey = programKey
         self.revision = revision
         self.title = title
@@ -63,9 +63,37 @@ public struct WidgetProgram: Codable, Hashable, Sendable {
         self.network = network
         self.families = families
         self.refresh = refresh
-        self.libraryVersion = libraryVersion
-        self.languageVersion = languageVersion
+        self.kitVersion = kitVersion
         self.files = files
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case programKey, revision, title, summary, permissions, network, families, refresh, kitVersion, files
+    }
+
+    /// Programs stored by builds before the kit version carry `libraryVersion` instead, which the kit
+    /// version continues. They still decode with that number as their kit version, so stored documents
+    /// list: `libraryVersion` 3 runs as kit version 3, and the runtime rejects older ones.
+    private enum LegacyCodingKeys: String, CodingKey {
+        case libraryVersion
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        programKey = try container.decode(String.self, forKey: .programKey)
+        revision = try container.decode(Int.self, forKey: .revision)
+        title = try container.decode(String.self, forKey: .title)
+        summary = try container.decode(String.self, forKey: .summary)
+        permissions = try container.decode([String].self, forKey: .permissions)
+        network = try container.decode([String].self, forKey: .network)
+        families = try container.decode([Family].self, forKey: .families)
+        refresh = try container.decodeIfPresent(String.self, forKey: .refresh)
+        if let kitVersion = try container.decodeIfPresent(Int.self, forKey: .kitVersion) {
+            self.kitVersion = kitVersion
+        } else {
+            kitVersion = try decoder.container(keyedBy: LegacyCodingKeys.self).decode(Int.self, forKey: .libraryVersion)
+        }
+        files = try container.decode(Files.self, forKey: .files)
     }
 }
 
@@ -103,7 +131,7 @@ public struct ScriptCall: Hashable, Sendable {
 
 /// Every failure the package reports. Hosts decide how to word them for people.
 public enum WidgetError: Error, Hashable, Sendable {
-    /// The manifest names a library, language, family, host or size this build does not support.
+    /// The manifest names a kit version, family, host or size this build does not support.
     case unsupportedProgram(String)
     /// `layout.openui` does not parse, evaluate, or resolve to valid components.
     case invalidLayout(String)
