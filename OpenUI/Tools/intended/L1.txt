@@ -3,5 +3,8 @@ packages/swift-lang/Sources/OpenUILang/PressRequest.swift	Encode and decode port
 packages/swift-lang/Sources/OpenUILang/PropValue.swift	Record whether an array has fixed literal positions for stale press handling.
 packages/swift-lang/Sources/OpenUILang/Materialize.swift	Mark literal layout arrays as fixed.
 packages/swift-lang/Sources/OpenUILang/EvaluateProp.swift	Preserve literal positions when evaluating children.
+packages/swift-lang/Sources/OpenUILang/Evaluator.swift	Preserve literal positions inside conditionally selected components.
+packages/swift-lang/Sources/OpenUILang/Types.swift	Expose explicitly declared state names for hosts requiring strict write validation.
+packages/swift-lang/Sources/OpenUILang/Parser.swift	Record explicit state names before automatic null declarations.
 packages/swift-lang/Tests/OpenUILangTests/ElementAddressTests.swift	Check address resolution, literal and loop positions, action paths and transport.
 Tools/intended/L1.txt Record language changes

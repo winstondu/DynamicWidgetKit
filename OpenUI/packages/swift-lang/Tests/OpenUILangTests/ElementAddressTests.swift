@@ -1,5 +1,5 @@
 import Testing
-@testable import OpenUILang
+@_spi(OpenUIApp) @testable import OpenUILang
 
 struct ElementAddressTests {
     private func node(_ name: String, _ props: [(String, PropValue)] = []) -> ElementNode {
@@ -43,6 +43,21 @@ struct ElementAddressTests {
         for step in steps {
             #expect(root.addressStep(prop: step.prop, path: step.path, type: step.type) == step)
         }
+    }
+
+    @Test func fixedSlotsInsideAConditionalComponent() throws {
+        let library = try Library(json: LangText(libraryJSON))
+        let result = library.parse(#"""
+        $pick = null
+        group = Stack([Input("first"), Input("second")])
+        root = Stack([$auto == $pick ? group : Stack([])])
+        """#)
+        #expect(result.explicitStateKeys == ["$pick"])
+        #expect(result.stateDeclarations["$auto"] == .null)
+        let root = try #require(result.evaluateRoot(EvaluationContext(state: result.stateDeclarations)))
+        let inputs = root.addressedElements().filter { $0.element.typeName == "Input" }
+        #expect(inputs.count == 2)
+        #expect(inputs.allSatisfy { !$0.address.isPositional })
     }
 
     @Test func actionPathsAndPressTransport() throws {
