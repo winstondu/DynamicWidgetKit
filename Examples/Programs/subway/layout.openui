@@ -1,0 +1,23 @@
+$station = ""
+$lines = []
+$updated = 0
+$vacation = false
+$failed = false
+$groups = []
+$mediumGroups = []
+$soon = []
+$largeColumns = []
+routeBadges = @Each($lines, "line", Badge(line.route, line.color, line.textColor))
+badges = Stack(routeBadges, "horizontal", 6)
+refresh = Button("Refresh", @Execute("refresh"), "icon", "arrow.clockwise")
+stationTitle = Text($station == "" ? "Nearby subway" : $station, "headline")
+empty = Text("Tap refresh to find the nearest station", "caption")
+vacation = Text("Vacation mode — you're far from NYC", "body")
+failure = Text("Arrivals unavailable — tap refresh", "caption")
+smallRows = @Each($soon, "train", Stack([Badge(train.route, train.color, train.textColor), Spacer(), Countdown(train.at, "minutes")], "horizontal", 6, "center"))
+mediumRows = @Each($mediumGroups, "group", Stack([Text(group.direction, "caption", "#B7C0D2", "semibold"), @Each(group.trains, "train", Stack([Badge(train.route, train.color, train.textColor), Text(train.destination, "caption"), Spacer(), Countdown(train.at, "minutes")], "horizontal", 6, "center"))], "vertical", 6))
+largeColumnViews = @Each($largeColumns, "column", Stack(@Each(column, "group", Stack([Text(group.direction, "caption", "#B7C0D2", "semibold"), @Each(group.trains, "train", Stack([Badge(train.route, train.color, train.textColor), Text(train.destination, "caption"), Spacer(), Countdown(train.at, "minutes")], "horizontal", 6, "center"))], "vertical", 6)), "vertical", 10))
+header = Stack([$family == "small" ? badges : Stack([stationTitle, badges], "horizontal", 8, "center"), Spacer(), refresh], "horizontal", 8, "center")
+smallTitle = $family == "small" ? stationTitle : null
+body = $vacation ? vacation : $failed ? failure : $station == "" ? empty : ($family == "small" ? smallRows : $family == "medium" ? Stack(mediumRows, "horizontal", 12) : Stack(largeColumnViews, "horizontal", 12))
+root = Widget([header, smallTitle, body], "#000000")
