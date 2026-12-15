@@ -77,6 +77,24 @@ test("every revision matches the raw fixture and its SHA-256", async () => {
   }
 });
 
+test("Subway revision 3 publishes the new large-column state without dropping earlier keys", async () => {
+  const fixture = fixtures.find(({ item }) => item.programKey === "subway");
+  assert.ok(fixture);
+  assert.equal(fixture.item.revision, 3);
+  const seed = readFileSync(".wrangler/seed.sql", "utf8");
+  assert.match(seed, /VALUES \('subway', 3,/);
+  assert.doesNotMatch(seed, /VALUES \('subway', 2,/);
+  assert.doesNotMatch(seed, /DELETE FROM programs/i);
+
+  const response = await get(fixture.path);
+  const bundle = await response.json();
+  assert.deepEqual(Object.keys(bundle.files["state.json"]).sort(), [
+    "failed", "groups", "largeColumns", "lines", "mediumGroups", "soon", "station", "updated", "vacation",
+  ]);
+  assert.ok(bundle.files["layout.openui"].includes("$largeColumns"));
+  assert.ok(bundle.files["actions.js"].includes("const largeColumns"));
+});
+
 test("page and revision ETags support revalidation and HEAD", async () => {
   for (const path of ["/v1/programs", fixtures[0].path]) {
     const head = await get(path, { method: "HEAD" });
@@ -120,7 +138,7 @@ test("source dialog tabs use bundle file keys and matching download names", () =
 test("a newer revision supersedes but preserves the old revision, and missing or corrupt R2 returns 503", async () => {
   const db = await worker.getD1Database("DB");
   const bucket = await worker.getR2Bucket("PROGRAMS");
-  const { item, path } = fixtures[0];
+  const { item, path } = fixtures.find(({ item }) => item.programKey === "subway");
   const digest = "a".repeat(64);
   const next = item.revision + 1;
   const publish = db.prepare(`
@@ -132,10 +150,10 @@ test("a newer revision supersedes but preserves the old revision, and missing or
   await publish.bind(next, digest, item.programKey, item.revision).run();
   const page = await (await get("/v1/programs")).json();
   assert.equal(page.total, 3);
-  assert.equal(page.items[0].revision, next);
+  assert.equal(page.items.find(({ programKey }) => programKey === "subway").revision, next);
   assert.equal((await get(path)).status, 200);
-  const newPath = `/v1/programs/travel/revisions/${next}`;
+  const newPath = `/v1/programs/subway/revisions/${next}`;
   assert.equal((await get(newPath)).status, 503);
-  await bucket.put(`travel/${next}/${digest}.json`, "corrupt");
+  await bucket.put(`subway/${next}/${digest}.json`, "corrupt");
   assert.equal((await get(newPath)).status, 503);
 });

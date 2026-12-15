@@ -1,6 +1,9 @@
 import CoreLocation
 import Foundation
 import OpenUIExecute
+import SwiftUI
+import UIKit
+import WidgetKit
 import XCTest
 @testable import DynamicWidgetKit
 @testable import WidgetDemo
@@ -8,6 +11,13 @@ import XCTest
 final class DemoTests: XCTestCase {
     func testSharedContainer() throws {
         XCTAssertNoThrow(try Demo.store().documents())
+    }
+
+    func testDemoGroupResolutionWithoutAnAppGroupEntitlement() throws {
+        let configured = Bundle.main.object(forInfoDictionaryKey: "DemoAppGroup") as? String ?? ""
+        print("APP_GROUP_DIAGNOSTIC configured=\(configured.isEmpty ? "<empty>" : configured) resolved=\(Demo.group != nil)")
+        XCTAssertNil(Demo.group, "An App Group without an entitlement should not resolve: \(configured)")
+        XCTAssertNoThrow(try Demo.folder())
     }
 
     @MainActor
@@ -79,6 +89,7 @@ final class DemoTests: XCTestCase {
                 ProgramManifest.self,
                 from: Data(contentsOf: directory.appending(path: "program.json"))
             )
+            if key == "subway" { XCTAssertEqual(manifest.revision, 3) }
             let program = WidgetProgram(
                 programKey: manifest.programKey, revision: manifest.revision, title: manifest.title,
                 summary: manifest.summary, permissions: manifest.permissions, network: manifest.network,
@@ -104,6 +115,7 @@ final class DemoTests: XCTestCase {
             ProgramManifest.self,
             from: Data(contentsOf: directory.appending(path: "program.json"))
         )
+        XCTAssertEqual(manifest.revision, 3)
         let program = WidgetProgram(
             programKey: manifest.programKey, revision: manifest.revision, title: manifest.title,
             summary: manifest.summary, permissions: manifest.permissions, network: manifest.network,
@@ -135,6 +147,7 @@ final class DemoTests: XCTestCase {
                 "trains": Array(groupTrains.prefix(2))
             ]
         }
+        let largeColumns = [[groups[0], groups[2]], [groups[1], groups[3]]]
         let stateData = try JSONSerialization.data(withJSONObject: [
             "station": "Kingston-Throop Avs",
             "lines": [["route": "A", "color": "#0039A6", "textColor": "#FFFFFF"]],
@@ -143,13 +156,26 @@ final class DemoTests: XCTestCase {
             "failed": false,
             "groups": groups,
             "mediumGroups": mediumGroups,
-            "soon": Array(trains.prefix(2))
+            "soon": Array(trains.prefix(2)),
+            "largeColumns": largeColumns
         ] as [String: Any])
         let state = try JSONDecoder().decode(WidgetState.self, from: stateData)
 
         let families = ["small", "medium", "large"]
         for family in families {
-            XCTAssertNoThrow(try runtime.render(state: state, family: family))
+            let tree = try runtime.render(state: state, family: family)
+            var pending = [tree]
+            var countdowns = 0
+            while let element = pending.popLast() {
+                if element.typeName == "Countdown" { countdowns += 1 }
+                pending.append(contentsOf: element.childElements)
+            }
+            switch family {
+            case "small": XCTAssertEqual(countdowns, 2)
+            case "medium": XCTAssertEqual(countdowns, 4)
+            case "large": XCTAssertEqual(countdowns, 12)
+            default: XCTFail("Unexpected family: \(family)")
+            }
         }
     }
 
@@ -244,14 +270,57 @@ final class DemoTests: XCTestCase {
               case .array(let lines)? = state["lines"],
               case .array(let groups)? = state["groups"],
               case .array(let mediumGroups)? = state["mediumGroups"],
-              case .array(let soon)? = state["soon"] else {
+              case .array(let soon)? = state["soon"],
+              case .array(let largeColumns)? = state["largeColumns"] else {
             return XCTFail("The example action did not return subway state.")
         }
+        let actionManifest = try JSONDecoder().decode(
+            ProgramManifest.self,
+            from: Data(contentsOf: directory.appending(path: "program.json"))
+        )
+        XCTAssertEqual(actionManifest.revision, 3)
         XCTAssertEqual(station, "Kingston-Throop Avs")
         XCTAssertFalse(groups.isEmpty)
         XCTAssertLessThanOrEqual(groups.count, 4)
         XCTAssertLessThanOrEqual(mediumGroups.count, 2)
         XCTAssertLessThanOrEqual(soon.count, 2)
+        XCTAssertLessThanOrEqual(largeColumns.count, 2)
+        let groupDirections = groups.compactMap { value -> String? in
+            guard case .object(let group) = value,
+                  case .string(let direction)? = group["direction"] else { return nil }
+            return direction
+        }
+        var largeColumnDirections = [[String]]()
+        for value in largeColumns {
+            guard case .array(let column) = value else {
+                return XCTFail("The large columns did not contain group lists.")
+            }
+            XCTAssertLessThanOrEqual(column.count, 2)
+            largeColumnDirections.append(column.compactMap { value in
+                guard case .object(let group) = value,
+                      case .string(let direction)? = group["direction"] else { return nil }
+                return direction
+            })
+        }
+        let expectedColumns = [
+            [0, 2].compactMap { groupDirections.indices.contains($0) ? groupDirections[$0] : nil },
+            [1, 3].compactMap { groupDirections.indices.contains($0) ? groupDirections[$0] : nil }
+        ].filter { !$0.isEmpty }
+        XCTAssertEqual(largeColumnDirections, expectedColumns)
+        for value in groups {
+            guard case .object(let group) = value,
+                  case .string(let direction)? = group["direction"],
+                  case .array(let trains)? = group["trains"] else {
+                return XCTFail("The groups did not contain directions and train lists.")
+            }
+            for trainValue in trains {
+                guard case .object(let train) = trainValue,
+                      case .string(let destination)? = train["destination"] else {
+                    return XCTFail("The trains did not contain destinations.")
+                }
+                XCTAssertNotEqual(destination, direction)
+            }
+        }
         let soonTimes = soon.compactMap { value -> Double? in
             guard case .object(let train) = value,
                   case .number(let at)? = train["at"] else { return nil }
@@ -319,10 +388,121 @@ final class DemoTests: XCTestCase {
                 if element.typeName == "Countdown" { countdowns += 1 }
                 pending.append(contentsOf: element.childElements)
             }
-            if family == "small" {
-                XCTAssertEqual(countdowns, 2)
-            } else {
-                XCTAssertGreaterThan(countdowns, 0)
+            let expectedCount: Int
+            switch family {
+            case "small":
+                expectedCount = soon.count
+            case "medium":
+                expectedCount = mediumGroups.reduce(0) { count, value in
+                    guard case .object(let group) = value,
+                          case .array(let trains)? = group["trains"] else { return count }
+                    return count + trains.count
+                }
+            case "large":
+                expectedCount = largeColumns.reduce(0) { count, value in
+                    guard case .array(let column) = value else { return count }
+                    return count + column.reduce(0) { groupCount, value in
+                        guard case .object(let group) = value,
+                              case .array(let trains)? = group["trains"] else { return groupCount }
+                        return groupCount + trains.count
+                    }
+                }
+            default:
+                XCTFail("Unexpected family: \(family)")
+                continue
+            }
+            XCTAssertEqual(countdowns, expectedCount)
+        }
+    }
+
+    @MainActor
+    func testWidgetVisualSnapshots() async throws {
+        let resources = try XCTUnwrap(Bundle(for: DemoTests.self).resourceURL)
+        let programsDirectory = resources.appending(path: "Programs")
+        let snapshots = try XCTUnwrap(FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first)
+            .appending(path: "dwk-snapshots", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: snapshots, withIntermediateDirectories: true)
+        let databaseURL = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString + ".sqlite")
+        let store = try WidgetStore(url: databaseURL, account: "snapshots")
+        let date = Date.now
+
+        func loadProgram(_ key: String) throws -> WidgetProgram {
+            let directory = programsDirectory.appending(path: key)
+            let manifest = try JSONDecoder().decode(
+                ProgramManifest.self,
+                from: Data(contentsOf: directory.appending(path: "program.json"))
+            )
+            return WidgetProgram(
+                programKey: "snapshot-\(key)-\(UUID().uuidString.lowercased())",
+                revision: manifest.revision, title: manifest.title, summary: manifest.summary,
+                permissions: manifest.permissions, network: manifest.network, families: manifest.families,
+                refresh: manifest.refresh, libraryVersion: manifest.libraryVersion,
+                languageVersion: manifest.languageVersion,
+                layout: try String(contentsOf: directory.appending(path: "layout.openui"), encoding: .utf8),
+                actions: try String(contentsOf: directory.appending(path: "actions.js"), encoding: .utf8),
+                initialState: try JSONDecoder().decode(
+                    WidgetState.self, from: Data(contentsOf: directory.appending(path: "state.json"))
+                )
+            )
+        }
+
+        func install(_ program: WidgetProgram, state: WidgetState? = nil) throws -> WidgetDocument {
+            let runtime = try WidgetRuntime(program: program)
+            let document = try store.install(
+                program: program, digest: UUID().uuidString, defaults: runtime.defaults
+            )
+            guard let state else { return document }
+            return try store.mutate(id: document.id, revision: program.revision) { _ in state }
+        }
+
+        func render(
+            _ document: WidgetDocument, family: WidgetFamily, width: CGFloat, height: CGFloat, name: String
+        ) throws {
+            let widget = DynamicWidget(document: document, now: date)
+            let renderer = ImageRenderer(
+                content: DynamicWidgetView(widget: widget, date: date, family: family)
+                    .frame(width: width, height: height, alignment: .topLeading)
+            )
+            renderer.scale = 3
+            let image = try XCTUnwrap(renderer.uiImage)
+            let data = try XCTUnwrap(image.pngData())
+            let path = snapshots.appending(path: name)
+            try data.write(to: path, options: .atomic)
+            print("WIDGET_SNAPSHOT_PATH=\(path.path)")
+        }
+
+        let subway = try loadProgram("subway")
+        let fixture = try Data(contentsOf: resources.appending(path: "transiter.json"))
+        let refreshResult = try await JavaScriptActions.run(
+            script: subway.actions, function: "refresh", state: .object([:]),
+            host: SubwayFixtureHost(response: fixture)
+        )
+        let refreshedState = try JSONDecoder().decode(WidgetState.self, from: refreshResult.encoded())
+        let refreshedSubway = try install(subway, state: refreshedState)
+        let emptySubway = try install(subway)
+        var vacationState = subway.initialState
+        vacationState["vacation"] = .bool(true)
+        let vacationSubway = try install(subway, state: vacationState)
+
+        let sizes: [(WidgetFamily, String, CGFloat, CGFloat)] = [
+            (.systemSmall, "small", 158, 158),
+            (.systemMedium, "medium", 338, 158),
+            (.systemLarge, "large", 338, 354)
+        ]
+        for (family, name, width, height) in sizes {
+            try render(refreshedSubway, family: family, width: width, height: height,
+                       name: "subway-brooklyn-\(name).png")
+        }
+        try render(emptySubway, family: .systemMedium, width: 338, height: 158,
+                   name: "subway-empty-medium.png")
+        try render(vacationSubway, family: .systemMedium, width: 338, height: 158,
+                   name: "subway-vacation-medium.png")
+
+        for key in ["travel", "counter"] {
+            let document = try install(loadProgram(key))
+            for (family, name, width, height) in sizes {
+                try render(document, family: family, width: width, height: height,
+                           name: "\(key)-default-\(name).png")
             }
         }
     }
