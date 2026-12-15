@@ -69,7 +69,7 @@ test("matches CatalogPage and returns a round trip to page one", async () => {
   const back = await get("/v1/programs?cursor=" + second.previousCursor);
   assert.deepEqual(await back.json(), first);
   assert.deepEqual((await (await get("/v1/programs?limit=50")).json()).items, items);
-  assert.deepEqual(await (await get("/v1/programs?kit=4&limit=2")).json(), first);
+  assert.deepEqual(await (await get("/v1/programs?kit=5&limit=2")).json(), first);
 });
 
 test("every revision matches the raw fixture and its SHA-256", async () => {
@@ -81,30 +81,30 @@ test("every revision matches the raw fixture and its SHA-256", async () => {
   }
 });
 
-test("Counter revision 4, Travel revision 3 and Subway revision 5 publish kit version 4 programs", async () => {
+test("Counter revision 5, Travel revision 4 and Subway revision 6 publish kit version 5 programs", async () => {
   const subway = fixtures.find(({ item }) => item.programKey === "subway");
   const counter = fixtures.find(({ item }) => item.programKey === "counter");
   const travel = fixtures.find(({ item }) => item.programKey === "travel");
   assert.ok(subway);
   assert.ok(counter);
   assert.ok(travel);
-  assert.equal(subway.item.revision, 5);
-  assert.equal(counter.item.revision, 4);
-  assert.equal(travel.item.revision, 3);
+  assert.equal(subway.item.revision, 6);
+  assert.equal(counter.item.revision, 5);
+  assert.equal(travel.item.revision, 4);
   for (const { item } of fixtures) {
-    assert.equal(item.kitVersion, 4);
+    assert.equal(item.kitVersion, 5);
     assert.ok(!("libraryVersion" in item) && !("languageVersion" in item));
   }
   const seed = readFileSync(".wrangler/seed.sql", "utf8");
   for (const { item } of fixtures) {
-    assert.match(seed, new RegExp(`'${item.digest}', '[^\\n]*"kitVersion":4[^\\n]*', 4\\)`));
+    assert.match(seed, new RegExp(`'${item.digest}', '[^\\n]*"kitVersion":5[^\\n]*', 5\\)`));
   }
   assert.doesNotMatch(seed, /libraryVersion|languageVersion/);
-  assert.match(seed, /VALUES \('subway', 5,/);
-  assert.ok(seed.includes(`VALUES ('subway', 5, 1, '${subway.item.digest}',`));
-  for (const old of [2, 3, 4]) assert.doesNotMatch(seed, new RegExp(`VALUES \\('subway', ${old},`));
-  assert.match(seed, /VALUES \('counter', 4,/);
-  for (const old of [2, 3]) assert.doesNotMatch(seed, new RegExp(`VALUES \\('counter', ${old},`));
+  assert.match(seed, /VALUES \('subway', 6,/);
+  assert.ok(seed.includes(`VALUES ('subway', 6, 1, '${subway.item.digest}',`));
+  for (const old of [2, 3, 4, 5]) assert.doesNotMatch(seed, new RegExp(`VALUES \\('subway', ${old},`));
+  assert.match(seed, /VALUES \('counter', 5,/);
+  for (const old of [2, 3, 4]) assert.doesNotMatch(seed, new RegExp(`VALUES \\('counter', ${old},`));
   assert.doesNotMatch(seed, /DELETE FROM programs/i);
 
   const response = await get(subway.path);
@@ -115,20 +115,32 @@ test("Counter revision 4, Travel revision 3 and Subway revision 5 publish kit ve
   const layout = bundle.files["layout.openui"];
   assert.ok(layout.includes("$largeColumns"));
   // Minutes until a train are computed in the layout: whole minutes rounded up, from train times
-  // kept in seconds in the state and $now, which kit version 4 injects in milliseconds.
+  // kept in seconds in the state and $now, which kit version 5 injects in milliseconds.
   assert.ok(layout.includes("@Ceil(") && layout.includes("$now"));
   assert.match(layout, /\b(?:1000|1e3|60000|6e4)\b/);
   assert.doesNotMatch(layout, /\b(Countdown|Badge|Metric)\(/);
+  // Box takes border before width and height. A shifted argument silently breaks badge sizing.
+  assert.match(layout, /Box\(\[Text\(line\.route,[^\]]+\)\], "row", 0, 0, line\.color, "full", false, 22, 22,/);
   assert.ok(bundle.files["actions.js"].includes("const largeColumns"));
   assert.match(bundle.files["actions.js"], /slice\(0, 4\)/);
   assert.match(bundle.files["actions.js"], /mediumGroups = groups\.slice\(0, 2\)[\s\S]*?trains: group\.trains\.slice\(0, 3\)/);
 
-  // Every example uses the kit version 4 vocabulary: Row and Col, not the version 3 Stack.
+  // Examples use positional component props and Lucide names.
+  const styleKeys = new Set([
+    "style", "size", "weight", "design", "color", "maxLines", "minScale", "tabularNums", "tracking", "textAlign",
+    "padding", "paddingX", "paddingY", "width", "height", "minWidth", "minHeight", "align", "background", "radius",
+    "opacity", "tint", "scheme",
+  ]);
   for (const { bytes } of fixtures) {
     const source = JSON.parse(bytes)["files"]["layout.openui"];
     assert.match(source, /\broot = Widget\(/);
     assert.match(source, /\b(?:Row|Col)\(/);
     assert.doesNotMatch(source, /\b(?:Stack|FormatNumber)\(/);
+    for (const [, key] of source.matchAll(/[{,]\s*"?(\w+)"?\s*:/g)) {
+      assert.ok(!styleKeys.has(key), "unexpected style key " + key);
+    }
+    assert.doesNotMatch(source, /\bIcon\(\s*"arrow\./);
+    assert.doesNotMatch(source, /\]\(\s*[a-z][a-z0-9+.-]*:/i);
   }
 
   const counterResponse = await get(counter.path);
@@ -137,7 +149,7 @@ test("Counter revision 4, Travel revision 3 and Subway revision 5 publish kit ve
 });
 
 test("page and revision ETags support revalidation and HEAD", async () => {
-  for (const path of ["/v1/programs", "/v1/programs?kit=4", fixtures[0].path]) {
+  for (const path of ["/v1/programs", "/v1/programs?kit=5", fixtures[0].path]) {
     const head = await get(path, { method: "HEAD" });
     const tag = head.headers.get("etag");
     assert.match(tag, /^"[a-f0-9]{64}"$/);
@@ -154,7 +166,7 @@ test("page and revision ETags support revalidation and HEAD", async () => {
 
 test("rejects writes, bad cursors, invalid limits and missing revisions", async () => {
   for (const query of ["limit=0", "limit=-1", "limit=51", "limit=1.2", "cursor=", "cursor=invalid",
-    "kit=", "kit=0", "kit=-1", "kit=04", "kit=1.5", "kit=4.0", "kit=abc", "kit=%204", "kit=4&kit=4",
+    "kit=", "kit=0", "kit=-1", "kit=05", "kit=1.5", "kit=5.0", "kit=abc", "kit=%205", "kit=5&kit=5",
     "kit=9007199254740993"]) {
     assert.equal((await get("/v1/programs?" + query)).status, 400);
   }
@@ -207,10 +219,10 @@ test("kit filter returns each program's newest revision for exactly that kit ver
   const insert = (key, revision, kit, order) => db.prepare(`
     INSERT INTO programs (program_key, revision, sort_order, digest, metadata, kit_version) VALUES (?, ?, ?, ?, ?, ?)
   `).bind(key, revision, order, String(revision % 10).repeat(64), JSON.stringify({ title: key, kitVersion: kit }), kit);
-  // "versioned" moved to kit 4 at revision 3 and kept publishing fixes for kit 3 afterwards.
+  // "versioned" moved to kit 5 at revision 3 and kept publishing fixes for kit 4 afterwards.
   await db.batch([
-    insert("versioned", 1, 3, 5), insert("versioned", 2, 3, 5), insert("versioned", 3, 4, 5),
-    insert("versioned", 4, 3, 5), insert("legacy", 1, 3, 6), insert("future", 7, 5, 7),
+    insert("versioned", 1, 4, 5), insert("versioned", 2, 4, 5), insert("versioned", 3, 5, 5),
+    insert("versioned", 4, 4, 5), insert("legacy", 1, 4, 6), insert("future", 7, 6, 7),
   ]);
   const all = async query => {
     const items = [];
@@ -226,32 +238,32 @@ test("kit filter returns each program's newest revision for exactly that kit ver
   };
   const revisions = ({ items }) => Object.fromEntries(items.map(({ programKey, revision }) => [programKey, revision]));
 
-  const four = await all("kit=4&limit=2");
-  assert.equal(four.total, 4);
-  assert.deepEqual(four.items.map(({ programKey }) => programKey), ["travel", "subway", "counter", "versioned"]);
-  assert.equal(revisions(four).versioned, 3);
+  const five = await all("kit=5&limit=2");
+  assert.equal(five.total, 4);
+  assert.deepEqual(five.items.map(({ programKey }) => programKey), ["travel", "subway", "counter", "versioned"]);
+  assert.equal(revisions(five).versioned, 3);
+  assert.ok(five.items.every(({ kitVersion }) => kitVersion === 5));
+
+  const four = await all("kit=4&limit=1");
+  assert.equal(four.total, 2);
+  assert.deepEqual(revisions(four), { versioned: 4, legacy: 1 });
   assert.ok(four.items.every(({ kitVersion }) => kitVersion === 4));
-
-  const three = await all("kit=3&limit=1");
-  assert.equal(three.total, 2);
-  assert.deepEqual(revisions(three), { versioned: 4, legacy: 1 });
-  assert.ok(three.items.every(({ kitVersion }) => kitVersion === 3));
-  const first = await (await get("/v1/programs?kit=3&limit=1")).json();
-  const second = await (await get("/v1/programs?kit=3&limit=1&cursor=" + first.nextCursor)).json();
+  const first = await (await get("/v1/programs?kit=4&limit=1")).json();
+  const second = await (await get("/v1/programs?kit=4&limit=1&cursor=" + first.nextCursor)).json();
   assert.equal(second.nextCursor, null);
-  assert.deepEqual(await (await get("/v1/programs?kit=3&limit=1&cursor=" + second.previousCursor)).json(), first);
+  assert.deepEqual(await (await get("/v1/programs?kit=4&limit=1&cursor=" + second.previousCursor)).json(), first);
 
-  assert.deepEqual(await all("kit=6"), { items: [], total: 0 });
-  assert.deepEqual(await (await get("/v1/programs?kit=6")).json(),
+  assert.deepEqual(await all("kit=7"), { items: [], total: 0 });
+  assert.deepEqual(await (await get("/v1/programs?kit=7")).json(),
     { items: [], nextCursor: null, previousCursor: null, total: 0 });
 
   const newest = await all("limit=50");
   assert.equal(newest.total, 6);
   assert.deepEqual(newest.items.map(({ programKey, kitVersion }) => [programKey, kitVersion]),
-    [["travel", 4], ["subway", 4], ["counter", 4], ["versioned", 3], ["legacy", 3], ["future", 5]]);
+    [["travel", 5], ["subway", 5], ["counter", 5], ["versioned", 4], ["legacy", 4], ["future", 6]]);
   assert.equal(revisions(newest).versioned, 4);
 
-  const tags = await Promise.all(["kit=3", "kit=4", ""].map(async query =>
+  const tags = await Promise.all(["kit=4", "kit=5", ""].map(async query =>
     (await get("/v1/programs?" + query, { method: "HEAD" })).headers.get("etag")));
   assert.equal(new Set(tags).size, 3);
 });

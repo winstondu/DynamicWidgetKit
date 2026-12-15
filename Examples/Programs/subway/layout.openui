@@ -8,73 +8,51 @@ $mediumGroups = []
 $soon = []
 $largeColumns = []
 
-// Design tokens. Gaps and padding are 4-point steps; other lengths are points.
 small = $family == "small"
 large = $family == "large"
-fillRow = {width: "100%", align: "start"}
-fillEnd = {width: "100%", align: "end"}
-headline = {size: 16, weight: "normal", design: "rounded", maxLines: 1, minScale: 0.7}
-directionText = {size: large ? 23 : small ? 19 : 18, weight: "bold", design: "rounded", maxLines: 1, minScale: 0.7}
-destinationText = {size: 14, weight: "semibold", design: "rounded", maxLines: 3, minScale: 0.7}
-bodyText = {size: 14, weight: "normal", design: "rounded", maxLines: 3, minScale: 0.7}
-captionText = {size: 12, weight: "normal", design: "rounded", maxLines: 2, minScale: 0.7}
-eta = {size: 12, weight: "semibold", design: "rounded", tabularNums: true}
-etaUnit = {size: 11, weight: "semibold", design: "rounded"}
-updatedText = {size: 12, weight: "semibold", design: "rounded", tabularNums: true, color: "#B7C0D2"}
-badgeSize = large ? 24 : 18
-roundIcon = {size: 12, weight: "semibold", width: 29, height: 29, radius: 14.5, color: "ink", background: "surface"}
-glyph = {size: 16, weight: "semibold", width: 32, height: 32}
 
-// Route badges are circles for one or two characters and capsules otherwise:
-// {size: 11, weight: "bold", maxLines: 1, color: <text>, background: <fill>, minWidth: badgeSize, minHeight: badgeSize, radius: badgeSize / 2, paddingX: <0 or 2.25>}
-// Train times are stored in Unix seconds and $now is in milliseconds.
-// Arrival times read "Now" within 30 seconds, otherwise whole minutes rounded up and a small "m".
-
-routeBadges = @Each($lines, "line", Text(line.route, {size: 11, weight: "bold", maxLines: 1, color: line.textColor, background: line.color, minWidth: badgeSize, minHeight: badgeSize, radius: badgeSize / 2, paddingX: line.route.length <= 2 ? 0 : 2.25}))
-badges = Row(routeBadges, 1.5, "start", fillRow)
-refreshFace = small ? Icon("arrow.clockwise", roundIcon) : Icon("arrow.clockwise", glyph)
-refresh = Button(refreshFace, @Execute("refresh"), {}, "Refresh")
-stationTitle = Text($station == "" ? "Nearby subway" : $station, headline)
-updatedLabel = $updated == 0 ? null : Time($updated * 1000, "relative", updatedText)
-emptyText = Text("Tap refresh to find the nearest station", captionText)
-vacationText = Text("Vacation mode — you're far from NYC", bodyText)
-failureText = Text("Arrivals unavailable — tap refresh", captionText)
-
-smallRows = @Each($soon, "train", Row([
-    Text(train.route, {size: 11, weight: "bold", maxLines: 1, color: train.textColor, background: train.color, minWidth: badgeSize, minHeight: badgeSize, radius: badgeSize / 2, paddingX: train.route.length <= 2 ? 0 : 2.25}),
-    Spacer(0),
-    train.at * 1000 - $now <= 30000 ? Text("Now", eta) : Row([Text("" + @Ceil((train.at * 1000 - $now) / 60000), eta), Text("m", etaUnit)], 0.25, "baseline")
-], 1.5, "center", fillRow))
-
-mediumRows = @Each($mediumGroups, "group", Row([
-    group.divider ? Divider() : null,
-    Col([
-        Text(group.direction, directionText),
-        @Each(group.trains, "train", Row([
-            Text(train.route, {size: 11, weight: "bold", maxLines: 1, color: train.textColor, background: train.color, minWidth: badgeSize, minHeight: badgeSize, radius: badgeSize / 2, paddingX: train.route.length <= 2 ? 0 : 2.25}),
-            Text(train.destination == "" ? group.direction : train.destination, destinationText),
-            Spacer(0),
-            train.at * 1000 - $now <= 30000 ? Text("Now", eta) : Row([Text("" + @Ceil((train.at * 1000 - $now) / 60000), eta), Text("m", etaUnit)], 0.25, "baseline")
-        ], 1.5, "center", fillRow))
-    ], 1, "end", fillEnd)
-], 2.5, "start", fillRow))
-
-largeColumnViews = @Each($largeColumns, "column", Col(@Each(column, "group", Col([
-    Text(group.direction, directionText),
-    @Each(group.trains, "train", Row([
-        Text(train.route, {size: 11, weight: "bold", maxLines: 1, color: train.textColor, background: train.color, minWidth: badgeSize, minHeight: badgeSize, radius: badgeSize / 2, paddingX: train.route.length <= 2 ? 0 : 2.25}),
-        Text(train.destination == "" ? group.direction : train.destination, destinationText),
-        Spacer(0),
-        train.at * 1000 - $now <= 30000 ? Text("Now", eta) : Row([Text("" + @Ceil((train.at * 1000 - $now) / 60000), eta), Text("m", etaUnit)], 0.25, "baseline")
-    ], 1.5, "center", fillRow))
-], 2, "start", fillRow)), 4, "start", fillRow))
-
-header = Row([small ? badges : stationTitle, Spacer(0), small ? null : updatedLabel, refresh], 2, "center", fillRow)
+// Leave room for the refresh button next to up to three routes.
+badges = Row(@Each(@Take($lines, 3), "line",
+    Box([Text(line.route, "xs", line.textColor, "semibold")], "row", 0, 0, line.color, "full", false, 22, 22, null, "center", "center")
+), 1)
+stationTitle = Text($station == "" ? "Nearby subway" : @Slice($station, 0, small ? 16 : 22), small ? "xs" : "sm", "ink", "semibold")
+updatedLabel = $updated == 0 ? null : Time($updated * 1000, "relative", "xs", "#B7C0D2")
+refresh = IconButton("refresh-cw", @Execute("refresh"), "Refresh")
+header = Row([small ? badges : stationTitle, Spacer(), small ? null : updatedLabel, refresh], small ? 1 : 2)
 smallTitle = small ? stationTitle : null
-mediumBody = Row(mediumRows, 2.5, "start", fillRow)
-largeBody = Row(largeColumnViews, 3, "start", fillRow)
-arrivals = small ? smallRows : $family == "medium" ? mediumBody : largeBody
+
+// The feed stores seconds. $now is the entry date in milliseconds.
+smallRows = Col(@Each($soon, "train", Row([
+    Box([Text(train.route, "xs", train.textColor, "semibold")], "row", 0, 0, train.color, "full", false, 22, 22, null, "center", "center"),
+    Spacer(),
+    train.at * 1000 - $now <= 30000 ? Text("Now", "sm") : Row([
+        Text("" + @Ceil((train.at * 1000 - $now) / 60000), "sm", "ink", "semibold"),
+        Text("m", "xs")
+    ], 0.25)
+], 1)), 1)
+
+// Medium has one direction per column. Large can stack two in each column.
+columns = large ? $largeColumns : @Chunk($mediumGroups, 1)
+arrivalColumns = @Each(columns, "column", Box(@Each(column, "group", Col([
+    Row([
+        group.divider ? Divider() : null,
+        Text(@Slice(group.direction, 0, 18), large ? "sm" : "xs", "ink", "semibold")
+    ], 1),
+    @Each(group.trains, "train", Row([
+        Box([Text(train.route, "xs", train.textColor, "semibold")], "row", 0, 0, train.color, "full", false, 22, 22, null, "center", "center"),
+        Text(@Slice(train.destination ? train.destination : group.direction, 0, 12), "xs"),
+        Spacer(),
+        train.at * 1000 - $now <= 30000 ? Text("Now", "xs") : Row([
+            Text("" + @Ceil((train.at * 1000 - $now) / 60000), "xs", "ink", "semibold"),
+            Text("m", "xs")
+        ], 0.25)
+    ], 0.75))
+], large ? 1 : 0)), "col", 3, 0, null, null, false, "100%", null, 1))
+arrivals = small ? smallRows : Row(arrivalColumns, 2, "start")
+
+emptyText = Text("Tap refresh to find a station", "sm")
+vacationText = Text("Vacation mode — outside NYC", "sm")
+failureText = Text("No arrivals — tap refresh", "sm")
 content = $vacation ? vacationText : $failed ? failureText : $station == "" ? emptyText : arrivals
 
-// The black background needs the dark scheme so that inherited ink text is white
-root = Widget([header, smallTitle, content], large ? 4 : small ? 2 : 1.5, "start", {background: "#000000", scheme: "dark"})
+root = Widget([header, smallTitle, content], large ? 4 : small ? 2 : 1.5, "start", "#000000", "dark")

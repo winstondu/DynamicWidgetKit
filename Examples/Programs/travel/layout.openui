@@ -2,43 +2,36 @@ $passport = false
 $charger = false
 $wallet = false
 
-// Design tokens. Gaps and padding are 4-point steps; other lengths are points.
 small = $family == "small"
 large = $family == "large"
-fillRow = {width: "100%", align: "start"}
-headline = {size: 16, weight: "normal", design: "rounded", maxLines: 1, minScale: 0.7}
-caption = {size: 12, weight: "normal", design: "rounded", maxLines: 2, minScale: 0.7}
-buttonSize = large ? 17 : 14
-buttonHeight = large ? 54 : null
-secondaryButton = {size: buttonSize, weight: "semibold", maxLines: 1, minScale: 0.7, paddingX: 2.5, width: "100%", minHeight: 36, height: buttonHeight, radius: 13, color: "ink", background: "surface"}
-toggleOn = {size: buttonSize, weight: "semibold", maxLines: 1, minScale: 0.7, paddingX: 1.5, paddingY: 1, width: "100%", minHeight: 36, height: buttonHeight, radius: 13, color: "black", background: "tint"}
-toggleOff = {size: buttonSize, weight: "semibold", maxLines: 1, minScale: 0.7, paddingX: 1.5, paddingY: 1, width: "100%", minHeight: 36, height: buttonHeight, radius: 13, color: "ink", background: "surface"}
-roundOn = {size: 12, weight: "semibold", width: 29, height: 29, radius: 14.5, color: "white", background: "tint"}
-roundOff = {size: 12, weight: "semibold", width: 29, height: 29, radius: 14.5, color: "ink", background: "surface"}
+done = ($passport ? 1 : 0) + ($charger ? 1 : 0) + ($wallet ? 1 : 0)
+total = 3
+summary = Caption(done + " of " + total + " packed")
+progress = Progress(done / total)
 
-packed = ($passport ? 1 : 0) + ($charger ? 1 : 0) + ($wallet ? 1 : 0)
-summary = packed + " of 3 packed"
+compactHeader = Row([
+    Box([summary, progress], "col", 0, 0, null, null, false, null, null, 1),
+    IconButton("rotate-ccw", @Execute("clear"), "Clear list")
+], 1)
+header = Row([
+    Title("Ready to fly?", "sm"),
+    Spacer(),
+    Button("Clear list", @Execute("clear"), "outline", null, "sm", "rotate-ccw")
+], 2)
 
-clearFace = small ? Icon("arrow.counterclockwise", roundOff) : Row([Icon("arrow.counterclockwise"), Text("Clear list")], 1.5, "center", secondaryButton)
-clear = Button(clearFace, @Execute("clear"), {}, "Clear list")
-title = Text(small ? "Trip prep" : "Ready to fly?", headline)
-header = Row([title, clear], 2, "center", fillRow)
-summaryRow = Row([Progress(packed / 3), Text(summary, caption)], 2, "center", fillRow)
+passport = Checkbox($passport, "Passport", true)
+charger = Checkbox($charger, "Charger", true)
+wallet = Checkbox($wallet, "Wallet", true)
+compactList = Col([passport, charger, wallet], 0, "start")
+items = [
+    Box([Icon("id-card"), passport], large ? "row" : "col", 1, 0, null, null, false, null, null, null, "center"),
+    Box([Icon("battery-full"), charger], large ? "row" : "col", 1, 0, null, null, false, null, null, null, "center"),
+    Box([Icon("credit-card"), wallet], large ? "row" : "col", 1, 0, null, null, false, null, null, null, "center")
+]
+checklist = large ? Col(items, 4, "start") : Row(items, 1, "start", "between")
 
-// Each toggle is a round icon in small, an icon beside its name in large and an icon over its name in
-// medium; checked items are filled
-passportIcon = $passport ? "checkmark" : "person.text.rectangle"
-passportStyle = $passport ? toggleOn : toggleOff
-passportFace = small ? Icon(passportIcon, $passport ? roundOn : roundOff) : large ? Row([Icon(passportIcon), Text("Passport")], 1.5, "center", passportStyle) : Col([Icon(passportIcon), Text("Passport")], 0.5, "center", passportStyle)
-passport = Button(passportFace, @Set($passport, !$passport), {}, "Passport")
-chargerIcon = $charger ? "checkmark" : "battery.100percent"
-chargerStyle = $charger ? toggleOn : toggleOff
-chargerFace = small ? Icon(chargerIcon, $charger ? roundOn : roundOff) : large ? Row([Icon(chargerIcon), Text("Charger")], 1.5, "center", chargerStyle) : Col([Icon(chargerIcon), Text("Charger")], 0.5, "center", chargerStyle)
-charger = Button(chargerFace, @Set($charger, !$charger), {}, "Charger")
-walletIcon = $wallet ? "checkmark" : "creditcard"
-walletStyle = $wallet ? toggleOn : toggleOff
-walletFace = small ? Icon(walletIcon, $wallet ? roundOn : roundOff) : large ? Row([Icon(walletIcon), Text("Wallet")], 1.5, "center", walletStyle) : Col([Icon(walletIcon), Text("Wallet")], 0.5, "center", walletStyle)
-wallet = Button(walletFace, @Set($wallet, !$wallet), {}, "Wallet")
-checklist = large ? Col([passport, charger, wallet], 2, "start", fillRow) : Row([passport, charger, wallet], small ? 1 : 2, "start", fillRow)
-
-root = Widget([header, summaryRow, checklist], large ? 4 : small ? 2 : 1.5)
+root = Widget([
+    small ? compactHeader : header,
+    small ? null : Row([progress, summary], 2),
+    small ? compactList : checklist
+], large ? 4 : small ? 1 : 1.5)

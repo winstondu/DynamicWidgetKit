@@ -1,26 +1,19 @@
 $count = 0
 
-// Design tokens. Gaps and padding are 4-point steps; other lengths are points.
 small = $family == "small"
 large = $family == "large"
-fillRow = {width: "100%", align: "start"}
-metricLabel = {size: large ? 17 : 11, weight: "semibold", tracking: 1.1, opacity: 0.85, maxLines: 1}
-metricValue = {size: large ? 96 : small ? 37 : 46, weight: "bold", design: "rounded", tabularNums: true, maxLines: 1, minScale: 0.55}
-metricBox = large ? {width: "100%", height: "100%", align: "center"} : {}
-buttonSize = large ? 17 : 14
-buttonHeight = large ? 54 : null
-primaryButton = {size: buttonSize, weight: "semibold", maxLines: 1, minScale: 0.7, paddingX: 2.5, width: "100%", minHeight: 36, height: buttonHeight, radius: 13, color: "black", background: "tint"}
-secondaryButton = {size: buttonSize, weight: "semibold", maxLines: 1, minScale: 0.7, paddingX: 2.5, width: "100%", minHeight: 36, height: buttonHeight, radius: 13, color: "ink", background: "surface"}
-roundIcon = {size: 12, weight: "semibold", width: 29, height: 29, color: "ink", background: "surface", radius: 14.5}
+metric = Col([
+    Caption("Count"),
+    Title(@Format($count, "number", 0), large ? "3xl" : "2xl")
+], 0.5, large ? "center" : "start")
 
-// A caption over a large number
-metric = Col([Text("Count", metricLabel), Text(@Format($count, "number", 2), metricValue)], 0.5, large ? "center" : "start", metricBox)
+compact = Row([
+    IconButton("plus", @Set($count, $count + 1), "Add one", "solid"),
+    IconButton("rotate-ccw", @Reset($count), "Reset")
+], 2)
+labelled = Row([
+    Button("Add one", @Set($count, $count + 1), "solid", "primary", null, "plus", null, true),
+    Button("Reset", @Reset($count), "outline", null, null, "rotate-ccw", null, true)
+], 2)
 
-// Round icon buttons in small, labelled buttons otherwise
-addFace = small ? Icon("plus", roundIcon) : Row([Icon("plus"), Text("Add one")], 1.5, "center", primaryButton)
-resetFace = small ? Icon("arrow.counterclockwise", roundIcon) : Row([Icon("arrow.counterclockwise"), Text("Reset")], 1.5, "center", secondaryButton)
-add = Button(addFace, @Set($count, $count + 1), {}, "Add one")
-reset = Button(resetFace, @Reset($count), {}, "Reset")
-buttons = Row([add, reset], small ? 1 : 2, "start", fillRow)
-
-root = Widget([metric, buttons], large ? 4 : small ? 2 : 1.5)
+root = Widget([metric, small ? compact : labelled], large ? 4 : 2)
