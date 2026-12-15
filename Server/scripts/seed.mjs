@@ -4,19 +4,26 @@ import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const order = ["travel", "subway", "counter"];
-const directory = "../Programs";
-const files = readdirSync(directory).filter(file => file.endsWith(".json")).sort();
-const programs = files.map(file => {
-  const bytes = readFileSync(join(directory, file));
-  const {
-    programKey, revision, title, summary, permissions, families, libraryVersion, languageVersion
-  } = JSON.parse(bytes);
-  if (!/^[a-z0-9_-]+$/.test(programKey) || file !== programKey + ".json"
+const directory = "../Examples/Programs";
+const programs = readdirSync(directory).sort().map(programKey => {
+  const path = join(directory, programKey);
+  const manifest = JSON.parse(readFileSync(join(path, "program.json"), "utf8"));
+  const { revision, title, summary, permissions, network, families, refresh, libraryVersion, languageVersion } = manifest;
+  if (!/^[a-z0-9_-]+$/.test(programKey) || manifest.programKey !== programKey
       || !Number.isSafeInteger(revision) || revision < 1) {
-    throw new Error("Invalid key or revision in " + file);
+    throw new Error("Invalid key or revision in " + programKey);
   }
+  const bundle = {
+    ...manifest,
+    files: {
+      "layout.openui": readFileSync(join(path, "layout.openui"), "utf8"),
+      "actions.js": readFileSync(join(path, "actions.js"), "utf8"),
+      "state.json": JSON.parse(readFileSync(join(path, "state.json"), "utf8")),
+    },
+  };
+  const bytes = Buffer.from(JSON.stringify(bundle, null, 2) + "\n");
   const digest = createHash("sha256").update(bytes).digest("hex");
-  const metadata = { title, summary, permissions, families, libraryVersion, languageVersion };
+  const metadata = { title, summary, permissions, network, families, ...(refresh && { refresh }), libraryVersion, languageVersion };
   const position = order.includes(programKey) ? order.indexOf(programKey) : order.length;
   return { programKey, revision, digest, metadata, position, bytes };
 });
@@ -32,6 +39,11 @@ ON CONFLICT (program_key, revision, digest) DO UPDATE SET sort_order = excluded.
 }
 
 const [operation, target] = process.argv.slice(2);
+for (const { programKey, revision, digest, bytes } of programs) {
+  const output = join(".wrangler", "bundles", programKey, String(revision));
+  mkdirSync(output, { recursive: true });
+  writeFileSync(join(output, digest + ".json"), bytes);
+}
 if (operation === "sql") {
   mkdirSync(".wrangler", { recursive: true });
   writeFileSync(".wrangler/seed.sql", programs.map(upsert).join("\n") + "\n");

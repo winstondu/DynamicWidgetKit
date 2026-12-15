@@ -98,7 +98,7 @@ function card(item) {
   card.querySelector(".summary").textContent = summary;
   card.querySelector(".sizes").textContent = families.map(capitalize).join(", ");
   const permission = card.querySelector(".permission");
-  permission.textContent = permissions.map(capitalize).join(", ") || "No permissions";
+  permission.textContent = [...permissions.map(capitalize), ...(item.network || [])].join(" · ") || "No permissions";
   if (permissions.includes("location")) {
     permission.parentElement.classList.add("location");
     permission.parentElement.querySelector("use").setAttribute("href", "#location");
@@ -119,7 +119,11 @@ function capitalize(word) {
 
 async function showSource(item, url) {
   const request = new AbortController();
-  dialog.onclose = () => request.abort();
+  const sourceURLs = new Map();
+  dialog.onclose = () => {
+    request.abort();
+    for (const sourceURL of sourceURLs.values()) URL.revokeObjectURL(sourceURL);
+  };
   dialog.querySelector("h2").textContent = item.title;
   dialog.querySelector("#revision").textContent =
     `Revision ${item.revision} · OpenUI ${item.languageVersion} · Library ${item.libraryVersion}`;
@@ -131,18 +135,27 @@ async function showSource(item, url) {
   try {
     const json = await read(url, request.signal);
     if (request.signal.aborted) return;
-    const { source } = JSON.parse(json);
-    const blob = new Blob([source], { type: "text/plain;charset=utf-8" });
-    const sourceURL = URL.createObjectURL(blob);
-    dialog.onclose = () => URL.revokeObjectURL(sourceURL);
+    const { files } = JSON.parse(json);
+    const sources = {
+      "layout.openui": files["layout.openui"],
+      "actions.js": files["actions.js"],
+      "state.json": JSON.stringify(files["state.json"], null, 2) + "\n",
+    };
     function select(format) {
       for (const button of formats) button.ariaPressed = String(button.dataset.format === format);
-      code.textContent = format === "json" ? json : source;
+      code.textContent = format === "json" ? json : sources[format];
       code.parentElement.scrollTo(0, 0);
       copy.querySelector("span").textContent = "Copy";
-      save.href = format === "json" ? url : sourceURL;
+      if (format === "json") {
+        save.href = url;
+      } else {
+        if (!sourceURLs.has(format)) {
+          sourceURLs.set(format, URL.createObjectURL(new Blob([sources[format]], { type: "text/plain;charset=utf-8" })));
+        }
+        save.href = sourceURLs.get(format);
+      }
       save.download = `${item.programKey}-r${item.revision}.${format}`;
-      save.querySelector("span").textContent = format === "json" ? "Download JSON" : "Download source";
+      save.querySelector("span").textContent = format === "json" ? "Download bundle" : `Download ${format}`;
     }
     for (const button of formats) button.onclick = () => select(button.dataset.format);
     select("openui");

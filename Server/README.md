@@ -36,8 +36,11 @@ npx wrangler d1 execute dynamicwidgetkit --remote --file=.wrangler/seed.sql
 npx wrangler deploy
 ```
 
-The SQL generator and R2 uploader both read `../Programs/*.json`. Each filename
-must match its program key. The uploader sends the original bytes to
+The SQL generator and R2 uploader both read the three files in
+`../Examples/Programs/<key>/`. The directory name must match the manifest's
+program key. The seed assembles the versioned bundle and writes it under
+`.wrangler/bundles/` for inspection and local use. The uploader sends the
+original bytes to
 `{programKey}/{revision}/{sha256}.json` before the SQL publishes the metadata.
 Re-running the seed for the same bytes is safe. Increment the revision whenever
 the bytes change, including formatting. The primary key rejects changing the

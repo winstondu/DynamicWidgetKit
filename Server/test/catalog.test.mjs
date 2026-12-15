@@ -8,12 +8,22 @@ import ts from "typescript";
 
 const keys = ["travel", "subway", "counter"];
 const fixtures = keys.map(key => {
-  const bytes = readFileSync(`../Programs/${key}.json`);
+  const directory = `../Examples/Programs/${key}`;
+  const manifest = JSON.parse(readFileSync(`${directory}/program.json`, "utf8"));
+  const bundle = {
+    ...manifest,
+    files: {
+      "layout.openui": readFileSync(`${directory}/layout.openui`, "utf8"),
+      "actions.js": readFileSync(`${directory}/actions.js`, "utf8"),
+      "state.json": JSON.parse(readFileSync(`${directory}/state.json`, "utf8")),
+    },
+  };
+  const bytes = Buffer.from(JSON.stringify(bundle, null, 2) + "\n");
   const digest = createHash("sha256").update(bytes).digest("hex");
-  const { source, stateSchema, ...metadata } = JSON.parse(bytes);
-  const path = `/v1/programs/${key}/revisions/${metadata.revision}`;
-  const object = `${key}/${metadata.revision}/${digest}.json`;
-  return { bytes, item: { ...metadata, digest }, path, object };
+  const { files: _, programKey, revision, ...metadata } = bundle;
+  const path = `/v1/programs/${key}/revisions/${revision}`;
+  const object = `${key}/${revision}/${digest}.json`;
+  return { bytes, item: { programKey, revision, digest, ...metadata }, path, object };
 });
 
 const worker = new Miniflare({
