@@ -1,0 +1,5 @@
+UPSTREAM.md Document provenance, SPI spike, package boundaries and re-sync steps
+Tools/drift.sh Compare vendored trees and exact handler cuts against the pin
+Tools/intended/V0.txt Record vendor tooling
+Tools/UPSTREAM.patch Generated diff for the upstream proposal
+SPLIT_PLAN.md Original handoff retained in DynamicWidgetKit
