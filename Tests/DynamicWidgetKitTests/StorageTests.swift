@@ -288,7 +288,7 @@ final class StorageTests: XCTestCase {
         }
         let documents = try store().documents()
         XCTAssertEqual(documents.count, 1)
-        XCTAssertEqual(documents.first?.state, ["count": .number(41 + workers * iterations)])
+        XCTAssertEqual(documents.first?.state, ["count": .number(Double(41 + workers * iterations))])
         XCTAssertEqual(documents.first?.stateVersion, workers * iterations)
         XCTAssertEqual(try shared.record(key: "total", as: Int.self), workers * iterations)
     }
