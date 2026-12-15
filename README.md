@@ -18,6 +18,17 @@ the demo app live outside it.
 [REST API](https://dynamicwidgetkit.winstondu.com/v1/programs?limit=2) ·
 [Program sources](Examples/Programs)
 
+## Home Screen demos
+
+Select a preview to play the full-resolution MP4. These recordings show
+WidgetDemo on the iOS 26.5 simulator with kit version 5.
+
+| Console · Browse the catalog | Counter · Add two and reset |
+| --- | --- |
+| [<img src="https://assets.winstondu.com/readme-assets/dynamicwidgetkit/d2db4c3/console.gif" width="360" alt="Console pages through Travel, NYC Subway and Counter, then returns to the first page">](https://assets.winstondu.com/readme-assets/dynamicwidgetkit/d2db4c3/console.mp4) | [<img src="https://assets.winstondu.com/readme-assets/dynamicwidgetkit/d2db4c3/counter.gif" width="360" alt="Counter goes from zero to one to two, then resets to zero">](https://assets.winstondu.com/readme-assets/dynamicwidgetkit/d2db4c3/counter.mp4) |
+| **Travel · Pack and clear** | **NYC Subway · Refresh arrivals** |
+| [<img src="https://assets.winstondu.com/readme-assets/dynamicwidgetkit/d2db4c3/travel.gif" width="360" alt="Checking Passport and Charger fills the progress bar to two of three, then Clear list resets it">](https://assets.winstondu.com/readme-assets/dynamicwidgetkit/d2db4c3/travel.mp4) | [<img src="https://assets.winstondu.com/readme-assets/dynamicwidgetkit/d2db4c3/subway.gif" width="360" alt="Live C train arrival times update at Kingston-Throop Avs in Brooklyn">](https://assets.winstondu.com/readme-assets/dynamicwidgetkit/d2db4c3/subway.mp4) |
+
 ## Try the demo
 
 Use Xcode 27 with Swift 6.4 and an iOS 18+ simulator. Open
