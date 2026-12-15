@@ -64,15 +64,22 @@ public struct DynamicWidgetView: View {
     }
     private var small: Bool { familyKey == "small" }
     private var large: Bool { familyKey == "large" }
+    private var containerBackgroundColor: Color {
+        let background = widget.familyBackgrounds[familyKey] ?? widget.background
+        guard background != "system" else { return .clear }
+        return color(background) ?? .black
+    }
 
+    /// A non-nil family marks preview rendering outside WidgetKit.
     public init(widget: DynamicWidget, date: Date, family: WidgetFamily? = nil) {
         self.widget = widget
         self.date = date
         self.familyOverride = family
     }
 
+    @ViewBuilder
     public var body: some View {
-        Group {
+        let content = Group {
             if let reason = widget.failureReason {
                 errorCard(reason)
             } else if widget.families.contains(familyKey), let tree = widget.trees[familyKey] {
@@ -80,15 +87,14 @@ public struct DynamicWidgetView: View {
             } else {
                 errorCard("This size is not supported.")
             }
-        }
-        .tint(color(widget.familyTints[familyKey] ?? widget.tint))
-        .containerBackground(for: .widget) {
-            let background = widget.familyBackgrounds[familyKey] ?? widget.background
-            if background == "system" {
-                Color.clear
-            } else {
-                color(background) ?? Color.black
-            }
+        }.tint(color(widget.familyTints[familyKey] ?? widget.tint))
+        if familyOverride != nil {
+            content
+                .containerBackground(for: .widget) { containerBackgroundColor }
+                .padding(16)
+                .background(containerBackgroundColor)
+        } else {
+            content.containerBackground(for: .widget) { containerBackgroundColor }
         }
     }
 
@@ -96,8 +102,7 @@ public struct DynamicWidgetView: View {
         switch element.typeName {
         case "Widget":
             return AnyView(stack(children(element), direction: "vertical", spacing: 8, alignment: "leading")
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .padding(small ? 12 : 16))
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading))
         case "Stack":
             return AnyView(stack(children(element), direction: element.string("direction") ?? "vertical",
                                  spacing: element.number("spacing") ?? 8,
@@ -128,6 +133,12 @@ public struct DynamicWidgetView: View {
                 .background(fill, in: label.count <= 2 ? AnyShape(Circle()) : AnyShape(Capsule())))
         case "Countdown":
             let target = Date(timeIntervalSince1970: element.number("at") ?? date.timeIntervalSince1970)
+            if element.string("style") == "minutes" {
+                let remaining = target.timeIntervalSince(date)
+                let label = remaining <= 30 ? "Now" : "\(Int((remaining / 60).rounded(.up))) min"
+                return AnyView(Text(label)
+                    .font(.system(.caption, design: .rounded).weight(.semibold)).monospacedDigit())
+            }
             if target <= date {
                 return AnyView(Text("Now")
                     .font(.system(.caption, design: .rounded).weight(.semibold)).monospacedDigit())
@@ -254,8 +265,13 @@ public struct DynamicWidgetView: View {
         case "semibold": .semibold
         default: .regular
         }
+        let lineLimit = switch style {
+        case "headline", "title": 1
+        case "caption", "footnote": 2
+        default: 3
+        }
         return Text(value).font(.system(size: size, weight: fontWeight, design: .rounded))
-            .lineLimit(style == "caption" || style == "footnote" ? 2 : 3).minimumScaleFactor(0.7)
+            .lineLimit(lineLimit).minimumScaleFactor(0.7)
     }
 
     private func color(_ hex: String?) -> Color? {
