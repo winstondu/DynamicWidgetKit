@@ -86,6 +86,7 @@ test("Counter and Subway revision 3 publish current program state", async () => 
   assert.equal(counter.item.revision, 3);
   const seed = readFileSync(".wrangler/seed.sql", "utf8");
   assert.match(seed, /VALUES \('subway', 3,/);
+  assert.ok(seed.includes(`VALUES ('subway', 3, 1, '${subway.item.digest}',`));
   assert.doesNotMatch(seed, /VALUES \('subway', 2,/);
   assert.match(seed, /VALUES \('counter', 3,/);
   assert.doesNotMatch(seed, /VALUES \('counter', 2,/);

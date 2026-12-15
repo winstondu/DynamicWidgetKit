@@ -456,10 +456,13 @@ final class DemoTests: XCTestCase {
             )
         }
 
+        var digests = [String: String]()
         func install(_ program: WidgetProgram, state: WidgetState? = nil) throws -> WidgetDocument {
             let runtime = try WidgetRuntime(program: program)
+            let digest = digests[program.programKey] ?? UUID().uuidString
+            digests[program.programKey] = digest
             let document = try store.install(
-                program: program, digest: UUID().uuidString, defaults: runtime.defaults
+                program: program, digest: digest, defaults: runtime.defaults
             )
             guard let state else { return document }
             return try store.mutate(id: document.id, revision: program.revision) { _ in state }
@@ -489,7 +492,32 @@ final class DemoTests: XCTestCase {
         )
         let refreshedState = try JSONDecoder().decode(WidgetState.self, from: refreshResult.encoded())
         let refreshedSubway = try install(subway, state: refreshedState)
-        let emptySubway = try install(subway)
+        let emptySubway = try install(subway, state: subway.initialState)
+
+        func assertRefreshButtonIDs(_ document: WidgetDocument, stateName: String) {
+            let widget = DynamicWidget(document: document, now: date)
+            XCTAssertNil(widget.failureReason, "\(stateName) Subway failed to render")
+            for family in ["small", "medium", "large"] {
+                guard let tree = widget.trees[family] else {
+                    XCTFail("\(stateName) Subway has no \(family) render")
+                    continue
+                }
+                var pending = [tree]
+                var buttons = [tree].filter { $0.typeName == "Button" }
+                while let element = pending.popLast() {
+                    let children = element.childElements
+                    buttons.append(contentsOf: children.filter { $0.typeName == "Button" })
+                    pending.append(contentsOf: children)
+                }
+                XCTAssertEqual(buttons.count, 1, "\(stateName) Subway \(family) should have one refresh button")
+                for button in buttons {
+                    XCTAssertNotNil(button.statementId, "\(stateName) Subway \(family) button needs a statementId")
+                }
+            }
+        }
+        assertRefreshButtonIDs(emptySubway, stateName: "Empty")
+        assertRefreshButtonIDs(refreshedSubway, stateName: "Brooklyn fixture")
+
         var vacationState = subway.initialState
         vacationState["vacation"] = .bool(true)
         let vacationSubway = try install(subway, state: vacationState)
