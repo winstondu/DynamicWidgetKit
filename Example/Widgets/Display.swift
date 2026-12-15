@@ -10,14 +10,21 @@ struct DisplayEntry: TimelineEntry {
     var sample = false
 }
 
-struct DisplayProvider: AppIntentTimelineProvider {
+protocol DisplaySelection: WidgetConfigurationIntent {
+    var documentID: String? { get }
+}
+
+extension SelectWidgetIntent: DisplaySelection {}
+extension SelectDocumentIntent: DisplaySelection {}
+
+struct DisplayProvider<Selection: DisplaySelection>: AppIntentTimelineProvider {
     func placeholder(in context: Context) -> DisplayEntry { DisplayEntry(sample: true) }
 
-    func snapshot(for configuration: SelectWidgetIntent, in context: Context) async -> DisplayEntry {
+    func snapshot(for configuration: Selection, in context: Context) async -> DisplayEntry {
         context.isPreview ? placeholder(in: context) : await entry(configuration, refresh: false)
     }
 
-    func timeline(for configuration: SelectWidgetIntent, in context: Context) async -> Timeline<DisplayEntry> {
+    func timeline(for configuration: Selection, in context: Context) async -> Timeline<DisplayEntry> {
         let current = await entry(configuration, refresh: true)
         guard current.face?.sensitive == true else { return Timeline(entries: [current], policy: .never) }
         // Advance past departed trains even if WidgetKit defers our next network refresh.
@@ -30,10 +37,10 @@ struct DisplayProvider: AppIntentTimelineProvider {
         return Timeline(entries: entries, policy: .after(current.date.addingTimeInterval(300)))
     }
 
-    private func entry(_ configuration: SelectWidgetIntent, refresh: Bool) async -> DisplayEntry {
+    private func entry(_ configuration: Selection, refresh: Bool) async -> DisplayEntry {
         do {
             let host = try Demo.host()
-            guard let key = configuration.widget?.id else {
+            guard let key = configuration.documentID else {
                 let empty = try host.store.documents().isEmpty
                 return DisplayEntry(guidance: empty ? "Download in Console, then choose here."
                     : "Touch and hold → Edit Widget → Choose")
@@ -65,9 +72,9 @@ struct DisplayProvider: AppIntentTimelineProvider {
     }
 }
 
-struct DisplayWidget: Widget {
+struct DisplayWidget<Selection: DisplaySelection>: Widget {
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: Demo.display, intent: SelectWidgetIntent.self, provider: DisplayProvider()) { entry in
+        AppIntentConfiguration(kind: Demo.display, intent: Selection.self, provider: DisplayProvider<Selection>()) { entry in
             Group {
                 if let face = entry.face {
                     WidgetFaceView(face: face, date: entry.date)

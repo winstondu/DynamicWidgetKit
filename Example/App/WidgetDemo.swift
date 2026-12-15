@@ -1,11 +1,6 @@
-import AppIntents
 import CoreLocation
 import DynamicWidgetKit
 import SwiftUI
-
-struct DemoIntentPackage: AppIntentsPackage {
-    static var includedPackages: [any AppIntentsPackage.Type] { [DynamicWidgetIntents.self] }
-}
 
 final class Delegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, handleEventsForBackgroundURLSession identifier: String,

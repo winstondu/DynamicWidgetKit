@@ -1,11 +1,6 @@
-import AppIntents
 import DynamicWidgetKit
 import SwiftUI
 import WidgetKit
-
-struct WidgetIntentPackage: AppIntentsPackage {
-    static var includedPackages: [any AppIntentsPackage.Type] { [DynamicWidgetIntents.self] }
-}
 
 @main
 struct DemoWidgets: WidgetBundle {
@@ -13,6 +8,15 @@ struct DemoWidgets: WidgetBundle {
 
     var body: some Widget {
         ConsoleWidget()
-        DisplayWidget()
+        display
+    }
+
+    private var display: some Widget {
+        let configuration = if #available(iOS 27, *) {
+            WidgetBundleBuilder.buildLimitedAvailability(DisplayWidget<SelectWidgetIntent>())
+        } else {
+            WidgetBundleBuilder.buildLimitedAvailability(DisplayWidget<SelectDocumentIntent>())
+        }
+        return WidgetBundleBuilder.buildOptional(configuration)
     }
 }

@@ -63,7 +63,24 @@ struct WidgetQuery: EntityQuery {
     }
 }
 
+// Older systems can display the native entity picker but may deserialize a
+// selected entity as nil. Present the same documents by stable ID there.
+struct WidgetOptions: DynamicOptionsProvider {
+    func results() async throws -> IntentItemCollection<String> {
+        let items = try await WidgetQuery().suggestedEntities().map {
+            IntentItem($0.id, title: "\($0.title)")
+        }
+        return IntentItemCollection(sections: [IntentItemSection(items: items)])
+    }
+}
+
 struct SelectWidgetIntent: WidgetConfigurationIntent {
     static let title: LocalizedStringResource = "Choose a widget"
     @Parameter(title: "Widget") var widget: WidgetEntity?
+    var documentID: String? { widget?.id }
+}
+
+struct SelectDocumentIntent: WidgetConfigurationIntent {
+    static let title: LocalizedStringResource = "Choose a widget"
+    @Parameter(title: "Widget", optionsProvider: WidgetOptions()) var documentID: String?
 }

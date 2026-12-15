@@ -10,7 +10,7 @@ Use Xcode 27 with Swift 6.4 and an iOS 18+ simulator. Open `Example/WidgetDemo.x
 
 1. In the app, grant location for NYC subway or continue without it. The checklist button in the library reopens permissions.
 2. Download a program in the app or add **Console** to the Home Screen and tap **Load catalog**. Both use the same two-item pages. Counter is on page two.
-3. Add **Display**. Choose the downloaded widget at the configuration prompt. After dismissal, touch and hold the placement, select **Edit Widget**, then **Choose**. Each placement keeps its own selection.
+3. Add **Display**. In the configuration card, tap **Widget** and choose a download. If the card is closed, touch and hold Display and select **Edit Widget**. Each placement keeps its own selection.
 4. Tap **Add one** to advance Counter from 41. Two placements selecting that document share every change. Swipe an installed row in the app to rename, remove or duplicate it. Choose the duplicate for an independent count.
 5. Try Travel checklist in a medium or large Display. Check items, then tap **Clear**. App previews hold edits until **Save**. Saving a preview based on an older state version asks you to reopen it.
 6. Set a simulated location near Times Square (40.7553, -73.9867) and refresh NYC subway. Permit widget location access when iOS asks. With one extension, the system may ask on placement of either widget.
@@ -21,7 +21,9 @@ The app uses a local account for the public catalog. Nearest-station lookup uses
 
 Add this repository as a local or remote Swift package. Link **DynamicWidgetKit** to the app and extension and **DynamicWidgetPreview** to the app. The core links SQLite and the official OpenUILang 1.3.0 parser. The preview product adds the OpenUI SwiftUI renderer and macro dependency.
 
-- Open a `WidgetStore(url:account:)` at the same App Group file URL in each process. Resolve the account locally. Call `WidgetHost.register` in the app and WidgetBundle initializers and include `DynamicWidgetIntents.self` in their `AppIntentsPackage` declarations. See [Services](Example/Shared/Services.swift) and [Bundle](Example/Widgets/Bundle.swift).
+- Open a `WidgetStore(url:account:)` at the same App Group file URL in each process. Resolve the account locally. Call `WidgetHost.register` in the app and WidgetBundle initializers. See [Services](Example/Shared/Services.swift) and [Bundle](Example/Widgets/Bundle.swift).
+- Compile the [example intents and entity query](Example/Shared/WidgetIntents.swift) into both targets. Xcode merges the static package’s `ExecuteWidgetAction` metadata into each bundle. Explicitly including `DynamicWidgetIntents.self` in the host’s `AppIntentsPackage` makes iOS 26.5 look for a dynamic import and reject the entire intent catalog.
+- Display uses an optional `WidgetEntity` on iOS 27+. On iOS 26.5 the editor saved the entity but the timeline received nil. Earlier than iOS 27 the native picker uses the same query and passes the document ID as a string with a display title. If a placement retains an old configuration intent after an upgrade, remove and re-add Display.
 - Use `WidgetCatalog` with a fixed HTTPS origin. A page supplies a SHA-256 digest for each immutable revision. Verified downloads install with their defaults in one SQLite transaction. A timed-out download can continue via `WidgetTransfers`. Each process needs a distinct background session identifier and an event handler.
 - Store only the document ID in the configuration entity. Build a `WidgetFace(document:)` in the timeline provider and pass it to `WidgetFaceView(face:date:)`. A tap sends the document ID, revision and action key to `ExecuteWidgetAction`. The interpreter rechecks availability against current state inside a write transaction. A revision change rejects earlier buttons.
 - Reload affected kinds after writes or account switches. `clearAccount()` deletes the scoped library, revisions and cached pages. Removing an installation and downloading it again creates a new document ID.
@@ -45,6 +47,8 @@ OpenUILang's public AST hides expressions needed to replay a tap after process d
 ## Verification
 
 Run `swift test` at the root. Use **Product → Test** in the example for app-hosted App Intent replay, App Group and station tests. Regenerate the checked-in project after changing file membership with `xcodegen generate --spec Example/project.yml`.
+
+On the iOS 26.5 simulator a new medium Display opened configuration automatically. After dismissal, tapping the unconfigured surface opened the app. On the iOS 27 simulator we used **Edit Widget** after placement. Both simulators ran **Add one** with the app terminated and showed the updated value on a cold launch.
 
 Before device distribution, verify the placement prompt, dismissal and subsequent taps on hardware. Check locked-device redaction, timeline budgets, tinted appearance and VoiceOver on the supported OS range. Review the shipped capabilities against [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/).
 
