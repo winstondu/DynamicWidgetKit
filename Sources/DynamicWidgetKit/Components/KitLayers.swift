@@ -1,5 +1,5 @@
 import OpenUI
-@_spi(OpenUIIntelligentUIParts) import OpenUIIntelligentUI
+import OpenUIIntelligentUI
 import SwiftUI
 
 /// Overlays children in order, with the last child on top.

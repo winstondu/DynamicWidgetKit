@@ -61,7 +61,7 @@ accepts only HTTPS origins. To test against your own catalog, deploy the Worker
 (see [Server](Server)) and point `Demo.origin` at its HTTPS URL.
 
 This build runs [kit version 5](#kit-version). The example revisions are Counter
-5, Travel 4 and Subway 6. The demo lists each program once the catalog serves
+5, Travel 4 and Subway 7. The demo lists each program once the catalog serves
 a revision for kit version 5.
 
 ## Targets
@@ -100,7 +100,7 @@ OpenUI/Tools/manifest-check.sh
 
 The drift check compares vendored files with upstream and checks the recorded
 changes. The manifest check compares the root targets with the standalone
-shared and app packages.
+engine and Intelligent UI packages.
 
 ## Use the package
 
@@ -421,9 +421,10 @@ checks from the repository root. For the demo, set `SIMULATOR_UDID` to the
 identifier of an installed iOS 18 or later simulator.
 
 ```sh
-(cd OpenUI && swift build && swift test)
+swift build --package-path OpenUI
 (cd OpenUI && xcodebuild -scheme OpenUIIntelligentUI -destination 'generic/platform=iOS' build)
-(cd OpenUI/packages && swift build && swift test)
+swift test --package-path OpenUI/packages/swift-lang
+swift test --package-path OpenUI/packages/libraries/intelligent-ui-swift
 swift build && swift test
 npm --prefix Server install
 npm --prefix Server test

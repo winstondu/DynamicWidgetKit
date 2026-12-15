@@ -1,5 +1,5 @@
 import OpenUI
-@_spi(OpenUIIntelligentUIParts) import OpenUIIntelligentUI
+import OpenUIIntelligentUI
 import SwiftUI
 
 enum TimeFormat: String, OpenUIChoice {

@@ -33,8 +33,6 @@ def ownership(graph, production_only=False):
     for tree in ["swift-lang", "libraries/intelligent-ui-swift"]:
         for folder in (["Sources"] if production_only else ["Sources", "Tests"]):
             for source in (base / "packages" / tree / folder).rglob("*.swift"):
-                if source.name == "RootManifestTests.swift":
-                    continue
                 owners = []
                 for name, target in graph.items():
                     root = target["path"]
@@ -47,20 +45,20 @@ def ownership(graph, production_only=False):
                         owners.append(name)
                 require(len(owners) == 1, f"{source} owned by {owners}")
 
-shared = targets(base)
-app = targets(base / "packages")
-graph = {**shared, **app}
+engine = targets(base / "packages/swift-lang")
+library = targets(base / "packages/libraries/intelligent-ui-swift")
+graph = {**engine, **library}
+app = {"OpenUIApp", "OpenUIIntelligentUIApp"}
 ownership(graph)
-for name, target in app.items():
-    if target["type"] == "test":
-        continue
+for name in app:
+    target = graph[name]
     files = set(target["sources"])
-    require(files == set(shared[name[:-3]]["exclude"]), f"{name} sources differ from shared exclusions")
+    require(files == set(graph[name[:-3]]["exclude"]), f"{name} sources differ from shared exclusions")
     for file in files:
         require((target["path"] / file).is_file(), f"Missing {file}")
 
-if has_kit:
-    root = targets(kit)
+for package in ([base, kit] if has_kit else [base]):
+    root = targets(package)
     ownership(root, production_only=True)
     for name, target in graph.items():
         if target["type"] == "test":
@@ -69,24 +67,20 @@ if has_kit:
             require(root[name].get(key) == target.get(key), f"{name} differs in {key}")
         require(dependencies(root[name]) == dependencies(target), f"{name} dependencies differ")
     for name, target in root.items():
-        if name.startswith("DynamicWidget"):
+        if name not in app:
             require(not dependencies(target).intersection(app), f"{name} links an app target")
+
+if has_kit:
     for source in (kit / "Sources").rglob("*.swift"):
         require(not re.search(r"\bimport\s+OpenUI(IntelligentUI)?App\b", source.read_text()), f"App import in {source}")
 
-inputs = shared["OpenUIIntelligentUI"]["path"] / "Inputs"
+inputs = library["OpenUIIntelligentUI"]["path"] / "Inputs"
 for file in inputs.glob("*.swift"):
-    if "Inputs/" + file.name not in shared["OpenUIIntelligentUI"]["exclude"]:
+    if "Inputs/" + file.name not in library["OpenUIIntelligentUI"]["exclude"]:
         require(not re.search(r"\bButton\s*(?:\{|\\?\(\s*action:)", file.read_text()), f"Local button in {file}")
 
-spi = []
-for target in shared.values():
-    if target["type"] != "regular":
-        continue
-    for file in target["path"].rglob("*.swift"):
-        for line in file.read_text().splitlines():
-            if "@_spi(" in line and "import " not in line:
-                spi.append(f"{file.relative_to(base)}: {line.strip()}\n")
-require("".join(sorted(spi)) == Path("Tools/spi-list.txt").read_text(), "Review changes to SPI declarations")
-print("Manifest, source ownership, import, press and SPI checks passed")
+for tree in ("swift-lang", "libraries/intelligent-ui-swift"):
+    for source in (base / "packages" / tree / "Sources").rglob("*.swift"):
+        require("@_spi(" not in source.read_text(), f"Use package access in {source}")
+print("Manifest, source ownership, import, press and visibility checks passed")
 PY

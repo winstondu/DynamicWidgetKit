@@ -1,7 +1,5 @@
 Tools/intended/M1.txt Record package changes
 Tools/manifest-check.sh Check source ownership, manifests, imports and API guards
-Package.swift Shared Swift targets and tests, replacing root manifest parity test
-packages/Package.swift Local app package
-packages/swift-lang/Package.swift Delete former engine manifest
-packages/libraries/intelligent-ui-swift/Package.swift Delete former library manifest
-Tools/spi-list.txt	Audit the SPI surface across both packages
+Package.swift Mirror both shared and app products for installs by URL
+packages/swift-lang/Package.swift Split the engine and live view into targets
+packages/libraries/intelligent-ui-swift/Package.swift Split the widget library and app components into targets

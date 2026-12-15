@@ -1,5 +1,5 @@
 import Foundation
-@_spi(OpenUIApp) import OpenUILang
+import OpenUILang
 import Synchronization
 
 public struct WidgetRuntime: Sendable {

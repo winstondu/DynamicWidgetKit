@@ -3,11 +3,11 @@ packages/swift-lang/Sources/OpenUI/API/OpenUIAppExports.swift	Re-export shared e
 packages/swift-lang/Sources/OpenUI/API/OpenUIChildProps.swift	Read child string props across module boundaries
 packages/swift-lang/Sources/OpenUI/API/OpenUIComponentContext.swift	Represent local and portable presses
 packages/swift-lang/Sources/OpenUI/API/OpenUIPressDelivery.swift	Render press labels through a host-supplied button
-packages/swift-lang/Sources/OpenUI/API/OpenUISession.swift	Bridge live engine access through OpenUIApp SPI
-packages/swift-lang/Sources/OpenUI/API/OpenUISetup.swift	Bridge live engine access through OpenUIApp SPI
+packages/swift-lang/Sources/OpenUI/API/OpenUISession.swift	Bridge live engine access across engine targets
+packages/swift-lang/Sources/OpenUI/API/OpenUISetup.swift	Bridge live engine access across engine targets
 packages/swift-lang/Sources/OpenUI/API/OpenUISnapshot.swift	Prepare synchronously and render without a live session
-packages/swift-lang/Sources/OpenUI/API/OpenUIToolProvider.swift	Bridge live engine access through OpenUIApp SPI
-packages/swift-lang/Sources/OpenUI/API/OpenUIView.swift	Bridge live engine access through OpenUIApp SPI
+packages/swift-lang/Sources/OpenUI/API/OpenUIToolProvider.swift	Bridge live engine access across engine targets
+packages/swift-lang/Sources/OpenUI/API/OpenUIView.swift	Bridge live engine access across engine targets
 packages/swift-lang/Sources/OpenUI/API/Typed/TypedActionHandlers.swift	App handlers from // MARK: Typed handlers to EOF
 packages/swift-lang/Sources/OpenUI/API/Typed/TypedActions.swift	Keep shared action definitions before // MARK: Typed handlers
 packages/swift-lang/Sources/OpenUI/API/Typed/TypedField.swift	Deliver write requests and omit live registration for snapshots
@@ -16,9 +16,9 @@ packages/swift-lang/Sources/OpenUI/API/Typed/TypedToolHandlers.swift	App tool ha
 packages/swift-lang/Sources/OpenUI/API/Typed/TypedTools.swift	Keep tool definitions before extension View {
 packages/swift-lang/Sources/OpenUI/Lang/ElementAddressTypes.swift	Bridge language request and address types
 packages/swift-lang/Sources/OpenUI/Runtime/Addresses.swift	Resolve addresses in the session tree
-packages/swift-lang/Sources/OpenUI/Runtime/Session+Refresh.swift	Bridge live engine access through OpenUIApp SPI
+packages/swift-lang/Sources/OpenUI/Runtime/Session+Refresh.swift	Bridge live engine access across engine targets
 packages/swift-lang/Sources/OpenUI/Views/NodeHost.swift	Skip live mount hooks and form and error registration for snapshots
-packages/swift-lang/Sources/OpenUI/Views/SessionView.swift	Bridge live engine access through OpenUIApp SPI
+packages/swift-lang/Sources/OpenUI/Views/SessionView.swift	Bridge live engine access across engine targets
 packages/swift-lang/Tests/DefaultIsolationTests/ImportVisibilityTests.swift	Import live engine symbols in split tests
 packages/swift-lang/Tests/OpenUITests/ClearAndFormNameTests.swift	Import live engine symbols in split tests
 packages/swift-lang/Tests/OpenUITests/ConstantMembersTests.swift	Import live engine symbols in split tests
@@ -26,13 +26,12 @@ packages/swift-lang/Tests/OpenUITests/DogfoodTests.swift	Import live engine symb
 packages/swift-lang/Tests/OpenUITests/FieldValidateTests.swift	Import live engine symbols in split tests
 packages/swift-lang/Tests/OpenUITests/FormScopeTests.swift	Import live engine symbols in split tests
 packages/swift-lang/Tests/OpenUITests/FourKindsTests.swift	Import live engine symbols in split tests
-packages/swift-lang/Tests/OpenUITests/LimitsTests.swift	Import live APIs and provide the tool fixture in the split test module
+packages/swift-lang/Tests/OpenUITests/LimitsTests.swift	Import live engine symbols in split tests
 packages/swift-lang/Tests/OpenUITests/NestedChildrenTests.swift	Import live engine symbols in split tests
 packages/swift-lang/Tests/OpenUITests/OpenUINameTests.swift	Import live engine symbols in split tests
 packages/swift-lang/Tests/OpenUITests/ParityTests.swift	Import live engine symbols in split tests
 packages/swift-lang/Tests/OpenUITests/QAFixTests.swift	Import live engine symbols in split tests
 packages/swift-lang/Tests/OpenUITests/RenderValueTests.swift	Import live engine symbols in split tests
 packages/swift-lang/Tests/OpenUITests/ReviewFixTests.swift	Import live engine symbols in split tests
-packages/swift-lang/Tests/OpenUITests/Settle.swift	Import live engine symbols in split tests
 packages/swift-lang/Tests/OpenUITests/SingleConstructionTests.swift	Import live engine symbols in split tests
 packages/swift-lang/Tests/OpenUITests/StateUnwrapParityTests.swift	Exercise StateStore defaults and wrapper behavior in the engine

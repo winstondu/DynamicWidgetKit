@@ -81,9 +81,10 @@ Branch on `$family`. Use the extra width in medium and the extra height in large
 Run from the repository root on a Mac with Xcode 27 and Swift 6.4. Set `SIMULATOR_UDID` to an installed iOS 18+ simulator's identifier. Regenerate the demo with XcodeGen after changing `project.yml`.
 
 ```sh
-(cd OpenUI && swift build && swift test)
+swift build --package-path OpenUI
 (cd OpenUI && xcodebuild -scheme OpenUIIntelligentUI -destination 'generic/platform=iOS' build)
-(cd OpenUI/packages && swift build && swift test)
+swift test --package-path OpenUI/packages/swift-lang
+swift test --package-path OpenUI/packages/libraries/intelligent-ui-swift
 swift build && swift test
 npm --prefix Server install
 npm --prefix Server test
@@ -93,7 +94,7 @@ xcodebuild test -project Examples/WidgetDemo/WidgetDemo.xcodeproj -scheme Widget
 
 ## 5. Version and publish
 
-- The kit version 5 examples are Counter revision 5, Travel revision 4 and Subway revision 6. Check the catalog filter with `GET /v1/programs?kit=5`.
+- The kit version 5 examples are Counter revision 5, Travel revision 4 and Subway revision 7. Check the catalog filter with `GET /v1/programs?kit=5`.
 - Published bytes are immutable. Any change to a published bundle means `revision + 1`, keeping every old state key compatible, or installed widgets stay on the old revision. Revision numbers are unique per program across kit versions.
 - The catalog lists, for `GET /v1/programs?kit=N`, each program's newest revision with exactly `kitVersion: N`; apps send their build's kit version. When `WidgetProgram.kitVersion` changes, port each program and publish it as a new revision with the new `kitVersion` (its D1 row carries `kit_version`). Old apps keep receiving the newest revision for their version; publish fixes for them as further revisions with the old `kitVersion`, then republish the newest kit version's program as a higher revision too: an installed document never moves to a lower revision, so an updated app could not replace an old-kit revision numbered above its own. Bundles for older kit versions do not load in a newer build.
 - `npm --prefix Server test` runs TypeScript checks and Node tests; update the revisions pinned in `Server/test/catalog.test.mjs`. `npm --prefix Server run seed:sql` writes `.wrangler/seed.sql` and bundle files under `.wrangler/bundles/<key>/<revision>/<sha256>.json`; it computes each digest but does not print it.
