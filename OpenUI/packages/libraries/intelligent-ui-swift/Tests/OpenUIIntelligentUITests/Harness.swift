@@ -195,7 +195,7 @@ final class Drawn {
     func textBox(_ word: String) throws -> CGRect {
         let view = try XCTUnwrap(window.contentView)
         view.layoutSubtreeIfNeeded()
-        let rep = try testBitmap(view)
+        let rep = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
         view.cacheDisplay(in: view.bounds, to: rep)
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate

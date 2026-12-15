@@ -51,7 +51,7 @@ packages/libraries/intelligent-ui-swift/Tests/OpenUIIntelligentUITests/SpecParit
 packages/libraries/intelligent-ui-swift/Tests/OpenUIIntelligentUITests/SvgAttributeTests.swift	Import OIUColor SPI.
 packages/libraries/intelligent-ui-swift/Tests/OpenUIIntelligentUITests/SvgDrawingTests.swift	Import color mixing SPI and the full library for the drawing spec.
 packages/libraries/intelligent-ui-swift/Tests/OpenUIIntelligentUITests/TableTests.swift	Import WordStyle SPI and read selectable text from NSTextField on macOS 26.
-packages/libraries/intelligent-ui-swift/Tests/OpenUIIntelligentUITests/TextDrawingTests.swift	Import inline parsing SPI.
+packages/libraries/intelligent-ui-swift/Tests/OpenUIIntelligentUITests/TextDrawingTests.swift	Import inline parsing SPI and verify short text fragments by their native frames and pixels.
 packages/libraries/intelligent-ui-swift/Tests/OpenUIIntelligentUITests/TimerDrawingTests.swift	Import app internals for TimerCountdown.
 packages/libraries/intelligent-ui-swift/Tests/OpenUIIntelligentUITests/ValueRulesTests.swift	Import OIUColor SPI.
 Tools/intended/I2.txt	Record I2 changes
