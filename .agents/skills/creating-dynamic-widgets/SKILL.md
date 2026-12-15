@@ -65,33 +65,36 @@ Never declare, persist or assign the injected `$family` or `$now` (Unix seconds)
 ## 2. Design for each family
 
 Use the demo's `App/Library.swift` preview dimensions as outer test frames,
-not guaranteed device sizes. Budget about 16 pt of system margin per edge.
-The renderer's `Widget` case currently adds another 12 pt per edge on small
-and 16 pt otherwise: here that leaves 102 × 102, 274 × 94 and 274 × 290 pt.
-Recheck the root when switching branches. Don't simulate system margins twice.
+not guaranteed device sizes. WidgetKit supplies system content margins to real
+widgets. For previews, passing a `family` to `DynamicWidgetView` applies 16 pt
+of padding and paints the container background; the rendered `Widget` root
+adds no extra padding. That leaves 126 × 126, 306 × 126 and 306 × 322 pt
+inside these outer frames. Recheck the root when switching branches.
 
-| Family | Outer frame (pt) | After estimated margins | Design |
+| Family | Outer frame (pt) | Preview content after 16 pt padding | Design |
 | --- | --- | --- | --- |
 | small | 158 × 158 | 126 × 126 | One signal and compact controls |
 | medium | 338 × 158 | 306 × 126 | Use the extra width, not more rows |
 | large | 338 × 354 | 306 × 322 | Expand detail or let a metric fill the space |
 
-Branch on values, lists or **noninteractive** subtrees:
+Branch on values, lists or subtrees:
 `root = Widget([$family == "small" ? compact : $family == "medium" ? columns : details, add])`.
-Keep the named button `add` outside the ternary. Selecting a stack containing
-a button via a ternary can lose its statement ID and fail `validateTree` with
-`RuntimeError.action`. Vary the button's style or the stack's direction
-instead, as Travel does.
+The current runtime supports Buttons inside `$family` and state ternaries:
+their action key is `statementId ?? componentId`, so buttons rebuilt while
+evaluating a branch still resolve. For compatibility with runtimes older than
+`585bfbd`, keep actionable Buttons outside ternaries, as Subway revision 3
+does, and assert non-nil `statementId` in compatibility tests.
 Put refresh beside the title when height is tight. Cap and sort lists in JS
 before rendering (see Subway's `soon`, `mediumGroups`, `groups`). Provide
 useful empty, failure and stale-data states. Don't count on truncation to fit.
 
 `Stack([Text("Next"), @Each($items, "item", Text(item.name))], "vertical", 4)`
 works: `Runtime/ElementNode+Children.swift` recursively flattens child arrays
-in order. The template uses `item.name`, not `$item.name`. Keep buttons outside
-`@Each`, even when the initial list is empty. Assign each button to its own
-named statement and include it only once per rendered tree; its statement ID
-is the action key.
+in order. The template uses `item.name`, not `$item.name`. The runtime rejects
+Buttons inside `@Each`, even when the initial list is empty. Give each button
+its own named statement and include it only once per rendered tree. The runtime
+uses its `statementId` as the action key when present and falls back to its
+`componentId` for runtime-generated elements.
 
 ### Positional component reference
 
@@ -104,11 +107,11 @@ also accepts `"system"`. Check any colors derived from a feed.
 | --- | --- |
 | `Widget(children, background?, tint?)` | Required root, vertical, leading, 8 pt gaps (16 on large). Background defaults to `system` (host); hex backgrounds choose a contrasting content scheme. |
 | `Stack(children, direction?, spacing?, align?)` | `vertical` (default) or `horizontal`, default 8 pt. `leading`, `center`, `trailing` correspond to top, center, bottom in a row. |
-| `Text(text, style?, color?, weight?)` | `body` by default, also `title`, `headline`, `display`, `caption`, `footnote`. Last two allow two lines, others three. `regular`, `semibold`, `bold`. |
+| `Text(text, style?, color?, weight?)` | `body` by default, also `title`, `headline`, `display`, `caption`, `footnote`. `title` and `headline` use one line; `caption` and `footnote` use two; `body` and `display` use three. `regular`, `semibold`, `bold`. |
 | `Metric(label, value)` | Numeric value, up to two fractional digits. Budget room for the large family’s centered number. |
 | `Progress(value)` | Fraction clamped to 0…1, not a percentage. |
 | `Badge(text, color, textColor?)` | Circle for ≤2 characters, otherwise capsule. Default text is white; override for bright fills. |
-| `Countdown(at, style?)` | Unix **seconds**. At or before the entry date shows `Now`. Future `timer` counts down; `minutes` and omitted style use SwiftUI relative formatting on this renderer. |
+| `Countdown(at, style?)` | Unix **seconds**. Invalid or out-of-range timestamps show `—`. `timer` shows `Now` at or before the entry date, otherwise counts down. `minutes` shows `Now` when at most 30 seconds remain, then rounded-up whole minutes. Omitted style uses SwiftUI relative formatting. |
 | `Icon(name, color?)` | SF Symbol name. |
 | `Button(label, action, style?, icon?, selected?, enabled?)` | `secondary` default; `primary` emphasized; `toggle` stacks symbol over label on small/medium; `icon` needs an SF Symbol and a meaningful accessibility label. `selected` defaults false and adds emphasis; `enabled` defaults true. |
 | `Spacer()`, `Divider()` | Flexible space with minimum zero, or a native separator. |
@@ -185,18 +188,21 @@ Check `Sources/OpenUIExecute/JavaScriptActions.swift` for the bridge and
    ]
    for (key, family, w, h) in sizes where program.families.contains(key) {
        _ = try runtime.render(state: state, family: key, now: now)
-       let view = DynamicWidgetView(widget: widget, date: now, family: family)
-           .padding(16).frame(width: w, height: h)
-       let renderer = ImageRenderer(content: view)
-       renderer.scale = 3
-       let image = try XCTUnwrap(renderer.cgImage)
-       // Save a distinct PNG per family, state and appearance.
+       for appearance in [ColorScheme.light, .dark] {
+           let view = DynamicWidgetView(widget: widget, date: now, family: family)
+               .environment(\.colorScheme, appearance)
+               .frame(width: w, height: h, alignment: .topLeading)
+           let renderer = ImageRenderer(content: view)
+           renderer.scale = 3
+           let image = try XCTUnwrap(renderer.cgImage)
+           // Save a distinct PNG per family, state and appearance.
+       }
    }
    ```
 
-3. Match the actual container background and foreground in the snapshot
-   harness; WidgetKit chrome isn't supplied by `ImageRenderer`. Test light
-   and dark. On macOS use `NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])`
+3. `DynamicWidgetView` applies its preview background and padding when given a
+   family; do not add another copy in the snapshot harness. Test light and dark.
+   On macOS use `NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])`
    with AppKit; on iOS see `IconButtonSnapshotTests.swift`. If a native
    progress bar appears as an unsupported-view marker, verify in WidgetKit
    or use a snapshot-only SwiftUI `ProgressViewStyle` and disclose it.
