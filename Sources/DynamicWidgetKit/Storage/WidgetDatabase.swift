@@ -45,7 +45,7 @@ final class WidgetDatabase: @unchecked Sendable {
         func needsMigration() throws -> Bool {
             switch try query("PRAGMA user_version", map: { $0.integer(0) }).first {
             case 0: return true
-            case 1: return false
+            case 2: return false
             default: throw WidgetStoreError.newerDatabase
             }
         }
@@ -77,7 +77,7 @@ final class WidgetDatabase: @unchecked Sendable {
                     PRIMARY KEY (account, key)
                 )
                 """)
-            try execute("PRAGMA user_version = 1")
+            try execute("PRAGMA user_version = 2")
         }
     }
 

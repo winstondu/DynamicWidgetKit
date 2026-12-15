@@ -67,7 +67,7 @@ public final class WidgetCatalog: Sendable {
     private let session: URLSession
     private let key: String
     private static let limit = 2
-    static let maxBytes = 64 * 1024
+    static let maxBytes = 256 * 1024
 
     public init(store: WidgetStore, origin: URL, session: URLSession? = nil) throws {
         guard origin.scheme == "https", origin.host != nil else { throw WidgetFailure.invalidDownload }
@@ -223,9 +223,10 @@ public final class WidgetCatalog: Sendable {
         let program = try JSONDecoder().decode(WidgetProgram.self, from: data)
         guard program.programKey == item.id, program.revision == item.revision,
               program.permissions == item.permissions, program.title == item.title, program.summary == item.summary,
-              program.families == item.families, program.libraryVersion == item.libraryVersion,
+              program.network == item.network, program.families == item.families, program.refresh == item.refresh,
+              program.libraryVersion == item.libraryVersion,
               program.languageVersion == item.languageVersion else { throw WidgetFailure.invalidDownload }
-        guard program.libraryVersion == 1, program.languageVersion == "1.3" else { throw WidgetFailure.incompatible }
+        guard program.libraryVersion == 2, program.languageVersion == "1.3" else { throw WidgetFailure.incompatible }
         let runtime = try WidgetRuntime(program: program)
         try change { browser in
             guard browser.transfers[item.id]?.id == id else { throw WidgetFailure.changed }

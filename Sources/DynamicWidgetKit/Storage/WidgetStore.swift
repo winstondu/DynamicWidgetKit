@@ -34,7 +34,7 @@ public struct WidgetStore: Sendable {
 
     // A null title follows catalog updates. A rename sets an explicit override.
     private static let documentQuery = """
-        SELECT id, title, program, state, state_version
+        SELECT id, title, program, state, state_version, updated_at
         FROM documents JOIN revisions USING (account, program_key, revision)
         WHERE account = ?
         """
@@ -43,9 +43,9 @@ public struct WidgetStore: Sendable {
         guard let id = row.text(0) else { throw WidgetStoreError.missingDocument }
         let program = try row.decode(2, as: WidgetProgram.self)
         let state = try row.decode(3, as: WidgetState.self)
-        try validate(state, for: program)
         return WidgetDocument(id: id, title: row.text(1) ?? program.title, program: program,
-                              state: state, stateVersion: row.integer(4))
+                              state: state, stateVersion: row.integer(4),
+                              updatedAt: Date(timeIntervalSince1970: Double(row.integer(5))))
     }
 
     public func documents() throws -> [WidgetDocument] {
@@ -70,14 +70,10 @@ public struct WidgetStore: Sendable {
     }
 
     private static func validate(_ state: WidgetState, for program: WidgetProgram) throws {
-        guard state.count == program.stateSchema.count else { throw WidgetStoreError.incompatibleState }
-        for (name, value) in state {
-            switch (program.stateSchema[name], value) {
-            case ("integer", .integer), ("boolean", .boolean), ("string", .string), ("null", .null):
-                continue
-            default:
-                throw WidgetStoreError.incompatibleState
-            }
+        let runtime = try WidgetRuntime(program: program)
+        guard state.keys.allSatisfy(runtime.supportsState) else { throw WidgetStoreError.incompatibleState }
+        for family in program.families {
+            _ = try runtime.render(state: state, family: family)
         }
     }
 
@@ -101,13 +97,9 @@ public struct WidgetStore: Sendable {
             }
             if current.program.revision == program.revision { return current }
 
-            // Keep incompatible revisions inactive. Never silently drop or retype saved values.
-            for (key, type) in current.program.stateSchema where program.stateSchema[key] != type {
-                return nil
-            }
+            guard current.state.keys.allSatisfy(runtime.supportsState) else { return nil }
             let state = defaults.merging(current.state) { _, saved in saved }
-            // A matching type can still violate a new component's range or size limit.
-            guard (try? runtime.render(state: state)) != nil else { return nil }
+            guard program.families.allSatisfy({ (try? runtime.render(state: state, family: $0)) != nil }) else { return nil }
             try database.execute("""
                 UPDATE documents SET revision = ?, state = ?, updated_at = unixepoch()
                 WHERE account = ? AND id = ?

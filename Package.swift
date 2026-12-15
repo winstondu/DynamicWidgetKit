@@ -6,20 +6,24 @@ let package = Package(
     platforms: [.iOS(.v18), .macOS(.v15)],
     products: [
         .library(name: "DynamicWidgetKit", targets: ["DynamicWidgetKit"]),
-        .library(name: "DynamicWidgetPreview", targets: ["DynamicWidgetPreview"])
+        .library(name: "OpenUIExecute", targets: ["OpenUIExecute"])
     ],
     dependencies: [
         .package(url: "https://github.com/thesysdev/openui.git", exact: "1.3.0")
     ],
     targets: [
-        .target(name: "DynamicWidgetKit", dependencies: [
+        .target(name: "OpenUIExecute", dependencies: [
             .product(name: "OpenUILang", package: "openui")
-        ], linkerSettings: [.linkedLibrary("sqlite3")]),
-        .target(name: "DynamicWidgetPreview", dependencies: [
-            "DynamicWidgetKit", .product(name: "OpenUI", package: "openui")
-        ]),
-        .testTarget(name: "DynamicWidgetKitTests", dependencies: ["DynamicWidgetKit"]),
-        .testTarget(name: "DynamicWidgetPreviewTests", dependencies: ["DynamicWidgetPreview"])
+        ], path: "Sources/OpenUIExecute"),
+        .target(name: "DynamicWidgetKit", dependencies: [
+            .product(name: "OpenUILang", package: "openui"),
+            "OpenUIExecute"
+        ], path: "Sources/DynamicWidgetKit", linkerSettings: [.linkedLibrary("sqlite3")]),
+        .testTarget(name: "DynamicWidgetKitTests", dependencies: [
+            "DynamicWidgetKit",
+            "OpenUIExecute",
+            .product(name: "OpenUILang", package: "openui")
+        ], path: "Tests/DynamicWidgetKitTests")
     ],
     swiftLanguageModes: [.v5]
 )
