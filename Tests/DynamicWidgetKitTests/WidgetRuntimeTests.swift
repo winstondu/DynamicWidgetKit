@@ -1,5 +1,6 @@
 import Foundation
 import OpenUILang
+import SwiftUI
 import XCTest
 @testable import DynamicWidgetKit
 
@@ -95,6 +96,33 @@ final class WidgetRuntimeTests: XCTestCase {
             XCTFail("Expected $now to be injected as a number.")
         }
         XCTAssertThrowsError(try branches.render(state: [:], family: "compact"))
+    }
+
+    @MainActor
+    func testExtremeCountdownTimestampsRenderWithoutCrashing() throws {
+        let date = Date(timeIntervalSince1970: 1_700_000_000)
+        for timestamp in [1e300, -1e300] {
+            for style in ["minutes", "timer"] {
+                let program = testProgram("""
+                    $at = 0
+                    countdown = Countdown($at, "\(style)")
+                    root = Widget([countdown])
+                    """, state: ["at": .number(timestamp)])
+                let runtime = try WidgetRuntime(program: program)
+                let document = WidgetDocument(
+                    id: UUID().uuidString, title: "Test", program: program,
+                    state: runtime.defaults, stateVersion: 0, updatedAt: date
+                )
+                let widget = DynamicWidget(document: document, now: date)
+                XCTAssertNil(widget.failureReason)
+                let renderer = ImageRenderer(
+                    content: DynamicWidgetView(widget: widget, date: date, family: .systemSmall)
+                        .frame(width: 158, height: 158)
+                )
+                renderer.scale = 1
+                XCTAssertNotNil(renderer.cgImage)
+            }
+        }
     }
 
     func testTernaryButtonsUseComponentIDsForActionReplay() throws {
