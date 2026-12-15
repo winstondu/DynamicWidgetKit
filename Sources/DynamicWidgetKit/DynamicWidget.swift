@@ -1,3 +1,4 @@
+import AppIntents
 import SwiftUI
 import WidgetKit
 import OpenUILang
@@ -56,6 +57,7 @@ public struct DynamicWidgetView: View {
     private let familyOverride: WidgetFamily?
     @Environment(\.widgetFamily) private var family
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.widgetActionHandler) private var widgetActionHandler
     private var familyKey: String {
         switch familyOverride ?? family {
         case .systemSmall: "small"
@@ -69,6 +71,11 @@ public struct DynamicWidgetView: View {
         let background = widget.familyBackgrounds[familyKey] ?? widget.background
         guard background != "system" else { return .clear }
         return color(background) ?? .black
+    }
+    private var previewBackgroundColor: Color {
+        let background = widget.familyBackgrounds[familyKey] ?? widget.background
+        guard background == "system" else { return containerBackgroundColor }
+        return colorScheme == .dark ? .black : .white
     }
 
     /// A non-nil family marks preview rendering outside WidgetKit.
@@ -98,7 +105,7 @@ public struct DynamicWidgetView: View {
             content
                 .containerBackground(for: .widget) { containerBackgroundColor }
                 .padding(16)
-                .background(containerBackgroundColor)
+                .background(previewBackgroundColor)
         } else {
             content.containerBackground(for: .widget) { containerBackgroundColor }
         }
@@ -137,7 +144,13 @@ public struct DynamicWidgetView: View {
                     .monospacedDigit().lineLimit(1).minimumScaleFactor(0.55).contentTransition(.numericText())
             }.frame(maxWidth: large ? .infinity : nil, maxHeight: large ? .infinity : nil))
         case "Progress":
-            return AnyView(ProgressView(value: min(1, max(0, element.number("value") ?? 0))))
+            let value = min(1, max(0, element.number("value") ?? 0))
+            return AnyView(GeometryReader { geometry in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(.quaternary)
+                    Capsule().fill(.tint).frame(width: geometry.size.width * value)
+                }
+            }.frame(height: 4))
         case "Badge":
             let label = element.string("text") ?? ""
             let fill = color(element.string("color")) ?? .secondary
@@ -206,9 +219,12 @@ public struct DynamicWidgetView: View {
         let horizontalAlignment: HorizontalAlignment = alignment == "center" ? .center : alignment == "trailing" ? .trailing : .leading
         let verticalAlignment: VerticalAlignment = alignment == "center" ? .center : alignment == "trailing" ? .bottom : .top
         if direction == "horizontal" {
+            let frameAlignment: Alignment = children.contains { $0.typeName == "Spacer" }
+                ? alignment == "center" ? .center : alignment == "trailing" ? .trailing : .leading
+                : .leading
             return AnyView(HStack(alignment: verticalAlignment, spacing: spacing) {
                 ForEach(views.indices, id: \.self) { views[$0] }
-            }.frame(maxWidth: .infinity, alignment: alignment == "center" ? .center : alignment == "trailing" ? .trailing : .leading))
+            }.frame(maxWidth: .infinity, alignment: frameAlignment))
         }
         return AnyView(VStack(alignment: horizontalAlignment, spacing: spacing) {
             ForEach(views.indices, id: \.self) { views[$0] }
@@ -222,16 +238,20 @@ public struct DynamicWidgetView: View {
         let style = item.string("style") ?? "secondary"
         let selected = item.boolean("selected") ?? false
         let enabled = item.boolean("enabled") ?? true
-        let intent = ExecuteWidgetAction(documentKey: widget.documentKey, revision: widget.revision,
-                                         actionKey: key, family: familyKey)
+        let request = WidgetActionRequest(
+            documentKey: widget.documentKey,
+            revision: widget.revision,
+            actionKey: key,
+            family: familyKey
+        )
         if style == "icon" {
-            iconButton(item, intent: intent, label: label, diameter: small ? 29 : 36,
+            iconButton(item, request: request, label: label, diameter: small ? 29 : 36,
                        prominent: selected || style == "primary", enabled: enabled)
         } else {
             let isToggle = style == "toggle"
             let prominent = style == "primary" || selected
             let layout = isToggle && !large ? AnyLayout(VStackLayout(spacing: 2)) : AnyLayout(HStackLayout(spacing: 6))
-            Button(intent: intent) {
+            actionButton(request: request) {
                 layout {
                     if let icon = item.string("icon") { Image(systemName: icon) }
                     Text(label).lineLimit(1).minimumScaleFactor(0.7)
@@ -253,13 +273,13 @@ public struct DynamicWidgetView: View {
 
     private func iconButton(
         _ item: ElementNode,
-        intent: ExecuteWidgetAction,
+        request: WidgetActionRequest,
         label: String,
         diameter: CGFloat,
         prominent: Bool,
         enabled: Bool
     ) -> some View {
-        Button(intent: intent) {
+        actionButton(request: request) {
             iconLabel(item, diameter: diameter)
                 .foregroundStyle(prominent ? AnyShapeStyle(Color.white) : AnyShapeStyle(.primary))
                 .background(prominent ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary.opacity(0.1)),
@@ -270,6 +290,34 @@ public struct DynamicWidgetView: View {
         .buttonStyle(.plain)
         .accessibilityLabel(label)
         .disabled(!enabled)
+    }
+
+    @ViewBuilder
+    private func actionButton<Label: View>(
+        request: WidgetActionRequest,
+        @ViewBuilder label: @escaping () -> Label
+    ) -> some View {
+        if let widgetActionHandler {
+            switch widgetActionHandler {
+            case .intent(let makeIntent):
+                appIntentButton(makeIntent(request), label: label)
+            case .perform(let perform):
+                Button {
+                    Task { await perform(request) }
+                } label: {
+                    label()
+                }
+            }
+        } else {
+            label()
+        }
+    }
+
+    private func appIntentButton<Intent: AppIntent, Label: View>(
+        _ intent: Intent,
+        @ViewBuilder label: @escaping () -> Label
+    ) -> AnyView {
+        AnyView(Button(intent: intent, label: label))
     }
 
     private func iconLabel(_ item: ElementNode, diameter: CGFloat) -> some View {
