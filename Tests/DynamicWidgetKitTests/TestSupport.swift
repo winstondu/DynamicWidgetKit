@@ -1,0 +1,41 @@
+import Foundation
+import OpenUILang
+@testable import DynamicWidgetKit
+
+func testProgram(
+    _ layout: String,
+    actions: String = "",
+    state: WidgetState = [:],
+    permissions: [String] = [],
+    network: [String] = [],
+    refresh: String? = nil,
+    families: [String] = ["small", "medium", "large"]
+) -> WidgetProgram {
+    WidgetProgram(
+        programKey: "test", revision: 1, title: "Test", summary: "",
+        permissions: permissions, network: network, families: families,
+        refresh: refresh, layout: layout, actions: actions, initialState: state
+    )
+}
+
+func descendants(of root: ElementNode) -> [ElementNode] {
+    [root] + root.childElements.flatMap { descendants(of: $0) }
+}
+
+func stringValue(_ element: ElementNode, _ key: String) -> String? {
+    guard case .string(let value)? = element.props[key]?.kind else { return nil }
+    return value.string
+}
+
+func actionKey(_ label: String, in root: ElementNode) throws -> String {
+    guard let button = descendants(of: root).first(where: {
+        $0.typeName == "Button" && stringValue($0, "label") == label
+    }), let actionKey = button.actionKey else {
+        throw TestFailure.missingAction(label)
+    }
+    return actionKey
+}
+
+enum TestFailure: Error {
+    case missingAction(String)
+}
