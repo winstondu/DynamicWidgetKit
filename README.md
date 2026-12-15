@@ -17,8 +17,8 @@ and run. The project references the package in this checkout.
 
 The demo builds and signs without an App Group. In that mode the app shows
 setup directions instead of its library, and the widget extension keeps its
-own storage. Add **Console** to the Home Screen to download widgets, then add
-**Display** and choose one. To share installed widgets between the app and the
+own storage. Add Console widget to the Home Screen to download widgets, then add
+**Display** widget and choose one. To share installed widgets between the app and the
 extension:
 
 1. Under **Signing & Capabilities**, add the **App Groups** capability with the
@@ -80,11 +80,11 @@ contains three files:
 ```json
 {
   "programKey": "counter",
-  "revision": 2,
+  "revision": 3,
   "files": {
-    "layout.openui": "$count = 41\n...",
+    "layout.openui": "$count = 0\n...",
     "actions.js": "",
-    "state.json": { "count": 41 }
+    "state.json": { "count": 0 }
   }
 }
 ```
