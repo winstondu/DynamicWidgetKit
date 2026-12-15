@@ -44,13 +44,14 @@ function parseTrains(feed, now) {
     const trip = stop.trip || {};
     const headsign = [stop.headsign, trip.destination?.name].find(value => value);
     const direction = String((headsign || (trip.directionId ? "Uptown" : "Downtown")).split(" & ")[0]).slice(0, 64);
+    const destination = headsign || direction;
     const route = routeName(trip.route?.id);
     if (!directions.has(direction)) directions.set(direction, []);
     directions.get(direction).push({
       route,
       color: routeColor(route),
       textColor: routeTextColor(route),
-      destination: headsign || direction,
+      destination: destination === direction ? "" : destination,
       at
     });
   }
@@ -72,7 +73,7 @@ async function refresh(ctx) {
     if (nearest.distance > 40234) {
       return Object.assign(previous, {
         station: "", lines: [], updated: Math.floor(ctx.now / 1000),
-        vacation: true, failed: false, groups: [], mediumGroups: [], soon: []
+        vacation: true, failed: false, groups: [], mediumGroups: [], soon: [], largeColumns: []
       });
     }
     const station = nearest.station;
@@ -89,6 +90,11 @@ async function refresh(ctx) {
       ...train,
       direction: group.direction
     }))).sort((a, b) => a.at - b.at).slice(0, 2);
+    const largeGroups = groups.slice(0, 4);
+    const largeColumns = [
+      [largeGroups[0], largeGroups[2]].filter(Boolean),
+      [largeGroups[1], largeGroups[3]].filter(Boolean)
+    ].filter(column => column.length);
     return Object.assign(previous, {
       station: feed.name || station.name,
       lines: station.lines.split(" ").map(route => ({
@@ -101,13 +107,17 @@ async function refresh(ctx) {
       failed: false,
       groups,
       mediumGroups,
-      soon
+      soon,
+      largeColumns
     });
   } catch {
     if (previous.station) {
       previous.failed = true;
       return previous;
     }
-    return Object.assign(previous, { failed: true, vacation: false, updated: Math.floor(ctx.now / 1000), groups: [] });
+    return Object.assign(previous, {
+      failed: true, vacation: false, updated: Math.floor(ctx.now / 1000),
+      groups: [], mediumGroups: [], soon: [], largeColumns: []
+    });
   }
 }

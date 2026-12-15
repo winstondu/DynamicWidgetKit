@@ -6,16 +6,24 @@ $failed = false
 $groups = []
 $mediumGroups = []
 $soon = []
-heading = Text($station == "" ? "Nearby subway" : $station, "headline")
+$largeColumns = []
 routeBadges = @Each($lines, "line", Badge(line.route, line.color, line.textColor))
-badges = Stack(routeBadges, "horizontal", 4)
-trainGroups = @Each($groups, "group", Stack([Text(group.direction, "caption", "#B7C0D2", "semibold"), @Each(group.trains, "train", Stack([Badge(train.route, train.color, train.textColor), Text(train.destination, "caption"), Countdown(train.at, "timer")], "horizontal", 7))], "vertical", 4))
+badges = Stack(routeBadges, "horizontal", 6)
 refresh = Button("Refresh", @Execute("refresh"), "icon", "arrow.clockwise")
+stationTitle = Text($station == "" ? "Nearby subway" : $station, "headline")
+smallHeader = Stack([badges, Spacer(), refresh], "horizontal", 6, "center")
+header = Stack([stationTitle, badges, Spacer(), refresh], "horizontal", 8, "center")
 empty = Text("Tap refresh to find the nearest station", "caption")
 vacation = Text("Vacation mode — you're far from NYC", "body")
 failure = Text("Arrivals unavailable — tap refresh", "caption")
-smallContent = Stack([heading, badges, $vacation ? vacation : $failed ? failure : $station == "" ? empty : @Each($soon, "train", Stack([Badge(train.route, train.color, train.textColor), Countdown(train.at, "timer")], "horizontal", 7))], "vertical", 8)
-mediumContent = Stack([heading, badges, $vacation ? vacation : $failed ? failure : $station == "" ? empty : @Each($mediumGroups, "group", Stack([Text(group.direction, "caption", "#B7C0D2"), @Each(group.trains, "train", Stack([Badge(train.route, train.color, train.textColor), Text(train.destination, "caption"), Countdown(train.at, "timer")], "horizontal", 7))], "vertical", 4))], "vertical", 8)
-largeContent = Stack([heading, badges, $vacation ? vacation : $failed ? failure : $station == "" ? empty : trainGroups], "vertical", 8)
+smallRows = @Each($soon, "train", Stack([Badge(train.route, train.color, train.textColor), Spacer(), Countdown(train.at, "minutes")], "horizontal", 6, "center"))
+mediumRows = @Each($mediumGroups, "group", Stack([Text(group.direction, "caption", "#B7C0D2", "semibold"), @Each(group.trains, "train", Stack([Badge(train.route, train.color, train.textColor), Text(train.destination, "caption"), Spacer(), Countdown(train.at, "minutes")], "horizontal", 6, "center"))], "vertical", 6))
+largeColumnViews = @Each($largeColumns, "column", Stack(@Each(column, "group", Stack([Text(group.direction, "caption", "#B7C0D2", "semibold"), @Each(group.trains, "train", Stack([Badge(train.route, train.color, train.textColor), Text(train.destination, "caption"), Spacer(), Countdown(train.at, "minutes")], "horizontal", 6, "center"))], "vertical", 6)), "vertical", 10))
+smallState = $vacation ? vacation : $failed ? failure : $station == "" ? empty : smallRows
+mediumState = $vacation ? vacation : $failed ? failure : $station == "" ? empty : Stack(mediumRows, "horizontal", 12)
+largeState = $vacation ? vacation : $failed ? failure : $station == "" ? empty : Stack(largeColumnViews, "horizontal", 12)
+smallContent = Stack([smallHeader, stationTitle, smallState], "vertical", 8)
+mediumContent = Stack([header, mediumState], "vertical", 8)
+largeContent = Stack([header, largeState], "vertical", 8)
 content = $family == "small" ? smallContent : $family == "medium" ? mediumContent : largeContent
-root = Widget([content, refresh], "#000000")
+root = Widget([content], "#000000")
