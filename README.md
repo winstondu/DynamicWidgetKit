@@ -52,7 +52,8 @@ accepts only HTTPS origins. To test against your own catalog, deploy the Worker
 ## Use the package
 
 Add this repository as a local or remote Swift package and link **DynamicWidgetKit**
-to the app and widget extension. Link **OpenUIExecute** only when a host or
+to the app and widget extension. Link **DynamicWidgetKitIntents** to the widget
+extension only, so `ExecuteWidgetAction` runs there. Link **OpenUIExecute** only when a host or
 test needs its JavaScript APIs directly. The package uses OpenUILang 1.3.0 for
 parsing and evaluation, JavaScriptCore for `@Execute`, and SQLite for
 installation and state. It does not depend on the example programs or the
@@ -64,8 +65,11 @@ OpenUI SwiftUI renderer.
 - Use `WidgetCatalog` with a fixed HTTPS origin to browse and install
   digest-verified bundles. Keep the account identifier local to your app.
 - Resolve a configured document in the timeline and create a
-  `DynamicWidget(document:)`. Render it with `DynamicWidgetView(widget:date:)`.
-  Buttons run `ExecuteWidgetAction` against the current installed revision.
+  `DynamicWidget(document:)`. Render it with `DynamicWidgetView(widget:date:)`
+  and apply `.executesWidgetActionsInExtension()` so buttons run
+  `ExecuteWidgetAction` against the current installed revision. Without an
+  action handler, buttons render as inert labels. In-app previews can instead use
+  `.widgetActionHandler(.perform { try? await WidgetHost.perform($0) })`.
 - Reload the affected WidgetKit kind after changing documents or switching
   accounts. `clearAccount()` removes the account's documents, revisions, and
   cached catalog pages.
