@@ -111,7 +111,13 @@ test("Counter revision 3 and Subway revision 5 publish current program state", a
     "group.largeTrains ? group.largeTrains : group.trains"
   ));
   assert.ok(bundle.files["layout.openui"].includes("@Each($mediumGroups"));
-  assert.ok(bundle.files["layout.openui"].includes('largeBody = Stack(largeGroupViews, "horizontal", 0)'));
+  assert.ok(bundle.files["layout.openui"].includes('mediumBody = Stack(mediumRows, "horizontal", 0, "leading")'));
+  assert.ok(bundle.files["layout.openui"].includes('largeBody = Stack(largeGroupViews, "horizontal", 4, "leading")'));
+  assert.equal(bundle.files["layout.openui"].split('], "horizontal", 4, "leading"))').length - 1, 2);
+  assert.ok(bundle.files["layout.openui"].includes('Spacer()\n    ], "vertical", 8, "trailing")'));
+  const largeGroupLayout = bundle.files["layout.openui"].split("largeGroupViews = @Each")[1]?.split("\nheader =")[0] ?? "";
+  assert.ok(largeGroupLayout.length > 0);
+  assert.ok(!largeGroupLayout.includes("group.divider ? Divider() : null"));
   assert.ok(bundle.files["actions.js"].includes("function shortDestination(value)"));
   assert.ok(bundle.files["actions.js"].includes('["-", "–", " via ", " & "]'));
   assert.ok(bundle.files["actions.js"].includes("/ (?:Blvd|Avs?|Sts?)$/"));

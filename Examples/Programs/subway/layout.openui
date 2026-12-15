@@ -26,9 +26,8 @@ mediumRows = @Each($mediumGroups, "group", Stack([
             Countdown(train.at, "minutes")
         ], "horizontal", 2, "center"))
     ], "vertical", 4, "trailing")
-], "horizontal", 4))
+], "horizontal", 4, "leading"))
 largeGroupViews = @Each($mediumGroups, "group", Stack([
-    group.divider ? Divider() : null,
     Stack([
         Text(group.heading ? group.heading : group.direction, "headline", "#FFFFFF", "bold"),
         @Each(group.largeTrains ? group.largeTrains : group.trains, "train", Stack([
@@ -36,16 +35,17 @@ largeGroupViews = @Each($mediumGroups, "group", Stack([
             Text(train.label ? train.label : (train.destination == "" ? group.direction : train.destination), "caption", "#FFFFFF", "semibold"),
             Spacer(),
             Countdown(train.at, "minutes")
-        ], "horizontal", 2, "center"))
+        ], "horizontal", 2, "center")),
+        Spacer()
     ], "vertical", 8, "trailing")
-], "horizontal", 4))
+], "horizontal", 4, "leading"))
 header = Stack([
     $family == "small" ? badges : stationTitle,
     Spacer(),
     refresh
 ], "horizontal", 8, "center")
 smallTitle = $family == "small" ? stationTitle : null
-mediumBody = Stack(mediumRows, "horizontal", 0)
-largeBody = Stack(largeGroupViews, "horizontal", 0)
+mediumBody = Stack(mediumRows, "horizontal", 0, "leading")
+largeBody = Stack(largeGroupViews, "horizontal", 4, "leading")
 body = $vacation ? vacation : $failed ? failure : $station == "" ? empty : ($family == "small" ? smallRows : $family == "medium" ? mediumBody : largeBody)
 root = Widget([header, smallTitle, body], "#000000")

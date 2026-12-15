@@ -139,6 +139,17 @@ final class DemoTests: XCTestCase {
                 WidgetState.self, from: Data(contentsOf: directory.appending(path: "state.json"))
             )
         )
+        XCTAssertTrue(program.layout.contains("mediumBody = Stack(mediumRows, \"horizontal\", 0, \"leading\")"))
+        XCTAssertTrue(program.layout.contains("largeBody = Stack(largeGroupViews, \"horizontal\", 4, \"leading\")"))
+        XCTAssertEqual(
+            program.layout.components(separatedBy: "], \"horizontal\", 4, \"leading\"))").count - 1,
+            2
+        )
+        XCTAssertTrue(program.layout.contains("Spacer()\n    ], \"vertical\", 8, \"trailing\")"))
+        let largeGroupLayout = program.layout.components(separatedBy: "largeGroupViews = @Each").last?
+            .components(separatedBy: "\nheader =").first ?? ""
+        XCTAssertFalse(largeGroupLayout.isEmpty)
+        XCTAssertFalse(largeGroupLayout.contains("group.divider ? Divider() : null"))
         let runtime = try WidgetRuntime(program: program)
         let trains: [[String: Any]] = (0..<12).map { index in
             [
@@ -844,7 +855,7 @@ final class DemoTests: XCTestCase {
             richLargeElements.append(contentsOf: element.childElements)
         }
         XCTAssertEqual(richLargeCountdownCount, 12)
-        XCTAssertEqual(richLargeDividerCount, 1)
+        XCTAssertEqual(richLargeDividerCount, 0)
         let longHeadingWidget = DynamicWidget(document: longHeadingSubway, now: subwaySnapshotDate)
         XCTAssertNil(longHeadingWidget.failureReason)
         let revision3Widget = DynamicWidget(document: revision3Subway, now: subwaySnapshotDate)
@@ -872,9 +883,9 @@ final class DemoTests: XCTestCase {
                        name: "subway-brooklyn-\(name).png", at: subwaySnapshotDate)
         }
         try render(refreshedSubway, family: .systemMedium, width: 338, height: 158,
-                   name: "subway-brooklyn-medium.png", at: subwaySnapshotDate, version: 9)
+                   name: "subway-brooklyn-medium.png", at: subwaySnapshotDate, version: 12)
         try render(refreshedSubway, family: .systemLarge, width: 338, height: 354,
-                   name: "subway-brooklyn-large.png", at: subwaySnapshotDate, version: 9)
+                   name: "subway-brooklyn-large.png", at: subwaySnapshotDate, version: 13)
         try render(longHeadingSubway, family: .systemMedium, width: 338, height: 158,
                    name: "subway-long-heading-medium.png", at: subwaySnapshotDate, version: 9)
         try render(revision3Subway, family: .systemMedium, width: 338, height: 158,
