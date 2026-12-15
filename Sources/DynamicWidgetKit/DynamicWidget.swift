@@ -128,7 +128,15 @@ public struct DynamicWidgetView: View {
                 .background(fill, in: label.count <= 2 ? AnyShape(Circle()) : AnyShape(Capsule())))
         case "Countdown":
             let target = Date(timeIntervalSince1970: element.number("at") ?? date.timeIntervalSince1970)
-            return AnyView(Text(target, style: element.string("style") == "timer" ? .timer : .relative)
+            if target <= date {
+                return AnyView(Text("Now")
+                    .font(.system(.caption, design: .rounded).weight(.semibold)).monospacedDigit())
+            }
+            if element.string("style") == "timer" {
+                return AnyView(Text(timerInterval: date...target, countsDown: true)
+                    .font(.system(.caption, design: .rounded).weight(.semibold)).monospacedDigit())
+            }
+            return AnyView(Text(target, style: .relative)
                 .font(.system(.caption, design: .rounded).weight(.semibold)).monospacedDigit())
         case "Icon":
             return AnyView(Image(systemName: element.string("name") ?? "questionmark")

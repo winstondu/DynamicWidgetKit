@@ -25,23 +25,40 @@ struct DisplayProvider<Selection: DisplaySelection>: AppIntentTimelineProvider {
     }
 
     func timeline(for configuration: Selection, in context: Context) async -> Timeline<DisplayEntry> {
-        let current = await entry(configuration, refresh: true)
-        if current.widget?.refresh != nil {
-            return Timeline(entries: [current], policy: .after(current.date.addingTimeInterval(300)))
+        let (document, guidance) = await loadDocument(configuration, refresh: true)
+        let date = Date.now
+        if let document, document.program.refresh != nil {
+            let entries = (0..<5).map { minute in
+                let entryDate = date.addingTimeInterval(TimeInterval(minute * 60))
+                return DisplayEntry(
+                    date: entryDate,
+                    widget: DynamicWidget(document: document, now: entryDate),
+                    guidance: guidance
+                )
+            }
+            return Timeline(entries: entries, policy: .after(date.addingTimeInterval(300)))
         }
-        return Timeline(entries: [current], policy: .never)
+        return Timeline(entries: [displayEntry(document: document, date: date, guidance: guidance)], policy: .never)
     }
 
     private func entry(_ configuration: Selection, refresh: Bool) async -> DisplayEntry {
+        let (document, guidance) = await loadDocument(configuration, refresh: refresh)
+        return displayEntry(document: document, date: .now, guidance: guidance)
+    }
+
+    private func loadDocument(
+        _ configuration: Selection,
+        refresh: Bool
+    ) async -> (document: WidgetDocument?, guidance: String?) {
         do {
             let host = try Demo.host()
             guard let key = configuration.documentID else {
                 let empty = try host.store.documents().isEmpty
-                return DisplayEntry(guidance: empty ? "Download in Console, then choose here."
+                return (nil, empty ? "Download in Console, then choose here."
                     : "Touch and hold → Edit Widget → Choose")
             }
             guard var document = try host.store.document(id: key) else {
-                return DisplayEntry(guidance: "Widget removed. Choose another in Edit Widget.")
+                return (nil, "Widget removed. Choose another in Edit Widget.")
             }
             var guidance: String?
             if refresh, document.program.refresh != nil {
@@ -52,11 +69,14 @@ struct DisplayProvider<Selection: DisplaySelection>: AppIntentTimelineProvider {
                     guidance = error.localizedDescription
                 }
             }
-            let date = Date.now
-            return DisplayEntry(date: date, widget: DynamicWidget(document: document, now: date), guidance: guidance)
+            return (document, guidance)
         } catch {
-            return DisplayEntry(guidance: "Unlock iPhone and open the app to check this widget.")
+            return (nil, "Unlock iPhone and open the app to check this widget.")
         }
+    }
+
+    private func displayEntry(document: WidgetDocument?, date: Date, guidance: String?) -> DisplayEntry {
+        DisplayEntry(date: date, widget: document.map { DynamicWidget(document: $0, now: date) }, guidance: guidance)
     }
 }
 
