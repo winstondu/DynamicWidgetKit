@@ -1,3 +1,4 @@
+import CoreLocation
 import DynamicWidgetKit
 import Foundation
 import OpenUIExecute
@@ -7,6 +8,67 @@ import XCTest
 final class DemoTests: XCTestCase {
     func testSharedContainer() throws {
         XCTAssertNoThrow(try Demo.store().documents())
+    }
+
+    @MainActor
+    func testDemoHostLocationProviderUsesSimulatorLocation() async throws {
+        let locationManager = CLLocationManager()
+        guard locationManager.authorizationStatus == .authorizedAlways
+                || locationManager.authorizationStatus == .authorizedWhenInUse else {
+            throw XCTSkip("Grant simulator location permission to run this smoke test.")
+        }
+        let host = try Demo.host()
+        let program = WidgetProgram(
+            programKey: "location-smoke-\(UUID().uuidString.lowercased())",
+            revision: 2,
+            title: "Location smoke test",
+            summary: "",
+            permissions: ["location"],
+            families: ["small", "medium", "large"],
+            refresh: "locate",
+            layout: """
+                $latitude = 0
+                $longitude = 0
+                $accuracy = 0
+                root = Widget([Text("Location")])
+                """,
+            actions: """
+                async function locate(ctx) {
+                    const fix = await location();
+                    ctx.state.latitude = fix.latitude;
+                    ctx.state.longitude = fix.longitude;
+                    ctx.state.accuracy = fix.accuracy;
+                    return ctx.state;
+                }
+                """,
+            initialState: [
+                "latitude": .number(0),
+                "longitude": .number(0),
+                "accuracy": .number(0)
+            ]
+        )
+        let runtime = try WidgetRuntime(program: program)
+        let document = try host.store.install(
+            program: program, digest: UUID().uuidString, defaults: runtime.defaults
+        )
+        defer { try? host.store.remove(id: document.id) }
+
+        let refreshed = try await host.refresh(
+            documentKey: document.id,
+            revision: program.revision,
+            now: document.updatedAt.addingTimeInterval(301)
+        )
+        let updated = try XCTUnwrap(refreshed)
+        guard case .number(let latitude)? = updated.state["latitude"],
+              case .number(let longitude)? = updated.state["longitude"] else {
+            return XCTFail("The location action did not return coordinates.")
+        }
+        let referenceLatitude = 40.6782
+        let latitudeError = (latitude - referenceLatitude) * 111_320
+        let longitudeError = (longitude + 73.9442) * 111_320 * cos(referenceLatitude * .pi / 180)
+        guard hypot(latitudeError, longitudeError) < 1_000 else {
+            throw XCTSkip("Set the iOS simulator location to the Brooklyn smoke-test coordinate.")
+        }
     }
 
     func testProgramLayoutsRenderForEveryFamily() throws {

@@ -17,7 +17,7 @@ enum Demo {
 
     static func host() throws -> WidgetHost {
         WidgetHost(store: try store(), displayKind: display, location: {
-            let location = try await DeviceLocation().request()
+            let location = try await DeviceLocation.current()
             return WidgetCoordinate(latitude: location.coordinate.latitude,
                                     longitude: location.coordinate.longitude,
                                     accuracy: location.horizontalAccuracy)

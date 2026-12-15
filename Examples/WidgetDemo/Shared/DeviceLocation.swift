@@ -9,8 +9,14 @@ final class DeviceLocation: NSObject, @preconcurrency CLLocationManagerDelegate 
     private var continuation: CheckedContinuation<CLLocation, Error>?
     private var deadline: Task<Void, Never>?
 
-    init(manager: CLLocationManager = CLLocationManager()) {
-        self.manager = manager
+    override init() {
+        manager = CLLocationManager()
+        super.init()
+    }
+
+    @MainActor
+    static func current() async throws -> CLLocation {
+        try await DeviceLocation().request()
     }
 
     private enum Failure: LocalizedError {
@@ -39,7 +45,8 @@ final class DeviceLocation: NSObject, @preconcurrency CLLocationManagerDelegate 
     }
 
     func request() async throws -> CLLocation {
-        try await withTaskCancellationHandler {
+        MainActor.assertIsolated()
+        return try await withTaskCancellationHandler {
             try Task.checkCancellation()
             if let authorizationError { throw authorizationError }
             return try await withCheckedThrowingContinuation { continuation in
