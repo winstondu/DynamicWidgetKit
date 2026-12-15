@@ -230,7 +230,6 @@ public struct DynamicWidgetView: View {
         }
     }
 
-    @ViewBuilder
     private func iconButton(
         _ item: ElementNode,
         intent: ExecuteWidgetAction,
@@ -239,29 +238,21 @@ public struct DynamicWidgetView: View {
         prominent: Bool,
         enabled: Bool
     ) -> some View {
-        if prominent {
-            Button(intent: intent) {
-                iconLabel(item, diameter: diameter)
-            }
-            .buttonStyle(.borderedProminent)
-            .buttonBorderShape(.circle)
-            .frame(width: diameter, height: diameter)
-            .accessibilityLabel(label)
-            .disabled(!enabled)
-        } else {
-            Button(intent: intent) {
-                iconLabel(item, diameter: diameter)
-            }
-            .buttonStyle(.bordered)
-            .buttonBorderShape(.circle)
-            .frame(width: diameter, height: diameter)
-            .accessibilityLabel(label)
-            .disabled(!enabled)
+        Button(intent: intent) {
+            iconLabel(item, diameter: diameter)
+                .foregroundStyle(prominent ? Color.white : Color.primary)
+                .background(prominent ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.primary.opacity(0.1)),
+                            in: Circle())
+                .contentShape(Circle())
+                .opacity(enabled ? 1 : 0.5)
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .disabled(!enabled)
     }
 
     private func iconLabel(_ item: ElementNode, diameter: CGFloat) -> some View {
-        Group {
+        ZStack {
             if let icon = item.string("icon") { Image(systemName: icon) }
         }
         .font(.system(size: small ? 12 : 14, weight: .semibold))
