@@ -70,26 +70,30 @@ private struct ConsoleView: View {
                 sample("travel", "Travel checklist", "No permissions")
                 sample("subway", "NYC subway", "Location")
             } else if let catalog = entry.catalog, let page = catalog.page {
-                ForEach(Array(page.items.prefix(small ? 1 : large ? 4 : 2))) { item in
+                ForEach(Array(page.items.prefix(large ? 4 : 2))) { item in
                     let status = catalog.status(item)
-                    HStack(spacing: 9) {
+                    HStack(spacing: small ? 6 : 9) {
                         icon(item.id)
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(item.title).font(.subheadline.bold())
-                            Text(item.permissionText).font(.caption2.weight(.medium)).foregroundStyle(lime)
-                            Text(item.summary).font(.caption2).foregroundStyle(.secondary).lineLimit(large ? 2 : 1)
+                            Text(item.title).font(small ? .caption.bold() : .subheadline.bold())
+                            if !small {
+                                Text(item.permissionText).font(.caption2.weight(.medium)).foregroundStyle(lime)
+                                Text(item.summary).font(.caption2).foregroundStyle(.secondary).lineLimit(large ? 2 : 1)
+                            }
                         }.frame(maxWidth: .infinity, alignment: .leading)
                         Button(intent: DownloadIntent(item)) {
                             VStack(spacing: 1) {
-                                Text(status).font(.caption.bold())
-                                if status == "Downloaded" { Text("Choose in Display").font(.system(size: 9)) }
-                            }.padding(.horizontal, 9).frame(minHeight: 32)
+                                Text(status).font(small ? .system(size: 10, weight: .bold) : .caption.bold())
+                                if !small, status == "Downloaded" {
+                                    Text("Choose in Display").font(.system(size: 9))
+                                }
+                            }.padding(.horizontal, small ? 6 : 9).frame(minHeight: small ? 25 : 32)
                                 .foregroundStyle(.black).background(lime, in: Capsule())
                         }
                         .buttonStyle(.plain)
                         .disabled(status == "Downloaded" || status == "Downloading…")
                         .accessibilityLabel("\(status) \(item.title)")
-                    }.frame(maxHeight: large ? 95 : 56)
+                    }.frame(maxHeight: large ? 95 : small ? 42 : 56)
                 }
                 if page.items.isEmpty { Text("No widgets available") }
                 if let error = catalog.error {
@@ -114,7 +118,7 @@ private struct ConsoleView: View {
 
     private func icon(_ id: String) -> some View {
         Image(["subway", "travel", "counter"].contains(id) ? id : "Mark")
-            .resizable().frame(width: large ? 48 : 32, height: large ? 48 : 32)
+            .resizable().frame(width: large ? 48 : small ? 24 : 32, height: large ? 48 : small ? 24 : 32)
     }
 
     private func sample(_ id: String, _ name: String, _ permission: String) -> some View {
