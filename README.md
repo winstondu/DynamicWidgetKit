@@ -1,130 +1,115 @@
 # DynamicWidgetKit
 
-DynamicWidgetKit renders downloaded OpenUI layouts as native WidgetKit content.
-The Swift package is program-agnostic: it contains the OpenUILang runtime,
-state storage, a compact SwiftUI renderer, and the `OpenUIExecute` JavaScript
-action extension. Example programs and the demo app live outside the package.
+![Version: unreleased](https://img.shields.io/badge/version-unreleased-lightgrey)
+![Platforms: iOS 18+ and macOS 15+](https://img.shields.io/badge/platform-iOS%2018%2B%20%7C%20macOS%2015%2B-blue)
+![Swift tools: 6.4](https://img.shields.io/badge/Swift%20tools-6.4-orange)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-[Browse the catalog](https://dynamicwidgetkit.winstondu.com) ·
-[REST API](https://dynamicwidgetkit.winstondu.com/v1/programs?limit=2) ·
-[Program sources](Examples/Programs)
+Build interactive Home Screen widgets from downloadable [OpenUI](https://github.com/thesysdev/openui) programs. DynamicWidgetKit renders layouts with native SwiftUI and WidgetKit, so you can publish new layouts and actions through a catalog without rebuilding the host app for every program update.
 
-## Try the demo
+[Browse the catalog](https://dynamicwidgetkit.winstondu.com) · [Example programs](Examples/Programs) · [WidgetDemo app](Examples/WidgetDemo)
 
-Use Xcode 27 with Swift 6.4 and an iOS 18+ simulator. Open
-`Examples/WidgetDemo/WidgetDemo.xcodeproj`, select the **WidgetDemo** scheme,
-and run. The project references the package in this checkout.
+## Demo
 
-The demo builds and signs without an App Group. In that mode the app shows
-setup directions instead of its library, and the widget extension keeps its
-own storage. Add Console widget to the Home Screen to download widgets, then add
-**Display** widget and choose one. To share installed widgets between the app and the
-extension:
+[![Travel checklist on the iPhone Home Screen in small, medium, and large sizes](https://assets.winstondu.com/readme-assets/dynamicwidgetkit/8f4fcb5/travel-sizes.jpg?v=8f4fcb5)](https://assets.winstondu.com/readme-assets/dynamicwidgetkit/8f4fcb5/display-sizes.mp4?v=8f4fcb5)
 
-1. Under **Signing & Capabilities**, add the **App Groups** capability with the
-   same group to both the **WidgetDemo** and **WidgetExtension** targets.
-2. Set the project's `DEMO_APP_GROUP` build setting to that group identifier.
-   The value reaches both targets through the `DemoAppGroup` Info.plist key.
-   If you regenerate the project, set it in `project.yml` as well.
+Small, medium, and large Display widgets, left to right. [Watch the size showcase](https://assets.winstondu.com/readme-assets/dynamicwidgetkit/8f4fcb5/display-sizes.mp4?v=8f4fcb5) or see the [Counter](https://assets.winstondu.com/readme-assets/dynamicwidgetkit/8f4fcb5/counter-sizes.jpg?v=8f4fcb5) and [NYC Subway](https://assets.winstondu.com/readme-assets/dynamicwidgetkit/8f4fcb5/subway-sizes.jpg?v=8f4fcb5) size comparisons.
 
-With the group in place, the app keeps the permissions checklist on its first
-screen. Download Counter, Travel, or Subway from the catalog, then browse the
-installed widget gallery at small, medium, and large widget sizes. Add
-**Display** to the Home Screen and select an installed program in its
-configuration.
+| Console: browse and download | Travel: check items and clear |
+| --- | --- |
+| [<img src="https://assets.winstondu.com/readme-assets/dynamicwidgetkit/8f4fcb5/console.jpg?v=8f4fcb5" alt="Console widget showing catalog downloads and permission labels" width="230">](https://assets.winstondu.com/readme-assets/dynamicwidgetkit/8f4fcb5/console.mp4?v=8f4fcb5) | [<img src="https://assets.winstondu.com/readme-assets/dynamicwidgetkit/8f4fcb5/travel.jpg?v=8f4fcb5" alt="Travel checklist with Passport and Wallet checked" width="230">](https://assets.winstondu.com/readme-assets/dynamicwidgetkit/8f4fcb5/travel.mp4?v=8f4fcb5) |
+| [Watch Console page through the catalog and download the examples](https://assets.winstondu.com/readme-assets/dynamicwidgetkit/8f4fcb5/console.mp4?v=8f4fcb5) | [Watch Passport and Wallet toggle, then Clear reset the list](https://assets.winstondu.com/readme-assets/dynamicwidgetkit/8f4fcb5/travel.mp4?v=8f4fcb5) |
+| **Counter: add and reset** | **NYC Subway: refresh arrivals** |
+| [<img src="https://assets.winstondu.com/readme-assets/dynamicwidgetkit/8f4fcb5/counter.jpg?v=8f4fcb5" alt="Counter at two with Add one and Reset buttons" width="230">](https://assets.winstondu.com/readme-assets/dynamicwidgetkit/8f4fcb5/counter.mp4?v=8f4fcb5) | [<img src="https://assets.winstondu.com/readme-assets/dynamicwidgetkit/8f4fcb5/subway.jpg?v=8f4fcb5" alt="Nearby NYC Subway widget showing Kingston-Throop Avs and arrivals" width="230">](https://assets.winstondu.com/readme-assets/dynamicwidgetkit/8f4fcb5/subway.mp4?v=8f4fcb5) |
+| [Watch the count go from 0 to 1 to 2, then reset](https://assets.winstondu.com/readme-assets/dynamicwidgetkit/8f4fcb5/counter.mp4?v=8f4fcb5) | [Watch Refresh load live arrivals for Kingston–Throop Avs in Brooklyn](https://assets.winstondu.com/readme-assets/dynamicwidgetkit/8f4fcb5/subway.mp4?v=8f4fcb5) |
 
-## Where the example widgets come from
+Recorded on an iOS 26.5 simulator using [WidgetDemo 1.0 at `8f4fcb5`](https://github.com/winstondu/DynamicWidgetKit/tree/8f4fcb5), with Travel rev 2, Counter rev 3, and Subway rev 3. The Subway layout in these recordings predates rev 4 in this repository.
 
-The demo doesn't bundle its example widgets. The app and the Console widget
-load them at runtime from the catalog server at
-`https://dynamicwidgetkit.winstondu.com`, set as `Demo.origin` in
-`Examples/WidgetDemo/Shared/Services.swift`. The server is the Cloudflare
-Worker in [Server](Server). It lists programs at `GET /v1/programs` and serves
-each immutable bundle at `/v1/programs/{programKey}/revisions/{revision}`.
-`WidgetCatalog` checks each download's digest before installing it.
+## Features
 
-The bundles are built from the sources in [Examples/Programs](Examples/Programs)
-when the catalog is published, so a change to a program shows up in the demo
-only after the catalog is republished with a new revision. `WidgetCatalog`
-accepts only HTTPS origins. To test against your own catalog, deploy the Worker
-(see [Server](Server)) and point `Demo.origin` at its HTTPS URL.
+- **Native rendering:** small, medium, and large widgets with SwiftUI components, including buttons, progress bars, and countdowns.
+- **Interactive, persistent state:** OpenUI set/reset actions and optional JavaScript actions, with per-account SQLite storage.
+- **Remote catalogs:** install digest-verified, revisioned programs from a fixed HTTPS origin.
+- **Host-controlled capabilities:** program fetches are limited to HTTPS GET requests to manifest-listed hosts. Location is available only to programs that declare it and through a provider supplied by the host.
+- **Separate action routing:** Home Screen actions run in the widget extension. The host app can supply a different handler for gallery previews.
 
-## Use the package
+## Installation
 
-Add this repository as a local or remote Swift package and link **DynamicWidgetKit**
-to the app and widget extension. Link **DynamicWidgetKitIntents** to the widget
-extension only, so `ExecuteWidgetAction` runs there. Link **OpenUIExecute** only when a host or
-test needs its JavaScript APIs directly. The package uses OpenUILang 1.3.0 for
-parsing and evaluation, JavaScriptCore for `@Execute`, and SQLite for
-installation and state. It does not depend on the example programs or the
-OpenUI SwiftUI renderer.
+In Xcode, choose **File → Add Package Dependencies** and enter `https://github.com/winstondu/DynamicWidgetKit.git`. There is no tagged library release yet; use a revision rather than a semantic version. For `Package.swift`:
 
-- Open a `WidgetStore` at the same App Group file URL in each process. Register
-  a `WidgetHost` in the app and widget bundle initializers. The host injects
-  location access; Core Location remains in the demo app.
-- Use `WidgetCatalog` with a fixed HTTPS origin to browse and install
-  digest-verified bundles. Keep the account identifier local to your app.
-- Resolve a configured document in the timeline and create a
-  `DynamicWidget(document:)`. Render it with `DynamicWidgetView(widget:date:)`
-  and apply `.executesWidgetActionsInExtension()` so buttons run
-  `ExecuteWidgetAction` against the current installed revision. Without an
-  action handler, buttons render as inert labels. In-app previews can instead use
-  `.widgetActionHandler(.perform { try? await WidgetHost.perform($0) })`.
-- Reload the affected WidgetKit kind after changing documents or switching
-  accounts. `clearAccount()` removes the account's documents, revisions, and
-  cached catalog pages.
-
-## Download format
-
-Each program is an immutable version-2 JSON bundle. Its manifest includes
-`programKey`, `revision`, `title`, `summary`, `permissions`, `network`,
-`families`, `libraryVersion: 2`, and `languageVersion: "1.3"`. The bundle
-contains three files:
-
-```json
-{
-  "programKey": "counter",
-  "revision": 3,
-  "files": {
-    "layout.openui": "$count = 0\n...",
-    "actions.js": "",
-    "state.json": { "count": 0 }
-  }
-}
+```swift
+.package(
+    url: "https://github.com/winstondu/DynamicWidgetKit.git",
+    revision: "50e8680cb360474da00ba79130754cc399215eb8"
+)
 ```
 
-The source files are under `Examples/Programs/<key>/`. The layout is parsed
-and evaluated by OpenUILang. `$family` (`small`, `medium`, or `large`) and
-`$now` (the timeline entry's Unix timestamp) are injected read-only variables.
-State keys are stored without the `$` prefix. The generic component library
-includes `Widget`, `Stack`, `Text`, `Metric`, `Progress`, `Badge`, `Countdown`,
-`Icon`, `Button`, `Spacer`, and `Divider`.
+Link **DynamicWidgetKit** to the app and widget extension, and **DynamicWidgetKitIntents** to the widget extension only. Link **OpenUIExecute** only if you use its JavaScript APIs directly.
 
-Buttons must be named layout statements, and their statement IDs identify
-actions. `@Set` and `@Reset` are evaluated by OpenUILang. `@Execute(function,
-args)` invokes a top-level function from `actions.js` with `ctx.state`,
-`ctx.args`, `ctx.now`, and asynchronous host capabilities. Every invocation
-uses a fresh JavaScript context. Host fetches are restricted to HTTPS GET
-requests to exact manifest-listed hosts; location is available only to
-programs declaring the `location` permission. Fetched source is never
-evaluated as code.
+## Quick start
 
-Install validation limits layout source to 32 KiB, actions to 128 KiB, state
-to 64 KiB, and the complete bundle to 256 KiB. Network responses are limited
-to 512 KiB. Unsupported actions, undeclared state, invalid component values,
-or a layout/evaluation error are rejected; render failures show a designed
-error card rather than a blank widget.
+### Try WidgetDemo
 
-## Development
+1. Open `Examples/WidgetDemo/WidgetDemo.xcodeproj` in Xcode 27, select the **WidgetDemo** scheme, and run on an iOS simulator.
+2. Complete the permissions checklist. Allow location if you want to try nearby subway arrivals.
+3. Add the **Console** widget to the Home Screen. Page through the catalog and download a program.
+4. Add the **Display** widget. Touch and hold it, then choose **Edit Widget → Widget** and select the downloaded program. If an existing Display does not pick up the selection on iOS 26.5, remove it and add a fresh one.
 
-Run package checks with `swift build && swift test`. Run the catalog tests with
-`npm --prefix Server test`. The Xcode project is generated from
-`Examples/WidgetDemo/project.yml` with XcodeGen:
+`DEMO_APP_GROUP` is empty by default. Console and Display share the extension's library, but the app cannot see that library. For the in-app catalog and preview gallery, enable **App Groups** on both **WidgetDemo** and **WidgetExtension**, then set `DEMO_APP_GROUP` to the shared identifier. Set it in [`project.yml`](Examples/WidgetDemo/project.yml) too if you regenerate the project.
+
+### Integrate into your app
+
+1. Open a `WidgetStore` at the same App Group file URL in both processes. Register a `WidgetHost` in the app and widget bundle initializers.
+2. Browse and install programs with `WidgetCatalog`. Resolve the selected document in your timeline provider, then create a `DynamicWidget(document:)`.
+3. Render the widget and attach the extension action handler:
+
+   ```swift
+   DynamicWidgetView(widget: widget, date: entry.date)
+       .executesWidgetActionsInExtension()
+   ```
+
+   Without an action handler, buttons are inert. For in-app previews, use `.widgetActionHandler(.perform { try? await WidgetHost.perform($0) })` instead.
+4. Reload the affected WidgetKit kind after changing documents or switching accounts. Use `clearAccount()` to remove that account's installed documents, revisions, and cached catalog pages.
+
+## Example widgets
+
+| Program | What it demonstrates |
+| --- | --- |
+| [Travel checklist](Examples/Programs/travel) | Toggle packing items, show progress, and clear the list. No network or location needed. |
+| [Counter](Examples/Programs/counter) | Increment and reset a persisted count. Works offline after download. |
+| [NYC Subway](Examples/Programs/subway) | Find a nearby station with location and refresh live train arrivals. |
+
+## Architecture
+
+The host downloads programs through `WidgetCatalog` and stores installed revisions and state in `WidgetStore`. `DynamicWidgetView` evaluates OpenUI with the widget family and timeline date, then renders the resulting components as SwiftUI views. App Intents route Home Screen taps to `ExecuteWidgetAction` in the extension; `OpenUIExecute` uses a fresh JavaScriptCore context for each `@Execute` action.
+
+Each program is an immutable version-2 JSON bundle containing a manifest plus three files: `layout.openui`, `actions.js`, and `state.json`. Named button statements identify actions. Layouts can use `$family` (`small`, `medium`, or `large`) and `$now` (the timeline entry's Unix timestamp). Fetched responses are never evaluated as code.
+
+## Server and catalog
+
+The [catalog backend](Server) runs on Cloudflare Workers, with D1 for catalog metadata and R2 for immutable program bundles. The [live API](https://dynamicwidgetkit.winstondu.com/v1/programs?limit=2) lists programs at `GET /v1/programs` and serves bundles at `GET /v1/programs/{programKey}/revisions/{revision}`.
+
+WidgetDemo downloads the examples at runtime; it does not bundle them. To use your own catalog, follow the [server setup guide](Server/README.md) and change `Demo.origin` in [`Services.swift`](Examples/WidgetDemo/Shared/Services.swift) to your HTTPS origin. Program source changes reach installed demos only after a new revision is published and downloaded.
+
+## Requirements and development
+
+- Xcode 27 with Swift 6.4. The package declares iOS 18+ and macOS 15+; the Home Screen example is an iOS app.
+- [XcodeGen](https://github.com/yonaskolb/XcodeGen) if regenerating the demo Xcode project.
+- Node.js 22.13+ for local catalog development and tests.
 
 ```sh
+swift test
+npm --prefix Server ci
+npm --prefix Server test
 xcodegen generate --spec Examples/WidgetDemo/project.yml
 ```
 
-The package targets use explicit source paths and do not include `Examples` or
-`Server`. See [Server](Server) for local catalog development and release
-publishing instructions.
+## Special Thanks
+
+- [OpenUI](https://github.com/thesysdev/openui) for the OpenUILang parser and evaluator.
+- [XcodeGen](https://github.com/yonaskolb/XcodeGen) for generating the demo project.
+- [Realtime Rail NYC](https://realtimerail.nyc/) for the live NYC Subway arrivals API.
+
+## License
+
+[MIT](LICENSE).
