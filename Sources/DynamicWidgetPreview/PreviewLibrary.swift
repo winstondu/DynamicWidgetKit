@@ -116,6 +116,9 @@ struct PreviewSubway: View {
 
     var body: some View {
         SubwayView(value: station, compact: false, large: true)
+            .frame(minHeight: 235)
+            .padding(14)
+            .background(.black, in: RoundedRectangle(cornerRadius: 20))
     }
 }
 

@@ -1,0 +1,80 @@
+name: WidgetDemo
+options:
+  deploymentTarget:
+    iOS: "18.0"
+packages:
+  DynamicWidgetKit:
+    path: ..
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: 1
+    GENERATE_INFOPLIST_FILE: YES
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_EMIT_LOC_STRINGS: YES
+targets:
+  WidgetDemo:
+    type: application
+    platform: iOS
+    sources: [App, Shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.winstondu.DynamicWidgetKit
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGN_ENTITLEMENTS: Group.entitlements
+    info:
+      path: App-Info.plist
+      properties:
+        CFBundleDisplayName: Dynamic Widgets
+        NSLocationWhenInUseUsageDescription: Find the nearest NYC subway station to show next trains.
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+    dependencies:
+      - package: DynamicWidgetKit
+      - package: DynamicWidgetKit
+        product: DynamicWidgetPreview
+      - target: WidgetExtension
+  WidgetExtension:
+    type: app-extension
+    platform: iOS
+    sources: [Widgets, Shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.winstondu.DynamicWidgetKit.Widgets
+        APPLICATION_EXTENSION_API_ONLY: YES
+        CODE_SIGN_ENTITLEMENTS: Group.entitlements
+    info:
+      path: Widgets-Info.plist
+      properties:
+        CFBundleDisplayName: Dynamic Widgets
+        NSWidgetWantsLocation: true
+        NSLocationWhenInUseUsageDescription: Find your nearest NYC subway station.
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    dependencies:
+      - package: DynamicWidgetKit
+  WidgetDemoTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - Tests
+      - path: ../Programs
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.winstondu.DynamicWidgetKit.Tests
+    dependencies:
+      - target: WidgetDemo
+schemes:
+  WidgetDemo:
+    build:
+      targets:
+        WidgetDemo: all
+        WidgetDemoTests: [test]
+    test:
+      targets:
+        - WidgetDemoTests
