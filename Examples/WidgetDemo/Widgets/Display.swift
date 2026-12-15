@@ -5,7 +5,7 @@ import WidgetKit
 
 struct DisplayEntry: TimelineEntry {
     var date: Date = .now
-    var face: WidgetFace?
+    var widget: DynamicWidget?
     var guidance: String?
     var sample = false
 }
@@ -26,15 +26,10 @@ struct DisplayProvider<Selection: DisplaySelection>: AppIntentTimelineProvider {
 
     func timeline(for configuration: Selection, in context: Context) async -> Timeline<DisplayEntry> {
         let current = await entry(configuration, refresh: true)
-        guard current.face?.sensitive == true else { return Timeline(entries: [current], policy: .never) }
-        // Advance past departed trains even if WidgetKit defers our next network refresh.
-        var entries = [current]
-        for minute in 1...10 {
-            var next = current
-            next.date = current.date.addingTimeInterval(Double(minute * 60))
-            entries.append(next)
+        if current.widget?.refresh != nil {
+            return Timeline(entries: [current], policy: .after(current.date.addingTimeInterval(300)))
         }
-        return Timeline(entries: entries, policy: .after(current.date.addingTimeInterval(300)))
+        return Timeline(entries: [current], policy: .never)
     }
 
     private func entry(_ configuration: Selection, refresh: Bool) async -> DisplayEntry {
@@ -48,27 +43,20 @@ struct DisplayProvider<Selection: DisplaySelection>: AppIntentTimelineProvider {
             guard var document = try host.store.document(id: key) else {
                 return DisplayEntry(guidance: "Widget removed. Choose another in Edit Widget.")
             }
-            var face = try WidgetFace(document: document)
             var guidance: String?
-            if refresh, let action = face.locationActions.sorted().first,
-               case .string(let value) = document.state["station"], needsUpdate(value) {
+            if refresh, document.program.refresh != nil {
                 do {
-                    document = try await host.execute(documentKey: key,
-                        revision: document.program.revision, actionKey: action)
-                    face = try WidgetFace(document: document)
+                    _ = try await host.refresh(documentKey: key, revision: document.program.revision)
+                    document = try host.store.document(id: key) ?? document
                 } catch {
                     guidance = error.localizedDescription
                 }
             }
-            return DisplayEntry(face: face, guidance: guidance)
+            let date = Date.now
+            return DisplayEntry(date: date, widget: DynamicWidget(document: document, now: date), guidance: guidance)
         } catch {
             return DisplayEntry(guidance: "Unlock iPhone and open the app to check this widget.")
         }
-    }
-
-    private func needsUpdate(_ value: String) -> Bool {
-        guard let board = try? JSONDecoder().decode(SubwayBoard.self, from: Data(value.utf8)) else { return true }
-        return Date().timeIntervalSince1970 - Double(board.updated) >= 290
     }
 }
 
@@ -76,8 +64,8 @@ struct DisplayWidget<Selection: DisplaySelection>: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: Demo.display, intent: Selection.self, provider: DisplayProvider<Selection>()) { entry in
             Group {
-                if let face = entry.face {
-                    WidgetFaceView(face: face, date: entry.date)
+                if let widget = entry.widget {
+                    DynamicWidgetView(widget: widget, date: entry.date)
                         .overlay(alignment: .bottom) {
                             if let message = entry.guidance {
                                 Text(message).font(.caption.bold()).multilineTextAlignment(.center)
@@ -85,10 +73,8 @@ struct DisplayWidget<Selection: DisplaySelection>: Widget {
                             }
                         }
                         .overlay(alignment: .topTrailing) {
-                            if ["travel", "counter"].contains(face.programKey) {
-                                Image(face.programKey).resizable().frame(width: 25, height: 25)
-                                    .accessibilityHidden(true)
-                            }
+                            Image(widget.programKey).resizable().frame(width: 25, height: 25)
+                                .accessibilityHidden(true)
                         }
                 } else if entry.sample {
                     VStack(alignment: .leading) {
@@ -107,7 +93,7 @@ struct DisplayWidget<Selection: DisplaySelection>: Widget {
             }
             .foregroundStyle(.white)
             .containerBackground(for: .widget) {
-                if entry.face?.sensitive == true {
+                if entry.widget?.sensitive == true {
                     Color.black
                 } else {
                     LinearGradient(colors: [Color(red: 0.39, green: 0.34, blue: 0.91),

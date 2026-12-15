@@ -12,11 +12,16 @@ enum Demo {
     static func store() throws -> WidgetStore {
         guard let folder = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)
         else { throw WidgetFailure.unavailable }
-        return try WidgetStore(url: folder.appending(path: "Widgets.sqlite"), account: "local")
+        return try WidgetStore(url: folder.appending(path: "Widgets-v2.sqlite"), account: "local")
     }
 
     static func host() throws -> WidgetHost {
-        WidgetHost(store: try store(), displayKind: display, station: { try await StationLookup.nearest() })
+        WidgetHost(store: try store(), displayKind: display, location: {
+            let location = try await DeviceLocation().request()
+            return WidgetCoordinate(latitude: location.coordinate.latitude,
+                                    longitude: location.coordinate.longitude,
+                                    accuracy: location.horizontalAccuracy)
+        })
     }
 
     static func catalog() throws -> WidgetCatalog {
@@ -41,6 +46,7 @@ enum Demo {
 
 extension CatalogItem {
     var permissionText: String {
-        permissions.isEmpty ? "No permissions" : permissions.map { $0.capitalized }.joined(separator: ", ")
+        let requirements = permissions.map { $0.capitalized } + network
+        return requirements.isEmpty ? "No permissions" : requirements.joined(separator: " · ")
     }
 }

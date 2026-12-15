@@ -4,7 +4,7 @@ options:
     iOS: "18.0"
 packages:
   DynamicWidgetKit:
-    path: ..
+    path: ../..
 settings:
   base:
     SWIFT_VERSION: "5.0"
@@ -28,15 +28,13 @@ targets:
       path: App-Info.plist
       properties:
         CFBundleDisplayName: Dynamic Widgets
-        NSLocationWhenInUseUsageDescription: Find the nearest NYC subway station to show next trains.
+        NSLocationWhenInUseUsageDescription: Some downloaded widgets may use your location. Programs receive coordinates only on this device.
         UILaunchScreen: {}
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
     dependencies:
       - package: DynamicWidgetKit
-      - package: DynamicWidgetKit
-        product: DynamicWidgetPreview
       - target: WidgetExtension
   WidgetExtension:
     type: app-extension
@@ -52,7 +50,7 @@ targets:
       properties:
         CFBundleDisplayName: Dynamic Widgets
         NSWidgetWantsLocation: true
-        NSLocationWhenInUseUsageDescription: Find your nearest NYC subway station.
+        NSLocationWhenInUseUsageDescription: Some downloaded widgets may use your location. Programs receive coordinates only on this device.
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     dependencies:
@@ -61,14 +59,20 @@ targets:
     type: bundle.unit-test
     platform: iOS
     sources:
-      - Tests
+      - path: Tests
+        excludes: [transiter.json]
+      - path: Tests/transiter.json
+        buildPhase: resources
       - path: ../Programs
+        type: folder
         buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.winstondu.DynamicWidgetKit.Tests
     dependencies:
       - target: WidgetDemo
+      - package: DynamicWidgetKit
+        product: OpenUIExecute
 schemes:
   WidgetDemo:
     build:

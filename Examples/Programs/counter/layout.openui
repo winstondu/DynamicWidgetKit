@@ -1,0 +1,6 @@
+$count = 41
+metric = Metric("Count", $count)
+add = Button("Add one", @Set($count, $count + 1), $family == "small" ? "icon" : "primary", "plus")
+reset = Button("Reset", @Reset($count), $family == "small" ? "icon" : "secondary", "arrow.counterclockwise")
+buttons = Stack([add, reset], "horizontal", $family == "small" ? 4 : 8)
+root = Widget([metric, buttons])

@@ -1,0 +1,15 @@
+$passport = false
+$charger = false
+$wallet = false
+packed = ($passport ? 1 : 0) + ($charger ? 1 : 0) + ($wallet ? 1 : 0)
+summary = $passport && $charger && $wallet ? "3 of 3 packed" : $passport && $charger ? "2 of 3 packed" : $passport && $wallet ? "2 of 3 packed" : $charger && $wallet ? "2 of 3 packed" : $passport || $charger || $wallet ? "1 of 3 packed" : "0 of 3 packed"
+progress = Progress(packed / 3)
+clear = Button("Clear list", @Execute("clear"), $family == "small" ? "icon" : "secondary", "arrow.counterclockwise")
+title = Text($family == "small" ? "Trip prep" : "Ready to fly?", "headline")
+header = Stack([title, clear], "horizontal", 8, "center")
+summaryRow = Stack([progress, Text(summary, "caption")], "horizontal", 8, "center")
+passport = Button("Passport", @Set($passport, !$passport), $family == "small" ? "icon" : "toggle", $passport ? "checkmark" : "person.text.rectangle", $passport)
+charger = Button("Charger", @Set($charger, !$charger), $family == "small" ? "icon" : "toggle", $charger ? "checkmark" : "battery.100percent", $charger)
+wallet = Button("Wallet", @Set($wallet, !$wallet), $family == "small" ? "icon" : "toggle", $wallet ? "checkmark" : "creditcard", $wallet)
+checklist = Stack([passport, charger, wallet], $family == "large" ? "vertical" : "horizontal", $family == "small" ? 4 : 8)
+root = Widget([header, summaryRow, checklist])

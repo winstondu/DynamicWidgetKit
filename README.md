@@ -1,55 +1,100 @@
 # DynamicWidgetKit
 
-Build interactive WidgetKit displays from downloaded OpenUI documents. The example includes an iPhone app, a Console for browsing the catalog and a configurable Display for each Home Screen placement.
+DynamicWidgetKit renders downloaded OpenUI layouts as native WidgetKit content.
+The Swift package is program-agnostic: it contains the OpenUILang runtime,
+state storage, a compact SwiftUI renderer, and the `OpenUIExecute` JavaScript
+action extension. Example programs and the demo app live outside the package.
 
-[Browse the catalog](https://dynamicwidgetkit.winstondu.com) · [REST API](https://dynamicwidgetkit.winstondu.com/v1/programs?limit=2) · [Program sources](Programs)
+[Browse the catalog](https://dynamicwidgetkit.winstondu.com) ·
+[REST API](https://dynamicwidgetkit.winstondu.com/v1/programs?limit=2) ·
+[Program sources](Examples/Programs)
 
-## Try it
+## Try the demo
 
-Use Xcode 27 with Swift 6.4 and an iOS 18+ simulator. Open `Example/WidgetDemo.xcodeproj`, select the **WidgetDemo** scheme and run. The project references the package in this checkout. For a device, select your development team and provision both bundle IDs with the same App Group. If using a different identifier, update `Example/Group.entitlements` and `Demo.group` together.
+Use Xcode 27 with Swift 6.4 and an iOS 18+ simulator. Open
+`Examples/WidgetDemo/WidgetDemo.xcodeproj`, select the **WidgetDemo** scheme,
+and run. The project references the package in this checkout. For a device,
+select your development team and provision both bundle identifiers with the
+same App Group; update `Examples/WidgetDemo/Group.entitlements` and the
+`Demo.group` value together if needed.
 
-1. In the app, grant location for NYC subway or continue without it. The checklist button in the library reopens permissions.
-2. Download a program in the app or add **Console** to the Home Screen and tap **Load catalog**. Both use the same two-item pages. Counter is on page two.
-3. Add **Display**. In the configuration card, tap **Widget** and choose a download. If the card is closed, touch and hold Display and select **Edit Widget**. Each placement keeps its own selection.
-4. Tap **Add one** to advance Counter from 41. Two placements selecting that document share every change. Swipe an installed row in the app to rename, remove or duplicate it. Choose the duplicate for an independent count.
-5. Try Travel checklist in a medium or large Display. Check items, then tap **Clear**. App previews hold edits until **Save**. Saving a preview based on an older state version asks you to reopen it.
-6. Set a simulated location near Times Square (40.7553, -73.9867) and refresh NYC subway. Permit widget location access when iOS asks. With one extension, the system may ask on placement of either widget.
+The app keeps the permissions checklist on its first screen. Download Counter,
+Travel, or Subway from the catalog, then browse the installed widget gallery at
+small, medium, and large widget sizes. Add **Display** to the Home Screen and
+select an installed program in its configuration.
 
-The app uses a local account for the public catalog. Nearest-station lookup uses bundled [MTA station data](https://data.ny.gov/d/39hk-dx4f). The station ID goes to [Realtime Rail](https://realtimerail.nyc) for MTA arrivals. Coordinates stay on device. Beyond 25 miles from a station the board switches to vacation mode. WidgetKit schedules the actual update time for five-minute refresh requests.
+## Use the package
 
-## Use in another app
+Add this repository as a local or remote Swift package and link **DynamicWidgetKit**
+to the app and widget extension. Link **OpenUIExecute** only when a host or
+test needs its JavaScript APIs directly. The package uses OpenUILang 1.3.0 for
+parsing and evaluation, JavaScriptCore for `@Execute`, and SQLite for
+installation and state. It does not depend on the example programs or the
+OpenUI SwiftUI renderer.
 
-Add this repository as a local or remote Swift package. Link **DynamicWidgetKit** to the app and extension and **DynamicWidgetPreview** to the app. The core links SQLite and the official OpenUILang 1.3.0 parser. The preview product adds the OpenUI SwiftUI renderer and macro dependency.
+- Open a `WidgetStore` at the same App Group file URL in each process. Register
+  a `WidgetHost` in the app and widget bundle initializers. The host injects
+  location access; Core Location remains in the demo app.
+- Use `WidgetCatalog` with a fixed HTTPS origin to browse and install
+  digest-verified bundles. Keep the account identifier local to your app.
+- Resolve a configured document in the timeline and create a
+  `DynamicWidget(document:)`. Render it with `DynamicWidgetView(widget:date:)`.
+  Buttons run `ExecuteWidgetAction` against the current installed revision.
+- Reload the affected WidgetKit kind after changing documents or switching
+  accounts. `clearAccount()` removes the account's documents, revisions, and
+  cached catalog pages.
 
-- Open a `WidgetStore(url:account:)` at the same App Group file URL in each process. Resolve the account locally. Call `WidgetHost.register` in the app and WidgetBundle initializers. See [Services](Example/Shared/Services.swift) and [Bundle](Example/Widgets/Bundle.swift).
-- Compile the [example intents and entity query](Example/Shared/WidgetIntents.swift) into both targets. Xcode merges the static package’s `ExecuteWidgetAction` metadata into each bundle. Explicitly including `DynamicWidgetIntents.self` in the host’s `AppIntentsPackage` makes iOS 26.5 look for a dynamic import and reject the entire intent catalog.
-- Display uses an optional `WidgetEntity` on iOS 27+. On iOS 26.5 the editor saved the entity but the timeline received nil. Earlier than iOS 27 the native picker uses the same query and passes the document ID as a string with a display title. If a placement retains an old configuration intent after an upgrade, remove and re-add Display.
-- Use `WidgetCatalog` with a fixed HTTPS origin. A page supplies a SHA-256 digest for each immutable revision. Verified downloads install with their defaults in one SQLite transaction. A timed-out download can continue via `WidgetTransfers`. Each process needs a distinct background session identifier and an event handler.
-- Store only the document ID in the configuration entity. Build a `WidgetFace(document:)` in the timeline provider and pass it to `WidgetFaceView(face:date:)`. A tap sends the document ID, revision and action key to `ExecuteWidgetAction`. The interpreter rechecks availability against current state inside a write transaction. A revision change rejects earlier buttons.
-- Reload affected kinds after writes or account switches. `clearAccount()` deletes the scoped library, revisions and cached pages. Removing an installation and downloading it again creates a new document ID.
+## Download format
 
-## Program contract
+Each program is an immutable version-2 JSON bundle. Its manifest includes
+`programKey`, `revision`, `title`, `summary`, `permissions`, `network`,
+`families`, `libraryVersion: 2`, and `languageVersion: "1.3"`. The bundle
+contains three files:
 
-Each UTF-8 JSON bundle has a program key, integer revision, metadata, supported families, permissions, versions, state schema and OpenUI source. See [Counter](Programs/counter.json) for a minimal example.
-
-```text
-$count = 41
-value = Metric("Count", $count)
-inc = Button("Add one", @Set($count, $count + 1))
-reset = Button("Reset", @Reset($count))
-root = Stack([value, inc, reset])
+```json
+{
+  "programKey": "counter",
+  "revision": 2,
+  "files": {
+    "layout.openui": "$count = 41\n...",
+    "actions.js": "",
+    "state.json": { "count": 41 }
+  }
+}
 ```
 
-The allowlist includes Stack, Text, Metric, Progress, If, named Button and the Subway and Refresh components. State supports exact integers, strings, booleans and null. Expressions include addition, string concatenation, negation and conditional selection. Ordered Action lists execute Set and Reset against the results of earlier steps. Refresh invokes the host's location capability. Programs cannot supply network destinations.
+The source files are under `Examples/Programs/<key>/`. The layout is parsed
+and evaluated by OpenUILang. `$family` (`small`, `medium`, or `large`) and
+`$now` (the timeline entry's Unix timestamp) are injected read-only variables.
+State keys are stored without the `$` prefix. The generic component library
+includes `Widget`, `Stack`, `Text`, `Metric`, `Progress`, `Badge`, `Countdown`,
+`Icon`, `Button`, `Spacer`, and `Divider`.
 
-OpenUILang's public AST hides expressions needed to replay a tap after process death. The package validates the bounded grammar and checks the official parser's result. It renders a synchronous native tree in the extension. The app uses OpenUIView with isolated OpenUIState. Limits include 64 KiB per download, 32 KiB of source, 96 expanded components, 16 steps per action and 16 KiB of encoded state.
+Buttons must be named layout statements, and their statement IDs identify
+actions. `@Set` and `@Reset` are evaluated by OpenUILang. `@Execute(function,
+args)` invokes a top-level function from `actions.js` with `ctx.state`,
+`ctx.args`, `ctx.now`, and asynchronous host capabilities. Every invocation
+uses a fresh JavaScript context. Host fetches are restricted to HTTPS GET
+requests to exact manifest-listed hosts; location is available only to
+programs declaring the `location` permission. Fetched source is never
+evaluated as code.
 
-## Verification
+Install validation limits layout source to 32 KiB, actions to 128 KiB, state
+to 64 KiB, and the complete bundle to 256 KiB. Network responses are limited
+to 512 KiB. Unsupported actions, undeclared state, invalid component values,
+or a layout/evaluation error are rejected; render failures show a designed
+error card rather than a blank widget.
 
-Run `swift test` at the root. Use **Product → Test** in the example for app-hosted App Intent replay, App Group and station tests. Regenerate the checked-in project after changing file membership with `xcodegen generate --spec Example/project.yml`.
+## Development
 
-On the iOS 26.5 simulator a new medium Display opened configuration automatically. After dismissal, tapping the unconfigured surface opened the app. On the iOS 27 simulator we used **Edit Widget** after placement. Both simulators ran **Add one** with the app terminated and showed the updated value on a cold launch.
+Run package checks with `swift build && swift test`. Run the catalog tests with
+`npm --prefix Server test`. The Xcode project is generated from
+`Examples/WidgetDemo/project.yml` with XcodeGen:
 
-Before device distribution, verify the placement prompt, dismissal and subsequent taps on hardware. Check locked-device redaction, timeline budgets, tinted appearance and VoiceOver on the supported OS range. Review the shipped capabilities against [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/).
+```sh
+xcodegen generate --spec Examples/WidgetDemo/project.yml
+```
 
-See [Server](Server) for Cloudflare deployment.
+The package targets use explicit source paths and do not include `Examples` or
+`Server`. See [Server](Server) for local catalog development and release
+publishing instructions.

@@ -36,7 +36,7 @@ struct ConsoleWidget: Widget {
         }
         .configurationDisplayName("Console")
         .description("Browse and download widgets for Display.")
-        .supportedFamilies([.systemMedium, .systemLarge])
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
         .onBackgroundURLSessionEvents(matching: Demo.sessionID) { _, completion in
             guard let transfers = Demo.transfers else { completion(); return }
             transfers.resumeEvents(completion: completion)
@@ -47,6 +47,7 @@ struct ConsoleWidget: Widget {
 private struct ConsoleView: View {
     let entry: ConsoleEntry
     @Environment(\.widgetFamily) private var family
+    private var small: Bool { family == .systemSmall }
     private var large: Bool { family == .systemLarge }
     private let lime = Color(red: 0.84, green: 0.98, blue: 0.46)
 
@@ -69,7 +70,7 @@ private struct ConsoleView: View {
                 sample("travel", "Travel checklist", "No permissions")
                 sample("subway", "NYC subway", "Location")
             } else if let catalog = entry.catalog, let page = catalog.page {
-                ForEach(page.items) { item in
+                ForEach(Array(page.items.prefix(small ? 1 : large ? 4 : 2))) { item in
                     let status = catalog.status(item)
                     HStack(spacing: 9) {
                         icon(item.id)

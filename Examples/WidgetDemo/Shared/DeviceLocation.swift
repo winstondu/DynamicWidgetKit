@@ -4,7 +4,7 @@ import Foundation
 // Create the manager on the main run loop so delegate callbacks, cancellation
 // and the deadline all complete the request on the same actor.
 @MainActor
-final class StationLocation: NSObject, @preconcurrency CLLocationManagerDelegate {
+final class DeviceLocation: NSObject, @preconcurrency CLLocationManagerDelegate {
     private let manager: CLLocationManager
     private var continuation: CheckedContinuation<CLLocation, Error>?
     private var deadline: Task<Void, Never>?
