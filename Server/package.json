@@ -1,0 +1,19 @@
+{
+  "name": "dynamicwidgetkit-server",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "dev": "wrangler dev --local",
+    "seed:sql": "node scripts/seed.mjs sql",
+    "seed:r2": "node scripts/seed.mjs r2",
+    "seed:local": "npm run seed:sql && wrangler d1 migrations apply dynamicwidgetkit --local && npm run seed:r2 -- --local && wrangler d1 execute dynamicwidgetkit --local --file=.wrangler/seed.sql",
+    "test": "tsc --noEmit && node --test"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "4.20260317.1",
+    "miniflare": "4.20260317.1",
+    "typescript": "5.9.3",
+    "wrangler": "4.76.0"
+  }
+}

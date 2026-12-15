@@ -1,0 +1,22 @@
+<svg viewBox="0 0 420 300" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="sky" x2=".3" y2="1">
+      <stop stop-color="#9ec7ff"/><stop offset=".52" stop-color="#c4e9ff"/><stop offset="1" stop-color="#ffebde"/>
+    </linearGradient>
+    <linearGradient id="hills" x2=".7" y2="1">
+      <stop stop-color="#71b0ec"/><stop offset="1" stop-color="#8073d7"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h420v300H0z"/>
+  <circle cx="357" cy="68" r="38" fill="#fff7cf"/>
+  <g fill="white" opacity=".6">
+    <path d="M0 82h143q-5-13-24-9-5-19-25-14-18-32-53-6-13-2-17 9Q9 57 0 65Z"/>
+    <path d="M420 107h-97q7-13 28-11 8-14 24-9 18-19 45-14Z"/>
+  </g>
+  <path fill="#92c1f6" d="M0 129l42-28 118 73 112-18 93-6 55-48v198H0Z"/>
+  <path fill="url(#hills)" d="M0 147l32-21 80 76 74 27 132-54 24 10 78-46v161H0Z"/>
+  <path fill="#547dc8" d="M0 165l25 24 24 1 38 39 95 49 118-39 81-39 39-28v128H0Z"/>
+  <path fill="#4c5eaa" d="M420 206q-72 4-143 47T98 300h322Z"/>
+  <path fill="#424491" d="M0 213q81 4 156 55t142 32H0Z"/>
+  <path fill="#343473" d="M420 242q-92 45-181 46l-75 12h256Z"/>
+</svg>

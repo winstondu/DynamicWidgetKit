@@ -1,0 +1,118 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { after, before, test } from "node:test";
+import { Miniflare } from "miniflare";
+import ts from "typescript";
+
+const keys = ["travel", "subway", "counter"];
+const fixtures = keys.map(key => {
+  const bytes = readFileSync(`../Programs/${key}.json`);
+  const digest = createHash("sha256").update(bytes).digest("hex");
+  const { source, stateSchema, ...metadata } = JSON.parse(bytes);
+  const path = `/v1/programs/${key}/revisions/${metadata.revision}`;
+  const object = `${key}/${metadata.revision}/${digest}.json`;
+  return { bytes, item: { ...metadata, digest }, path, object };
+});
+
+const worker = new Miniflare({
+  modules: true,
+  script: ts.transpile(readFileSync("src/index.ts", "utf8"), {
+    target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext,
+  }),
+  compatibilityDate: "2026-03-17",
+  d1Databases: ["DB"],
+  r2Buckets: ["PROGRAMS"],
+});
+const get = (path, options) => worker.dispatchFetch("http://localhost" + path, options);
+
+before(async () => {
+  execFileSync(process.execPath, ["scripts/seed.mjs", "sql"]);
+  const db = await worker.getD1Database("DB");
+  const bucket = await worker.getR2Bucket("PROGRAMS");
+  const migration = readFileSync("migrations/0001_catalog.sql", "utf8");
+  await db.prepare(migration).run();
+  const statements = readFileSync(".wrangler/seed.sql", "utf8").trim().split(/;\n/);
+  const seed = () => db.batch(statements.map(sql => db.prepare(sql)));
+  await seed();
+  await seed();
+  for (const { bytes, object } of fixtures) await bucket.put(object, new Uint8Array(bytes));
+});
+after(() => worker.dispose());
+
+test("matches CatalogPage and returns a round trip to page one", async () => {
+  const items = fixtures.map(({ item }) => item);
+  const first = await (await get("/v1/programs?limit=2")).json();
+  assert.ok(first.nextCursor);
+  assert.deepEqual(first, {
+    items: items.slice(0, 2), previousCursor: null, nextCursor: first.nextCursor, total: 3,
+  });
+  const second = await (await get("/v1/programs?limit=2&cursor=" + first.nextCursor)).json();
+  assert.ok(second.previousCursor);
+  assert.deepEqual(second, {
+    items: items.slice(2), previousCursor: second.previousCursor, nextCursor: null, total: 3,
+  });
+  const back = await get("/v1/programs?cursor=" + second.previousCursor);
+  assert.deepEqual(await back.json(), first);
+  assert.deepEqual((await (await get("/v1/programs?limit=50")).json()).items, items);
+});
+
+test("every revision matches the raw fixture and its SHA-256", async () => {
+  for (const { bytes, path, item } of fixtures) {
+    const response = await get(path);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("etag"), `"${item.digest}"`);
+    assert.deepEqual(Buffer.from(await response.arrayBuffer()), bytes);
+  }
+});
+
+test("page and revision ETags support revalidation and HEAD", async () => {
+  for (const path of ["/v1/programs", fixtures[0].path]) {
+    const head = await get(path, { method: "HEAD" });
+    const tag = head.headers.get("etag");
+    assert.match(tag, /^"[a-f0-9]{64}"$/);
+    assert.equal(await head.text(), "");
+    for (const validator of [tag, "*", `"stale", W/${tag}`]) {
+      const cached = await get(path, { headers: { "If-None-Match": validator } });
+      assert.equal(cached.status, 304);
+      assert.equal(await cached.text(), "");
+      assert.equal(cached.headers.get("etag"), tag);
+    }
+    assert.equal((await get(path, { headers: { "If-None-Match": '"stale"' } })).status, 200);
+  }
+});
+
+test("rejects writes, bad cursors, invalid limits and missing revisions", async () => {
+  for (const query of ["limit=0", "limit=-1", "limit=51", "limit=1.2", "cursor=", "cursor=invalid"]) {
+    assert.equal((await get("/v1/programs?" + query)).status, 400);
+  }
+  for (const path of ["/v1/programs", fixtures[0].path]) {
+    assert.equal((await get(path, { method: "POST" })).status, 405);
+  }
+  assert.equal((await get("/v1/programs/unknown/revisions/1")).status, 404);
+  assert.equal((await get("/v1/programs/travel/revisions/999")).status, 404);
+});
+
+test("a newer revision supersedes but preserves the old revision, and missing or corrupt R2 returns 503", async () => {
+  const db = await worker.getD1Database("DB");
+  const bucket = await worker.getR2Bucket("PROGRAMS");
+  const { item, path } = fixtures[0];
+  const digest = "a".repeat(64);
+  const next = item.revision + 1;
+  const publish = db.prepare(`
+    INSERT INTO programs SELECT program_key, ?, sort_order, ?, metadata FROM programs
+    WHERE program_key = ? AND revision = ?
+    ON CONFLICT (program_key, revision, digest) DO UPDATE SET sort_order = excluded.sort_order
+  `);
+  await assert.rejects(publish.bind(item.revision, digest, item.programKey, item.revision).run());
+  await publish.bind(next, digest, item.programKey, item.revision).run();
+  const page = await (await get("/v1/programs")).json();
+  assert.equal(page.total, 3);
+  assert.equal(page.items[0].revision, next);
+  assert.equal((await get(path)).status, 200);
+  const newPath = `/v1/programs/travel/revisions/${next}`;
+  assert.equal((await get(newPath)).status, 503);
+  await bucket.put(`travel/${next}/${digest}.json`, "corrupt");
+  assert.equal((await get(newPath)).status, 503);
+});

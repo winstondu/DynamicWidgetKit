@@ -1,0 +1,24 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "dynamicwidgetkit",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-03-17",
+  "workers_dev": false,
+  "routes": [
+    { "pattern": "dynamicwidgetkit.winstondu.com", "custom_domain": true }
+  ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "dynamicwidgetkit",
+      "database_id": "489d0a00-0b97-4275-97d2-76c30f37013e"
+    }
+  ],
+  "r2_buckets": [
+    { "binding": "PROGRAMS", "bucket_name": "dynamicwidgetkit-programs" }
+  ],
+  "assets": {
+    "directory": "./public",
+    "run_worker_first": ["/v1/*"]
+  }
+}

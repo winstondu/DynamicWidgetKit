@@ -1,0 +1,20 @@
+<svg viewBox="0 0 420 300" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#fc9974"/><stop offset=".6" stop-color="#ffda99"/><stop offset="1" stop-color="#f9745f"/>
+    </linearGradient>
+    <pattern id="windows" width="9" height="11" patternUnits="userSpaceOnUse">
+      <path fill="#ffe5a4" opacity=".6" d="M1 1h4v6H1z"/>
+    </pattern>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h420v300H0z"/>
+  <circle cx="68" cy="82" r="48" fill="#ffe7a5"/>
+  <path fill="#dd735e" d="M0 162h28v-44h37v11h12v45h48v-27h113v32h62v-42h44V98h22v46h17V89h24v40h13v171H0Z"/>
+  <path fill="#bf5860" d="M0 95h10V85h24v10h8v95h22v-32h51v49h183v-57h20v-30h25v42h15V92h8V73h6V58h4V27h2v31h4v15h7v19h9v68h22v140H0Z"/>
+  <path fill="url(#windows)" d="M0 102h36v82H0zM364 102h29v98h-29Z"/>
+  <path fill="#984658" d="M0 191h11v-26h41v31h38v35h210v-14h27v-44h51v28h8v-45h34v144H0Z"/>
+  <path fill="url(#windows)" d="M16 171h26v54H16zM391 163h29v56h-29z"/>
+  <path fill="#673759" d="M0 207h28v16h35v-14h44v40h172v-14h47v-12h44v-8h50v85H0Z"/>
+  <path fill="#462948" d="M0 249h53v-10h14v10h58v16h55v-9h82v15h76v-20h52v-12h30v61H0Z"/>
+  <path fill="url(#windows)" d="M0 260h120v40H0zM284 278h130v22H284z"/>
+</svg>
