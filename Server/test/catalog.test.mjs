@@ -77,22 +77,31 @@ test("every revision matches the raw fixture and its SHA-256", async () => {
   }
 });
 
-test("Subway revision 3 publishes the new large-column state without dropping earlier keys", async () => {
-  const fixture = fixtures.find(({ item }) => item.programKey === "subway");
-  assert.ok(fixture);
-  assert.equal(fixture.item.revision, 3);
+test("Counter and Subway revision 3 publish current program state", async () => {
+  const subway = fixtures.find(({ item }) => item.programKey === "subway");
+  const counter = fixtures.find(({ item }) => item.programKey === "counter");
+  assert.ok(subway);
+  assert.ok(counter);
+  assert.equal(subway.item.revision, 3);
+  assert.equal(counter.item.revision, 3);
   const seed = readFileSync(".wrangler/seed.sql", "utf8");
   assert.match(seed, /VALUES \('subway', 3,/);
   assert.doesNotMatch(seed, /VALUES \('subway', 2,/);
+  assert.match(seed, /VALUES \('counter', 3,/);
+  assert.doesNotMatch(seed, /VALUES \('counter', 2,/);
   assert.doesNotMatch(seed, /DELETE FROM programs/i);
 
-  const response = await get(fixture.path);
+  const response = await get(subway.path);
   const bundle = await response.json();
   assert.deepEqual(Object.keys(bundle.files["state.json"]).sort(), [
     "failed", "groups", "largeColumns", "lines", "mediumGroups", "soon", "station", "updated", "vacation",
   ]);
   assert.ok(bundle.files["layout.openui"].includes("$largeColumns"));
   assert.ok(bundle.files["actions.js"].includes("const largeColumns"));
+
+  const counterResponse = await get(counter.path);
+  const counterBundle = await counterResponse.json();
+  assert.equal(counterBundle.files["state.json"].count, 0);
 });
 
 test("page and revision ETags support revalidation and HEAD", async () => {

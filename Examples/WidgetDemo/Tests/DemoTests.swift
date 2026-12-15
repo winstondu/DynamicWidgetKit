@@ -89,7 +89,7 @@ final class DemoTests: XCTestCase {
                 ProgramManifest.self,
                 from: Data(contentsOf: directory.appending(path: "program.json"))
             )
-            if key == "subway" { XCTAssertEqual(manifest.revision, 3) }
+            if key == "counter" || key == "subway" { XCTAssertEqual(manifest.revision, 3) }
             let program = WidgetProgram(
                 programKey: manifest.programKey, revision: manifest.revision, title: manifest.title,
                 summary: manifest.summary, permissions: manifest.permissions, network: manifest.network,
@@ -101,7 +101,16 @@ final class DemoTests: XCTestCase {
                     WidgetState.self, from: Data(contentsOf: directory.appending(path: "state.json"))
                 )
             )
-            let runtime = try WidgetRuntime(program: program)
+            if key == "subway" {
+                XCTAssertTrue(try JavaScriptActions.functionNames(script: program.actions).contains("refresh"))
+            }
+            let runtime: WidgetRuntime
+            do {
+                runtime = try WidgetRuntime(program: program)
+            } catch {
+                XCTFail("\(key) program failed validation: \(error)")
+                continue
+            }
             for family in manifest.families {
                 _ = try runtime.render(state: runtime.defaults, family: family)
             }
@@ -227,6 +236,7 @@ final class DemoTests: XCTestCase {
         let counter = try install(counterProgram)
         let travel = try install(travelProgram)
         let family = try install(familyProgram)
+        XCTAssertEqual(try connection().document(id: counter.id)?.state["count"], .number(0))
         _ = try await ExecuteWidgetAction(
             documentKey: counter.id, revision: 3, actionKey: "add"
         ).perform()
