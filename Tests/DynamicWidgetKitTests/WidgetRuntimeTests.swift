@@ -99,10 +99,61 @@ final class WidgetRuntimeTests: XCTestCase {
     }
 
     @MainActor
+    func testCompactAndElapsedCountdownsAndGlyphButtonsRender() throws {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let program = testProgram("""
+            $count = 0
+            $at = 0
+            $updated = 0
+            $enabled = true
+            compact = Countdown($at, "compact", "#FFFFFF")
+            elapsed = Countdown($updated, "elapsed", "#B7C0D2")
+            refresh = Button("Refresh", @Set($count, $count + 1), "glyph", "arrow.clockwise", false, $enabled)
+            root = Widget([compact, elapsed, refresh], "#000000")
+            """, state: [
+                "count": .number(0),
+                "at": .number(now.timeIntervalSince1970 + 16 * 60),
+                "updated": .number(now.timeIntervalSince1970 - 1),
+                "enabled": .bool(false)
+            ])
+        let runtime = try WidgetRuntime(program: program)
+        let tree = try runtime.render(state: runtime.defaults, family: "medium", now: now)
+        let countdowns = descendants(of: tree).filter { $0.typeName == "Countdown" }
+        XCTAssertEqual(countdowns.map { stringValue($0, "style") }, ["compact", "elapsed"])
+        XCTAssertEqual(stringValue(countdowns[0], "color"), "#FFFFFF")
+        XCTAssertEqual(stringValue(countdowns[1], "color"), "#B7C0D2")
+        XCTAssertEqual(compactCountdownLabel(remaining: 16 * 60), "16")
+        XCTAssertEqual(compactCountdownLabel(remaining: 30), "Now")
+        XCTAssertEqual(compactCountdownLabel(remaining: 31), "1")
+        XCTAssertEqual(compactCountdownLabel(remaining: -1), "Now")
+        XCTAssertNil(compactCountdownLabel(remaining: .infinity))
+        XCTAssertNil(compactCountdownLabel(remaining: 1e300))
+
+        let button = try XCTUnwrap(descendants(of: tree).first { $0.typeName == "Button" })
+        XCTAssertEqual(stringValue(button, "label"), "Refresh")
+        XCTAssertEqual(stringValue(button, "style"), "glyph")
+        guard case .bool(false)? = button.props["enabled"]?.kind else {
+            return XCTFail("The glyph button should preserve its disabled state.")
+        }
+
+        let document = WidgetDocument(
+            id: UUID().uuidString, title: "Test", program: program,
+            state: runtime.defaults, stateVersion: 0, updatedAt: now
+        )
+        let renderer = ImageRenderer(
+            content: DynamicWidgetView(widget: DynamicWidget(document: document, now: now),
+                                       date: now, family: .systemMedium)
+                .frame(width: 338, height: 158)
+        )
+        renderer.scale = 1
+        XCTAssertNotNil(renderer.cgImage)
+    }
+
+    @MainActor
     func testExtremeCountdownTimestampsRenderWithoutCrashing() throws {
         let date = Date(timeIntervalSince1970: 1_700_000_000)
         for timestamp in [1e300, -1e300] {
-            for style in ["minutes", "timer"] {
+            for style in ["minutes", "timer", "compact", "elapsed"] {
                 let program = testProgram("""
                     $at = 0
                     countdown = Countdown($at, "\(style)")

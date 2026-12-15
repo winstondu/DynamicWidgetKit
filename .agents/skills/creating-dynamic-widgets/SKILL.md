@@ -29,6 +29,8 @@ Signatures live in `librarySource` (`Sources/DynamicWidgetKit/Runtime/WidgetRunt
 
 Branch per size on `$family` (`$now` is Unix seconds). Make medium use the width, not more rows, and give large real content rather than empty space.
 
+## 2. Design for each family
+
 **Rules learned the hard way:**
 - Put each `Button` in its own statement and use it once per rendered tree. Current runtimes resolve buttons chosen by `$family` or state ternaries using `componentId` when `statementId` is absent. For older runtimes, keep actionable Buttons outside ternaries and assert non-nil `statementId` in tests, as Subway revision 3 does.
 - No `Button` inside `@Each`. Nested `@Each` inside `Stack` is fine; templates use `item.name`, not `$item.name`.

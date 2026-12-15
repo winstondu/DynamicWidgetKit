@@ -151,7 +151,7 @@ final class DemoTests: XCTestCase {
         XCTAssertFalse(largeGroupLayout.isEmpty)
         XCTAssertFalse(largeGroupLayout.contains("group.divider ? Divider() : null"))
         let runtime = try WidgetRuntime(program: program)
-        let trains: [[String: Any]] = (0..<12).map { index in
+        let trains: [[String: Any]] = (0..<16).map { index in
             [
                 "route": index.isMultiple(of: 2) ? "A" : "C", "color": "#0039A6", "textColor": "#FFFFFF",
                 "destination": "Fulton St", "at": Date.now.timeIntervalSince1970 + Double(index * 60)
@@ -211,7 +211,7 @@ final class DemoTests: XCTestCase {
             case "large": XCTAssertEqual(countdowns, 12)
             default: XCTFail("Unexpected family: \(family)")
             }
-            XCTAssertEqual(dividers, family == "small" ? 0 : 1)
+            XCTAssertEqual(dividers, family == "medium" ? 1 : 0)
         }
     }
 
@@ -883,9 +883,9 @@ final class DemoTests: XCTestCase {
                        name: "subway-brooklyn-\(name).png", at: subwaySnapshotDate)
         }
         try render(refreshedSubway, family: .systemMedium, width: 338, height: 158,
-                   name: "subway-brooklyn-medium.png", at: subwaySnapshotDate, version: 12)
+                   name: "subway-brooklyn-medium.png", at: subwaySnapshotDate, version: 14)
         try render(refreshedSubway, family: .systemLarge, width: 338, height: 354,
-                   name: "subway-brooklyn-large.png", at: subwaySnapshotDate, version: 13)
+                   name: "subway-brooklyn-large.png", at: subwaySnapshotDate, version: 14)
         try render(longHeadingSubway, family: .systemMedium, width: 338, height: 158,
                    name: "subway-long-heading-medium.png", at: subwaySnapshotDate, version: 9)
         try render(revision3Subway, family: .systemMedium, width: 338, height: 158,
