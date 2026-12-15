@@ -1,0 +1,87 @@
+name: WidgetDemo
+options:
+  deploymentTarget:
+    iOS: "18.0"
+packages:
+  DynamicWidgetKit:
+    path: ../..
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: 1
+    GENERATE_INFOPLIST_FILE: YES
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_EMIT_LOC_STRINGS: YES
+    # Set to your App Group identifier after adding the App Groups capability
+    # to WidgetDemo and WidgetExtension. Empty keeps the demo signable without it.
+    DEMO_APP_GROUP: ""
+targets:
+  WidgetDemo:
+    type: application
+    platform: iOS
+    sources: [App, Shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.winstondu.DynamicWidgetKit
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      path: App-Info.plist
+      properties:
+        CFBundleDisplayName: Dynamic Widgets
+        DemoAppGroup: $(DEMO_APP_GROUP)
+        NSLocationWhenInUseUsageDescription: Some downloaded widgets may use your location. Programs receive coordinates only on this device.
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+    dependencies:
+      - package: DynamicWidgetKit
+      - target: WidgetExtension
+  WidgetExtension:
+    type: app-extension
+    platform: iOS
+    sources: [Widgets, Shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.winstondu.DynamicWidgetKit.Widgets
+        APPLICATION_EXTENSION_API_ONLY: YES
+    info:
+      path: Widgets-Info.plist
+      properties:
+        CFBundleDisplayName: Dynamic Widgets
+        DemoAppGroup: $(DEMO_APP_GROUP)
+        NSWidgetWantsLocation: true
+        NSLocationWhenInUseUsageDescription: Some downloaded widgets may use your location. Programs receive coordinates only on this device.
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    dependencies:
+      - package: DynamicWidgetKit
+  WidgetDemoTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: Tests
+        excludes: [transiter.json]
+      - path: Tests/transiter.json
+        buildPhase: resources
+      - path: ../Programs
+        type: folder
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.winstondu.DynamicWidgetKit.Tests
+    dependencies:
+      - target: WidgetDemo
+      - package: DynamicWidgetKit
+        product: OpenUIExecute
+schemes:
+  WidgetDemo:
+    build:
+      targets:
+        WidgetDemo: all
+        WidgetDemoTests: [test]
+    test:
+      targets:
+        - WidgetDemoTests
