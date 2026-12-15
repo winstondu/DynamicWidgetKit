@@ -92,10 +92,6 @@ struct DisplayWidget<Selection: DisplaySelection>: Widget {
                                     .padding(6).background(.black, in: RoundedRectangle(cornerRadius: 8))
                             }
                         }
-                        .overlay(alignment: .topTrailing) {
-                            Image(widget.programKey).resizable().frame(width: 25, height: 25)
-                                .accessibilityHidden(true)
-                        }
                 } else if entry.sample {
                     VStack(alignment: .leading) {
                         Label("Counter", systemImage: "number").font(.headline)
@@ -112,6 +108,7 @@ struct DisplayWidget<Selection: DisplaySelection>: Widget {
                 }
             }
             .foregroundStyle(.white)
+            .environment(\.colorScheme, .dark)
             .containerBackground(for: .widget) {
                 if entry.widget?.sensitive == true {
                     Color.black
