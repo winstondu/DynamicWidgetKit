@@ -1,4 +1,5 @@
 import Foundation
+import OpenUI
 import Testing
 @testable import DynamicWidgetKit
 
@@ -20,9 +21,19 @@ private let counter = """
     root = Widget([Text("" + $count), add, run])
     """
 
-private func request(_ document: WidgetDocument, _ actionID: String, revision: Int? = nil) -> WidgetActionRequest {
-    WidgetActionRequest(documentID: document.id, revision: revision ?? document.program.revision,
-                        actionID: actionID, family: .small)
+private func request(_ document: WidgetDocument, _ label: String, revision: Int? = nil) throws -> WidgetActionRequest {
+    let entry = DynamicWidget(document: document, now: Date(timeIntervalSince1970: 1_750_000_000))
+    let runtime = try WidgetRuntime(program: document.program, language: .kit())
+    let root = try runtime.evaluate(state: document.state, family: .small, now: entry.now)
+    let button = try #require(root.addressedElements().first {
+        $0.element.typeName == "Button" && $0.element.props["label"]?.stringValue == label
+    })
+    let press = PressRequest(address: button.address, kind: .action(
+        label: label, plan: [.key("action")], validateForm: true, itemContext: nil, formName: nil
+    ))
+    return WidgetActionRequest(documentID: entry.documentID, revision: revision ?? entry.revision,
+                               press: press.encoded, family: .small, now: entry.now.timeIntervalSince1970 * 1_000,
+                               stateDigest: entry.stateDigest)
 }
 
 struct HostTests {
@@ -50,20 +61,21 @@ struct HostTests {
         let host = WidgetHost(store: store, kind: "test")
         let document = try await host.install(program(counter, actions: "function increment(ctx) { ctx.state.count += 10; }"),
                                               digest: "d")
-        let added = try await host.perform(request(document, "add"))
+        let added = try await host.perform(request(document, "Add"))
         #expect(added.state["count"] == 1)
-        try await host.perform(request(document, "run"))
+        try await host.perform(request(document, "Run"))
         #expect(try store.document(id: document.id)?.state["count"] == 11)
 
         WidgetHost.register { host }
-        try await WidgetHost.current().perform(request(document, "add"))
+        try await WidgetHost.current().perform(request(document, "Add"))
         #expect(try store.document(id: document.id)?.state["count"] == 12)
     }
 
     @Test func staleRevisionIsAConflict() async throws {
         let host = WidgetHost(store: try temporaryStore(), kind: "test")
         let document = try await host.install(program(counter, actions: "function increment(ctx) {}"), digest: "d")
-        await #expect(throws: WidgetError.conflict) { try await host.perform(request(document, "add", revision: 2)) }
+        let stale = try request(document, "Add", revision: 2)
+        await #expect(throws: WidgetError.conflict) { try await host.perform(stale) }
     }
 
     @Test(.timeLimit(.minutes(1))) func scriptActionDoesNotOverwriteStateSavedWhileItAwaited() async throws {
@@ -82,7 +94,8 @@ struct HostTests {
             permissions: ["gate"]
         ), digest: "d")
 
-        let action = Task { try await host.perform(request(document, "run")) }
+        let press = try request(document, "Run")
+        let action = Task { try await host.perform(press) }
         for await _ in entered { break }
         try store.save(["count": 5], for: document)
         release.yield()
@@ -95,10 +108,25 @@ struct HostTests {
         let store = try temporaryStore()
         let host = WidgetHost(store: store, kind: "test")
         let document = try await host.install(program(counter, actions: "function increment(ctx) {}"), digest: "d")
-        async let first = host.perform(request(document, "add"))
-        async let second = host.perform(request(document, "add"))
+        let press = try request(document, "Add")
+        async let first = host.perform(press)
+        async let second = host.perform(press)
         _ = try await (first, second)
         #expect(try store.document(id: document.id)?.state["count"] == 2)
+    }
+
+    @Test func twoQuickTapsFromOneFrameUseCurrentStateAndTheEntryTime() async throws {
+        let host = WidgetHost(store: try temporaryStore(), kind: "test")
+        let document = try await host.install(program("""
+            $now = null
+            $count = 0
+            root = Widget([Button("Add", @Set($count, $count + ($now == 1750000000000 ? 1 : 0)))])
+            """), digest: "d")
+        let press = try request(document, "Add")
+        let first = try await host.perform(press)
+        let second = try await host.perform(press)
+        #expect(first.state == ["count": 1])
+        #expect(second.state == ["count": 2])
     }
 
     @Test func scriptSeesOnlyPermittedCapabilitiesAndFetch() async throws {
@@ -111,7 +139,7 @@ struct HostTests {
               return { count: hidden && typeof fetch === "function" ? 1 : 2 };
             }
             """), digest: "d")
-        let result = try await host.perform(request(document, "run"))
+        let result = try await host.perform(request(document, "Run"))
         #expect(result.state["count"] == 1)
     }
 

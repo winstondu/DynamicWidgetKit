@@ -2,6 +2,7 @@ import AppIntents
 import DynamicWidgetKit
 import SwiftUI
 
+/// App Intents used by DynamicWidgetKit widget extensions.
 public struct DynamicWidgetIntents: AppIntentsPackage {}
 
 /// Runs a layout button through `WidgetHost.current()`.
@@ -11,21 +12,26 @@ public struct ExecuteWidgetAction: AppIntent {
 
     @Parameter(title: "Document") public var documentID: String
     @Parameter(title: "Revision") public var revision: Int
-    @Parameter(title: "Action") public var actionID: String
+    @Parameter(title: "Press") public var press: String
     @Parameter(title: "Family") public var family: String
+    @Parameter(title: "Entry time") public var now: Double
+    @Parameter(title: "State digest") public var stateDigest: String
 
     public init() {}
 
     init(_ request: WidgetActionRequest) {
         documentID = request.documentID
         revision = request.revision
-        actionID = request.actionID
+        press = request.press
         family = request.family.rawValue
+        now = request.now
+        stateDigest = request.stateDigest
     }
 
     public func perform() async throws -> some IntentResult {
-        let request = WidgetActionRequest(documentID: documentID, revision: revision, actionID: actionID,
-                                          family: WidgetProgram.Family(rawValue: family) ?? .medium)
+        guard let family = WidgetProgram.Family(rawValue: family) else { throw WidgetError.unknownAction }
+        let request = WidgetActionRequest(documentID: documentID, revision: revision, press: press,
+                                          family: family, now: now, stateDigest: stateDigest)
         try await WidgetHost.current().perform(request)
         return .result()
     }

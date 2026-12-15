@@ -73,7 +73,7 @@ struct CatalogTests {
         let catalog = try stubCatalog { request in
             guard let url = request.url, url.path() == "/v1/programs" else { return (404, [:], Data()) }
             let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
-            guard query.filter({ $0.name == "kit" }).map(\.value) == [String(WidgetProgram.kitVersion)],
+            guard query.filter({ $0.name == "kit" }).map(\.value) == ["5"],
                   query.contains(URLQueryItem(name: "limit", value: "2")) else { return (400, [:], Data()) }
             if request.value(forHTTPHeaderField: "If-None-Match") == "\"v1\"" { return (304, [:], Data()) }
             return (200, ["ETag": "\"v1\""], page)
@@ -81,6 +81,7 @@ struct CatalogTests {
         let first = try #require(try await catalog.page(limit: 2))
         #expect(first.etag == "\"v1\"")
         #expect(first.page.items.map(\.id) == ["counter"])
+        #expect(first.page.items.first?.kitVersion == 5)
         #expect(first.page.total == 1)
         #expect(try await catalog.page(limit: 2, ifNoneMatch: "\"v1\"") == nil)
     }

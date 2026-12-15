@@ -1,6 +1,7 @@
 import DynamicWidgetCore
 import DynamicWidgetScript
 import Foundation
+import OpenUI
 import Synchronization
 import WidgetKit
 
@@ -34,7 +35,7 @@ public struct WidgetHost: Sendable {
     /// Validates `program` against this host and installs it, migrating an older revision's state.
     @discardableResult
     public func install(_ program: WidgetProgram, digest: String) async throws -> WidgetDocument {
-        let runtime = try WidgetRuntime(program: program)
+        let runtime = try WidgetRuntime(program: program, language: .kit())
         if let permission = program.permissions.first(where: { capabilities[$0] == nil }) {
             throw WidgetError.unsupportedProgram("permission \(permission)")
         }
@@ -56,14 +57,18 @@ public struct WidgetHost: Sendable {
     @discardableResult
     public func perform(_ request: WidgetActionRequest) async throws -> WidgetDocument {
         defer { WidgetCenter.shared.reloadTimelines(ofKind: kind) }
+        guard request.now.isFinite, let press = try? PressRequest(encoded: request.press) else {
+            throw WidgetError.unknownAction
+        }
+        let now = Date(timeIntervalSince1970: request.now / 1_000)
         var attempt = 1
         while true {
             guard let document = try store.document(id: request.documentID) else { throw WidgetError.missingDocument }
             guard document.program.revision == request.revision else { throw WidgetError.conflict }
-            let runtime = try WidgetRuntime(program: document.program)
-            let result = try await runtime.perform(request.actionID, state: document.state,
-                                                   family: request.family) { call, state in
-                try await run(call.function, arguments: call.arguments, state: state, program: document.program)
+            let runtime = try WidgetRuntime(program: document.program, language: .kit())
+            let result = try await runtime.perform(press, state: document.state, family: request.family,
+                                                   now: now, frameDigest: request.stateDigest) { call, state in
+                try await run(call.function, arguments: call.arguments, state: state, program: document.program, now: now)
             }
             do {
                 return try store.save(result.state, for: document)
@@ -81,7 +86,7 @@ public struct WidgetHost: Sendable {
         guard let document = try store.document(id: documentID) else { throw WidgetError.missingDocument }
         guard let function = document.program.refresh,
               now.timeIntervalSince(document.updatedAt) >= minimumInterval / .seconds(1) else { return nil }
-        let runtime = try WidgetRuntime(program: document.program)
+        let runtime = try WidgetRuntime(program: document.program, language: .kit())
         let state = try await run(function, state: document.state, program: document.program, now: now)
         return try store.save(runtime.state(adopting: state), for: document)
     }

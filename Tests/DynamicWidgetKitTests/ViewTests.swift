@@ -1,8 +1,16 @@
+import AppIntents
 import Foundation
+import OpenUI
 import SwiftUI
+import Synchronization
 import Testing
 import WidgetKit
-import DynamicWidgetKit
+@testable import DynamicWidgetKit
+
+private struct PreviewIntent: AppIntent {
+    static let title: LocalizedStringResource = "Preview action"
+    func perform() async throws -> some IntentResult { .result() }
+}
 
 @MainActor
 struct ViewTests {
@@ -12,22 +20,40 @@ struct ViewTests {
         (.systemLarge, CGSize(width: 364, height: 382)),
     ]
 
-    /// Every component, every style key, every color form and every `Align`, in kit version 4 units:
-    /// `gap` and the padding keys count 4-point steps, other lengths are points, times are milliseconds.
-    static let everyKind = """
+    static let buttons = """
         $count = 1
-        rich = {size: 14, weight: "semibold", design: "rounded", color: "#FF3B30", maxLines: 2, minScale: 0.5, tabularNums: true, tracking: 1, textAlign: "center", padding: 1, paddingX: 1.5, paddingY: 0.5, width: "100%", height: 40, minWidth: 10, minHeight: 10, align: "topStart", background: "#00000022", radius: 8, opacity: 0.9, tint: "tint", scheme: "dark"}
-        fixed = {width: 40, height: "100%", radius: "full"}
-        face = Row([Icon("plus", rich), Text("Add", rich)], 1, "baseline", fixed)
-        add = Button(face, @Set($count, $count + 1), rich, "Add one", false)
-        reset = Button("Reset", @Reset($count), {}, "Reset", true)
-        times = Col([Time($now + 60000, "timer", rich), Time($now, "relative"), Time($now, "offset"), Time($now, "time"), Time($now, "date")], 0.5, "end")
-        items = Col([Text("Hello " + $count, rich), times, Icon("tram.fill", rich), Progress(0.5, rich), Spacer(4), Divider(rich), add, reset], 1, "center", rich)
-        layered = Layers([Text("A", {color: "ink"}), Text("B", {color: "muted"}), Icon("star", {color: "faint", background: "transparent"})], "end", {background: "surface", radius: 6})
-        row = Row([Text("x", {color: "white", background: "black", align: "bottomEnd", width: 20}), Spacer()], 0, "start")
-        column = Col([Text("y", {weight: "normal", textAlign: "start"}), Text("z", {weight: "light", textAlign: "end", design: "monospaced"})])
-        root = Widget([items, layered, row, column], 1.5, "start", {background: "#112233", tint: "#FFCC00", scheme: "dark", align: "top"})
+        add = Button("Add", @Set($count, $count + 1), "solid", "primary", "sm", "plus")
+        reset = IconButton("rotate-ccw", @Reset($count), "Reset")
+        more = Pressable([Text("More")], @Set($count, $count + 10))
+        root = Widget([Row([add, reset]), more], 1, "center")
         """
+
+    static let layouts = [
+        buttons,
+        """
+        $now = null
+        relative = Time($now, "relative", "xs", "muted")
+        timer = Time($now + 60000, "timer", "sm")
+        clock = Row([Time($now, "time", "md"), Time($now, "date", "lg")])
+        root = Widget([relative, timer, Time($now, "offset"), clock], 0.5, "end", "#112233", "dark")
+        """,
+        """
+        badge = Box([Badge("Done", "success")], "row", 0, 1, "surface", "full")
+        content = Col([Row([Label("Count"), Spacer(), badge]), Divider(), Caption("Today")])
+        root = Widget([Card([content]), Progress(1.5, "success")], 1, "stretch", "#ffffff", "light")
+        """,
+        """
+        icon = Layers([Icon("star", "lg", "warning"), Text("1", "xs")], "center")
+        chart = Chart("bar", [{day: "Mon", value: 3}, {day: "Tue", value: 2}], "day", ["value"], null, false, 60)
+        root = Widget([Row([icon, Title("Days", "sm")]), chart], 1, "start")
+        """,
+        """
+        $done = false
+        $choice = "A"
+        options = ["A", "B"]
+        root = Widget([Checkbox($done, "Done", true), RadioGroup($choice, options), SegmentedControl($choice, options)])
+        """
+    ]
 
     static func widget(_ layout: String, families: [WidgetProgram.Family] = WidgetProgram.Family.allCases) -> DynamicWidget {
         let program = WidgetProgram(programKey: "t", revision: 1, title: "T", families: families,
@@ -42,29 +68,66 @@ struct ViewTests {
         return renderer.cgImage
     }
 
-    @Test func everyNodeKindRendersInEveryFamily() {
-        let widget = Self.widget(Self.everyKind)
-        #expect(widget.failure == nil)
-        #expect(Set(widget.layouts.keys) == Set(WidgetProgram.Family.allCases))
-        for (family, size) in Self.families {
-            #expect(Self.render(DynamicWidgetView(widget: widget, family: family), size: size) != nil)
+    @Test func everyComponentRendersInEveryFamily() {
+        for layout in Self.layouts {
+            let widget = Self.widget(layout)
+            #expect(widget.failure == nil)
+            #expect(Set(widget.states.keys) == Set(WidgetProgram.Family.allCases))
+            for (family, size) in Self.families {
+                let view = DynamicWidgetView(widget: widget, family: family, displaySize: size)
+                #expect(Self.render(view, size: size) != nil)
+            }
         }
     }
 
-    @Test func buttonsRenderWithAndWithoutHandler() {
-        let widget = Self.widget(Self.everyKind)
-        for (family, size) in Self.families {
-            #expect(Self.render(DynamicWidgetView(widget: widget, family: family), size: size) != nil)
-            let performing = DynamicWidgetView(widget: widget, family: family)
-                .widgetActionHandler(.perform { _ in })
-            #expect(Self.render(performing, size: size) != nil)
+    @Test func snapshotsAreReusedOnlyForTheSameEntryAndFamily() {
+        let cache = SnapshotCache()
+        let widget = Self.widget(Self.buttons)
+        func snapshot(source: String, digest: String = "state", family: WidgetProgram.Family = .small,
+                      now: Date = .distantPast) -> OpenUISnapshot {
+            cache.snapshot(key: .init(source: source, digest: digest, family: family, now: now)) {
+                OpenUISnapshot(library: KitLibrary.library, source: source)
+            }
         }
+        let first = snapshot(source: widget.source)
+        #expect(first.hasRoot)
+        #expect(first.errors.isEmpty)
+        #expect(first === snapshot(source: widget.source))
+        let changedState = snapshot(source: widget.source, digest: "changed")
+        #expect(first !== changedState)
+        let changedFamily = snapshot(source: widget.source, digest: "changed", family: .large)
+        #expect(changedState !== changedFamily)
+        let changedTime = snapshot(source: widget.source, digest: "changed", family: .large, now: widget.now)
+        #expect(changedFamily !== changedTime)
+        #expect(changedTime !== snapshot(source: Self.layouts[1], digest: "changed", family: .large, now: widget.now))
+    }
+
+    @Test func previewButtonsRenderAndIntentButtonsCarryTheirFrame() throws {
+        let widget = Self.widget(Self.buttons)
+        let requests = Mutex<[WidgetActionRequest]>([])
+        let view = DynamicWidgetView(widget: widget, family: .systemMedium)
+        let size = CGSize(width: 364, height: 170)
+        #expect(Self.render(view.widgetActionHandler(.perform { _ in }), size: size) != nil)
+        let intentView = view.widgetActionHandler(.intent { request in
+            requests.withLock { $0.append(request) }
+            return PreviewIntent()
+        })
+        #expect(Self.render(intentView, size: size) != nil)
+        let captured = requests.withLock { $0 }
+        let request = try #require(captured.first)
+        #expect(request.family == .medium)
+        #expect(request.documentID == widget.documentID)
+        #expect(request.revision == widget.revision)
+        #expect(request.now == widget.now.timeIntervalSince1970 * 1_000)
+        #expect(request.stateDigest == widget.stateDigest)
+        let addresses = try captured.map { try PressRequest(encoded: $0.press).address }
+        #expect(Set(addresses.compactMap { $0.steps.last?.type }) == ["Button", "IconButton", "Pressable"])
     }
 
     @Test func failingProgramShowsErrorCard() {
-        let widget = Self.widget(#"root = Widget([Text("x", {bogus: 1})])"#)
+        let widget = Self.widget(#"root = Widget([Button("Missing action")])"#)
         #expect(widget.failure != nil)
-        #expect(widget.layouts.isEmpty)
+        #expect(widget.states.isEmpty)
         for (family, size) in Self.families {
             #expect(Self.render(DynamicWidgetView(widget: widget, family: family), size: size) != nil)
         }
@@ -73,7 +136,7 @@ struct ViewTests {
     @Test func unsupportedFamilyShowsErrorCard() {
         let widget = Self.widget(#"root = Widget([Text("Small only")])"#, families: [.small])
         #expect(widget.failure == nil)
-        #expect(widget.layouts[.large] == nil)
+        #expect(widget.states[.large] == nil)
         #expect(Self.render(DynamicWidgetView(widget: widget, family: .systemLarge),
                             size: CGSize(width: 364, height: 382)) != nil)
     }
