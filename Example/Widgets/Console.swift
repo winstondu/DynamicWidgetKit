@@ -3,41 +3,6 @@ import DynamicWidgetKit
 import SwiftUI
 import WidgetKit
 
-struct BrowseIntent: AppIntent {
-    static let title: LocalizedStringResource = "Browse catalog"
-    static let isDiscoverable = false
-    @Parameter(title: "Direction") var direction: String
-
-    init() {}
-    init(_ direction: WidgetCatalog.Direction) { self.direction = direction.rawValue }
-
-    func perform() async throws -> some IntentResult {
-        if let move = WidgetCatalog.Direction(rawValue: direction) {
-            try? await Demo.catalog().navigate(move)
-            WidgetCenter.shared.reloadTimelines(ofKind: Demo.console)
-        }
-        return .result()
-    }
-}
-
-struct DownloadIntent: AppIntent {
-    static let title: LocalizedStringResource = "Download widget"
-    static let isDiscoverable = false
-    @Parameter(title: "Program") var key: String
-    @Parameter(title: "Revision") var revision: Int
-
-    init() {}
-    init(_ item: CatalogItem) {
-        key = item.id
-        revision = item.revision
-    }
-
-    func perform() async throws -> some IntentResult {
-        try? await Demo.download(key: key, revision: revision)
-        return .result()
-    }
-}
-
 struct ConsoleEntry: TimelineEntry {
     let date = Date()
     var catalog: CatalogSnapshot?
