@@ -1,0 +1,7 @@
+packages/swift-lang/Sources/OpenUILang/ElementAddress.swift	Resolve renderer child keys and action paths without a session.
+packages/swift-lang/Sources/OpenUILang/PressRequest.swift	Encode and decode portable action and field requests.
+packages/swift-lang/Sources/OpenUILang/PropValue.swift	Record whether an array has fixed literal positions for stale press handling.
+packages/swift-lang/Sources/OpenUILang/Materialize.swift	Mark literal layout arrays as fixed.
+packages/swift-lang/Sources/OpenUILang/EvaluateProp.swift	Preserve literal positions when evaluating children.
+packages/swift-lang/Tests/OpenUILangTests/ElementAddressTests.swift	Check address resolution, literal and loop positions, action paths and transport.
+Tools/intended/L1.txt Record language changes
