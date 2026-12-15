@@ -394,9 +394,9 @@ private let librarySource: String = {
         "Metric(label: string, value: number)",
         "Progress(value: number)",
         "Badge(text: string, color: string, textColor?: string)",
-        "Countdown(at: number, style?: \"minutes\" | \"timer\")",
+        "Countdown(at: number, style?: \"minutes\" | \"timer\" | \"compact\" | \"elapsed\", color?: string)",
         "Icon(name: string, color?: string)",
-        "Button(label: string, action: ActionExpression, style?: \"primary\" | \"secondary\" | \"toggle\" | \"icon\", icon?: string, selected?: boolean, enabled?: boolean)",
+        "Button(label: string, action: ActionExpression, style?: \"primary\" | \"secondary\" | \"toggle\" | \"icon\" | \"glyph\", icon?: string, selected?: boolean, enabled?: boolean)",
         "Spacer()",
         "Divider()"
     ]
@@ -436,10 +436,11 @@ private let librarySource: String = {
         [("label", typed("string")), ("value", typed("number"))],
         [("value", typed("number"))],
         [("text", typed("string")), ("color", typed("string")), ("textColor", typed("string"))],
-        [("at", typed("number")), ("style", choice(["minutes", "timer"]))],
+        [("at", typed("number")), ("style", choice(["minutes", "timer", "compact", "elapsed"])),
+         ("color", typed("string"))],
         [("name", typed("string")), ("color", typed("string"))],
         [("label", typed("string")), ("action", reference("ActionExpression")),
-         ("style", choice(["primary", "secondary", "toggle", "icon"])), ("icon", typed("string")),
+         ("style", choice(["primary", "secondary", "toggle", "icon", "glyph"])), ("icon", typed("string")),
          ("selected", typed("boolean")), ("enabled", typed("boolean"))],
         [],
         []
