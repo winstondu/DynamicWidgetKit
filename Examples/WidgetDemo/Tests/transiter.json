@@ -1,0 +1,15 @@
+{
+  "name": "Kingston-Throop Avs",
+  "stopTimes": [
+    {
+      "arrival": { "time": "1900000030" },
+      "headsign": "Downtown & Brooklyn",
+      "trip": { "route": { "id": "A" }, "directionId": false }
+    },
+    {
+      "departure": { "time": "1900000120" },
+      "headsign": "Uptown",
+      "trip": { "route": { "id": "C" }, "directionId": true }
+    }
+  ]
+}
