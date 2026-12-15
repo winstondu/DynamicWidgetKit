@@ -1,3 +1,4 @@
+import CoreFoundation
 import CoreLocation
 import Foundation
 import OpenUIExecute
@@ -7,6 +8,7 @@ import WidgetKit
 import XCTest
 @testable import DynamicWidgetKit
 @testable import WidgetDemo
+import DynamicWidgetKitIntents
 
 final class DemoTests: XCTestCase {
     func testSharedContainer() throws {
@@ -434,7 +436,7 @@ final class DemoTests: XCTestCase {
         try FileManager.default.createDirectory(at: snapshots, withIntermediateDirectories: true)
         let databaseURL = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString + ".sqlite")
         let store = try WidgetStore(url: databaseURL, account: "snapshots")
-        let date = Date.now
+        let defaultSnapshotDate = Date.now
 
         func loadProgram(_ key: String) throws -> WidgetProgram {
             let directory = programsDirectory.appending(path: key)
@@ -469,8 +471,15 @@ final class DemoTests: XCTestCase {
         }
 
         func render(
-            _ document: WidgetDocument, family: WidgetFamily, width: CGFloat, height: CGFloat, name: String
+            _ document: WidgetDocument,
+            family: WidgetFamily,
+            width: CGFloat,
+            height: CGFloat,
+            name: String,
+            at date: Date? = nil,
+            assertLeadingAtX: Int? = nil
         ) throws {
+            let date = date ?? defaultSnapshotDate
             let widget = DynamicWidget(document: document, now: date)
             for (appearance, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
                 let renderer = ImageRenderer(
@@ -480,8 +489,26 @@ final class DemoTests: XCTestCase {
                 )
                 renderer.scale = 3
                 let image = try XCTUnwrap(renderer.uiImage)
+                if let assertLeadingAtX, appearance == "light" {
+                    let cgImage = try XCTUnwrap(image.cgImage)
+                    let pixelData = try XCTUnwrap(cgImage.dataProvider?.data)
+                    let pixels = try XCTUnwrap(CFDataGetBytePtr(pixelData))
+                    let bytesPerPixel = cgImage.bitsPerPixel / 8
+                    let firstInkX = (0..<min(180, cgImage.width)).first { x in
+                        (50..<min(160, cgImage.height)).contains { y in
+                            let offset = y * cgImage.bytesPerRow + x * bytesPerPixel
+                            return pixels[offset] < 96 && pixels[offset + 1] < 96 && pixels[offset + 2] < 96
+                        }
+                    }
+                    XCTAssertNotNil(firstInkX, "Expected dark title pixels in the Travel header")
+                    XCTAssertLessThanOrEqual(
+                        firstInkX ?? cgImage.width,
+                        assertLeadingAtX,
+                        "The Travel header should start at the leading margin"
+                    )
+                }
                 let data = try XCTUnwrap(image.pngData())
-                let filename = name.replacingOccurrences(of: ".png", with: "-\(appearance)-v2.png")
+                let filename = name.replacingOccurrences(of: ".png", with: "-\(appearance)-v4.png")
                 let path = snapshots.appending(path: filename)
                 try data.write(to: path, options: .atomic)
                 print("WIDGET_SNAPSHOT_PATH=\(path.path)")
@@ -490,6 +517,14 @@ final class DemoTests: XCTestCase {
 
         let subway = try loadProgram("subway")
         let fixture = try Data(contentsOf: resources.appending(path: "transiter.json"))
+        let feed = try XCTUnwrap(JSONSerialization.jsonObject(with: fixture) as? [String: Any])
+        let stopTimes = try XCTUnwrap(feed["stopTimes"] as? [[String: Any]])
+        let fixtureArrivalTimes = stopTimes.compactMap { stop -> Double? in
+            let arrival = (stop["arrival"] as? [String: Any])?["time"] as? String
+            let departure = (stop["departure"] as? [String: Any])?["time"] as? String
+            return Double(arrival ?? departure ?? "")
+        }.filter { $0 > 0 }
+        let subwaySnapshotDate = Date(timeIntervalSince1970: try XCTUnwrap(fixtureArrivalTimes.min()) - 120)
         let refreshResult = try await JavaScriptActions.run(
             script: subway.actions, function: "refresh", state: .object([:]),
             host: SubwayFixtureHost(response: fixture)
@@ -499,7 +534,7 @@ final class DemoTests: XCTestCase {
         let emptySubway = try install(subway, state: subway.initialState)
 
         func assertRefreshButtonIDs(_ document: WidgetDocument, stateName: String) {
-            let widget = DynamicWidget(document: document, now: date)
+            let widget = DynamicWidget(document: document, now: defaultSnapshotDate)
             XCTAssertNil(widget.failureReason, "\(stateName) Subway failed to render")
             for family in ["small", "medium", "large"] {
                 guard let tree = widget.trees[family] else {
@@ -533,7 +568,7 @@ final class DemoTests: XCTestCase {
         ]
         for (family, name, width, height) in sizes {
             try render(refreshedSubway, family: family, width: width, height: height,
-                       name: "subway-brooklyn-\(name).png")
+                       name: "subway-brooklyn-\(name).png", at: subwaySnapshotDate)
         }
         try render(emptySubway, family: .systemMedium, width: 338, height: 158,
                    name: "subway-empty-medium.png")
@@ -544,7 +579,8 @@ final class DemoTests: XCTestCase {
             let document = try install(loadProgram(key))
             for (family, name, width, height) in sizes {
                 try render(document, family: family, width: width, height: height,
-                           name: "\(key)-default-\(name).png")
+                           name: "\(key)-default-\(name).png",
+                           assertLeadingAtX: key == "travel" && family == .systemSmall ? 65 : nil)
             }
         }
     }

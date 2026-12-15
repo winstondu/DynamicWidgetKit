@@ -13,8 +13,9 @@
 		303C953C69C44C0097AFBCE8 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 9BE1CA2F7CD41A1E7F0AC4D6 /* Assets.xcassets */; };
 		308F34425489A631AD6EDFBD /* transiter.json in Resources */ = {isa = PBXBuildFile; fileRef = C4875850F792A60DA6E564FF /* transiter.json */; };
 		316BE7C88E989FB38237F75D /* Console.swift in Sources */ = {isa = PBXBuildFile; fileRef = 189814279529EE0C331AEF22 /* Console.swift */; };
+		3341A2F6FEA32B0C8F767563 /* DynamicWidgetKitIntents in Frameworks */ = {isa = PBXBuildFile; productRef = 5E8C85FE242597705E1FC7C6 /* DynamicWidgetKitIntents */; };
 		3F0D11DDFB067E2E206CC585 /* DynamicWidgetKit in Frameworks */ = {isa = PBXBuildFile; productRef = 76ABB0A88A4B5F3E24058686 /* DynamicWidgetKit */; };
-		3FEBD309FC58E935A8BEA043 /* DynamicWidgetKit in Frameworks */ = {isa = PBXBuildFile; productRef = 4EB10310BD4484308EAD7CAD /* DynamicWidgetKit */; };
+		3FEBD309FC58E935A8BEA043 /* DynamicWidgetKitIntents in Frameworks */ = {isa = PBXBuildFile; productRef = 7742EDA94E76A770162D1A55 /* DynamicWidgetKitIntents */; };
 		46BB760F669D4AE6023E9A30 /* DemoTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D65B9EB24E6F06CE6120D28 /* DemoTests.swift */; };
 		4BDBEFF0E82C0BD494631FB2 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 9BE1CA2F7CD41A1E7F0AC4D6 /* Assets.xcassets */; };
 		541156E10197A5BE84D8740C /* OpenUIExecute in Frameworks */ = {isa = PBXBuildFile; productRef = AE329B71C4414ED44B1B1853 /* OpenUIExecute */; };
@@ -88,6 +89,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				541156E10197A5BE84D8740C /* OpenUIExecute in Frameworks */,
+				3341A2F6FEA32B0C8F767563 /* DynamicWidgetKitIntents in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -95,7 +97,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				3FEBD309FC58E935A8BEA043 /* DynamicWidgetKit in Frameworks */,
+				3FEBD309FC58E935A8BEA043 /* DynamicWidgetKitIntents in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -199,7 +201,7 @@
 			);
 			name = WidgetExtension;
 			packageProductDependencies = (
-				4EB10310BD4484308EAD7CAD /* DynamicWidgetKit */,
+				7742EDA94E76A770162D1A55 /* DynamicWidgetKitIntents */,
 			);
 			productName = WidgetExtension;
 			productReference = 4A66C86AF039A31AE11265DB /* WidgetExtension.appex */;
@@ -243,6 +245,7 @@
 			name = WidgetDemoTests;
 			packageProductDependencies = (
 				AE329B71C4414ED44B1B1853 /* OpenUIExecute */,
+				5E8C85FE242597705E1FC7C6 /* DynamicWidgetKitIntents */,
 			);
 			productName = WidgetDemoTests;
 			productReference = 7BA2BC4EDA01BCD37FD1D72F /* WidgetDemoTests.xctest */;
@@ -510,11 +513,13 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
+				ENABLE_APP_INTENTS_METADATA_GENERATION = NO;
 				INFOPLIST_FILE = "App-Info.plist";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
+				OTHER_SWIFT_FLAGS = "$(inherited) -Xfrontend -disable-autolink-framework -Xfrontend AppIntents";
 				PRODUCT_BUNDLE_IDENTIFIER = com.winstondu.DynamicWidgetKit;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -589,11 +594,13 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
+				ENABLE_APP_INTENTS_METADATA_GENERATION = NO;
 				INFOPLIST_FILE = "App-Info.plist";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
+				OTHER_SWIFT_FLAGS = "$(inherited) -Xfrontend -disable-autolink-framework -Xfrontend AppIntents";
 				PRODUCT_BUNDLE_IDENTIFIER = com.winstondu.DynamicWidgetKit;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -649,13 +656,17 @@
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
-		4EB10310BD4484308EAD7CAD /* DynamicWidgetKit */ = {
+		5E8C85FE242597705E1FC7C6 /* DynamicWidgetKitIntents */ = {
 			isa = XCSwiftPackageProductDependency;
-			productName = DynamicWidgetKit;
+			productName = DynamicWidgetKitIntents;
 		};
 		76ABB0A88A4B5F3E24058686 /* DynamicWidgetKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = DynamicWidgetKit;
+		};
+		7742EDA94E76A770162D1A55 /* DynamicWidgetKitIntents */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = DynamicWidgetKitIntents;
 		};
 		AE329B71C4414ED44B1B1853 /* OpenUIExecute */ = {
 			isa = XCSwiftPackageProductDependency;

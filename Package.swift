@@ -6,6 +6,7 @@ let package = Package(
     platforms: [.iOS(.v18), .macOS(.v15)],
     products: [
         .library(name: "DynamicWidgetKit", targets: ["DynamicWidgetKit"]),
+        .library(name: "DynamicWidgetKitIntents", targets: ["DynamicWidgetKitIntents"]),
         .library(name: "OpenUIExecute", targets: ["OpenUIExecute"])
     ],
     dependencies: [
@@ -19,6 +20,9 @@ let package = Package(
             .product(name: "OpenUILang", package: "openui"),
             "OpenUIExecute"
         ], path: "Sources/DynamicWidgetKit", linkerSettings: [.linkedLibrary("sqlite3")]),
+        .target(name: "DynamicWidgetKitIntents", dependencies: [
+            "DynamicWidgetKit"
+        ], path: "Sources/DynamicWidgetKitIntents"),
         .testTarget(name: "DynamicWidgetKitTests", dependencies: [
             "DynamicWidgetKit",
             "OpenUIExecute",
