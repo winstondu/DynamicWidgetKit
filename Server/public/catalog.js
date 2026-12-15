@@ -158,7 +158,7 @@ async function showSource(item, url) {
       save.querySelector("span").textContent = format === "json" ? "Download bundle" : `Download ${format}`;
     }
     for (const button of formats) button.onclick = () => select(button.dataset.format);
-    select("openui");
+    select("layout.openui");
     dialog.querySelector(".actions").hidden = false;
     dialog.querySelector(".formats").hidden = false;
   } catch {

@@ -104,6 +104,19 @@ test("rejects writes, bad cursors, invalid limits and missing revisions", async 
   assert.equal((await get("/v1/programs/travel/revisions/999")).status, 404);
 });
 
+test("source dialog tabs use bundle file keys and matching download names", () => {
+  const html = readFileSync("public/index.html", "utf8");
+  const source = readFileSync("public/catalog.js", "utf8");
+  const tabs = [...html.matchAll(/data-format="([^"]+)"/g)].map(([, format]) => format);
+  assert.deepEqual(tabs, ["layout.openui", "actions.js", "state.json", "json"]);
+  for (const key of tabs.slice(0, 2)) {
+    assert.ok(source.includes(`"${key}": files["${key}"]`));
+  }
+  assert.ok(source.includes('"state.json": JSON.stringify(files["state.json"], null, 2) + "\\n"'));
+  assert.match(source, /select\("layout\.openui"\);/);
+  assert.match(source, /save\.download = `\$\{item\.programKey\}-r\$\{item\.revision\}\.\$\{format\}`;/);
+});
+
 test("a newer revision supersedes but preserves the old revision, and missing or corrupt R2 returns 503", async () => {
   const db = await worker.getD1Database("DB");
   const bucket = await worker.getR2Bucket("PROGRAMS");
