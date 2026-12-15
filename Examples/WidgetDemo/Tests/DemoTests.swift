@@ -97,7 +97,7 @@ final class DemoTests: XCTestCase {
         }
     }
 
-    func testSubwayFamilyLayoutsUseCappedTrainLists() throws {
+    func testSubwayRevision4PreservesSavedColumnsUntilRefresh() throws {
         let program = try loadProgram("subway")
         XCTAssertEqual(program.revision, 6)
         let runtime = try WidgetRuntime(program: program, language: .kit())
@@ -148,6 +148,32 @@ final class DemoTests: XCTestCase {
         }
     }
 
+    func testExampleUpgradesKeepInstalledState() async throws {
+        let url = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString + ".sqlite")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let store = try WidgetStore(url: url, account: "upgrades")
+        let host = WidgetHost(store: store, kind: Demo.display, capabilities: ["location": { _ in .null }])
+        let subway = try await runSubwayRefresh(loadProgram("subway"), network: FixtureNetwork(response: fixture()))
+        let examples: [(String, Int, WidgetState)] = [
+            ("counter", 3, ["count": 42]),
+            ("travel", 2, ["passport": true, "wallet": false, "charger": true]),
+            ("subway", 5, subway)
+        ]
+        for (key, revision, saved) in examples {
+            let program = try loadProgram(key)
+            var previous = program
+            previous.revision = revision
+            previous.kitVersion = 2
+            let installed = try store.install(previous, digest: "old", defaults: previous.files.state) { $0 }
+            try store.save(saved, for: installed)
+            let updated = try await host.install(program, digest: "new")
+            XCTAssertEqual(updated.id, installed.id)
+            XCTAssertEqual(updated.program, program)
+            XCTAssertEqual(updated.state, saved)
+            XCTAssertNil(DynamicWidget(document: updated, now: subwayDate).failure)
+        }
+    }
+
     @MainActor
     func testIntentReplayUsesTheInstalledProgram() async throws {
         let database = try Demo.folder().appending(path: UUID().uuidString + ".sqlite")
@@ -158,30 +184,8 @@ final class DemoTests: XCTestCase {
         }
         defer { WidgetHost.register { try Demo.host() } }
 
-        let counterProgram = WidgetProgram(
-            programKey: "counter", revision: 4, title: "Counter",
-            files: .init(
-                layout: """
-                    $count = 0
-                    add = Button("Add one", @Set($count, $count + 1))
-                    root = Widget([Text("Count"), Text("" + $count), add])
-                    """,
-                state: ["count": 0]
-            )
-        )
-        let travelProgram = WidgetProgram(
-            programKey: "travel", revision: 3, title: "Travel",
-            files: .init(
-                layout: """
-                    $passport = false
-                    toggle = Button("Passport", @Set($passport, !$passport))
-                    clear = Button("Clear", @Execute("clear"))
-                    root = Widget([toggle, clear])
-                    """,
-                actions: "function clear(ctx) { ctx.state.passport = false; }",
-                state: ["passport": false]
-            )
-        )
+        let counterProgram = try loadProgram("counter")
+        let travelProgram = try loadProgram("travel")
         let familyProgram = WidgetProgram(
             programKey: "family", revision: 2, title: "Family",
             files: .init(
@@ -198,21 +202,27 @@ final class DemoTests: XCTestCase {
         let travel = try await host.install(travelProgram, digest: UUID().uuidString)
         let family = try await host.install(familyProgram, digest: UUID().uuidString)
         XCTAssertEqual(try connection().document(id: counter.id)?.state["count"], 0)
-        let add = try intent(counter, "add")
-        _ = try await add.perform()
-        _ = try await add.perform()
-        XCTAssertEqual(try connection().document(id: counter.id)?.state["count"], 2)
+        for size in WidgetProgram.Family.allCases {
+            let add = try intent(counter, "Add one", family: size)
+            _ = try await add.perform()
+            _ = try await add.perform()
+            XCTAssertEqual(try connection().document(id: counter.id)?.state["count"], 2)
+            _ = try await intent(counter, "Reset", family: size).perform()
+            XCTAssertEqual(try connection().document(id: counter.id)?.state["count"], 0)
 
-        _ = try await intent(travel, "toggle").perform()
-        XCTAssertEqual(try connection().document(id: travel.id)?.state["passport"], true)
-        _ = try await intent(travel, "clear").perform()
-        XCTAssertEqual(try connection().document(id: travel.id)?.state["passport"], false)
+            for item in ["Passport", "Charger", "Wallet"] {
+                _ = try await intent(travel, item, family: size).perform()
+                XCTAssertEqual(try connection().document(id: travel.id)?.state[item.lowercased()], true)
+            }
+            _ = try await intent(travel, "Clear list", family: size).perform()
+            XCTAssertEqual(try connection().document(id: travel.id)?.state, travelProgram.files.state)
+        }
         do {
-            _ = try await intent(family, "run", family: .small).perform()
+            _ = try await intent(family, "Run", family: .small).perform()
             XCTFail("A button disabled for the widget family must not execute.")
         } catch {}
         XCTAssertEqual(try connection().document(id: family.id)?.state["count"], 0)
-        _ = try await intent(family, "run", family: .large).perform()
+        _ = try await intent(family, "Run", family: .large).perform()
         XCTAssertEqual(try connection().document(id: family.id)?.state["count"], 1)
     }
 
@@ -229,84 +239,82 @@ final class DemoTests: XCTestCase {
             return XCTFail("The example action did not return subway state.")
         }
         XCTAssertEqual(program.revision, 6)
-        XCTAssertEqual(station, "Kingston-Throop Avs")
-        XCTAssertFalse(groups.isEmpty)
-        XCTAssertLessThanOrEqual(groups.count, 4)
-        XCTAssertLessThanOrEqual(mediumGroups.count, 2)
-        XCTAssertLessThanOrEqual(soon.count, 2)
-        XCTAssertLessThanOrEqual(largeColumns.count, 2)
-        let groupDirections = groups.compactMap { $0["direction"]?.stringValue }
-        var largeColumnDirections = [[String]]()
-        for value in largeColumns {
-            guard let column = value.arrayValue else {
-                return XCTFail("The large columns did not contain group lists.")
-            }
-            XCTAssertLessThanOrEqual(column.count, 2)
-            largeColumnDirections.append(column.compactMap { $0["direction"]?.stringValue })
-        }
-        let expectedColumns = [
-            [0, 2].compactMap { groupDirections.indices.contains($0) ? groupDirections[$0] : nil },
-            [1, 3].compactMap { groupDirections.indices.contains($0) ? groupDirections[$0] : nil }
-        ].filter { !$0.isEmpty }
-        XCTAssertEqual(largeColumnDirections, expectedColumns)
-        for group in groups {
-            guard let direction = group["direction"]?.stringValue, let trains = group["trains"]?.arrayValue else {
-                return XCTFail("The groups did not contain directions and train lists.")
-            }
-            XCTAssertLessThanOrEqual(trains.count, 4)
-            for train in trains {
-                guard let destination = train["destination"]?.stringValue else {
-                    return XCTFail("The trains did not contain destinations.")
-                }
-                XCTAssertNotEqual(destination, direction)
+        XCTAssertEqual(station, "Nostrand Av")
+        XCTAssertEqual(lines.compactMap { $0["route"]?.stringValue }, ["A", "C"])
+        XCTAssertEqual(groups.compactMap { $0["directionId"] }, [false, true])
+        XCTAssertEqual(groups.compactMap { $0["direction"]?.stringValue },
+                       ["Manhattan local via Central Park", "Brooklyn - Rockaway Express"])
+        XCTAssertEqual(largeColumns, groups.map { .array([$0]) })
+        XCTAssertEqual(soon.compactMap { $0["at"]?.numberValue }, [1_900_000_030, 1_900_000_060])
+        XCTAssertEqual(mediumGroups.compactMap { $0["heading"]?.stringValue }, ["Manhattan", "Brooklyn"])
+        let expectedLabels = [
+            ["168 St", "168 St", "Inwood", "168 St", "Inwood", "168 St"],
+            ["Far Rockaway", "Broadway", "Lefferts", "Euclid", "Far Rockaway", "Euclid"]
+        ]
+        for (index, group) in mediumGroups.prefix(expectedLabels.count).enumerated() {
+            let trains = try XCTUnwrap(group["trains"]?.arrayValue)
+            let large = try XCTUnwrap(group["largeTrains"]?.arrayValue)
+            XCTAssertEqual(trains, Array(large.prefix(2)))
+            XCTAssertEqual(large.compactMap { $0["label"]?.stringValue }, expectedLabels[index])
+            XCTAssertEqual(group["divider"], index == 1 ? true : nil)
+            let source = try XCTUnwrap(groups.dropFirst(index).first)
+            let full = try XCTUnwrap(source["trains"]?.arrayValue)
+            XCTAssertEqual(full.count, 6)
+            XCTAssertEqual(large.map { $0["destination"] }, full.map { $0["destination"] })
+            let times = full.compactMap { $0["at"]?.numberValue }
+            XCTAssertEqual(times, times.sorted())
+            for train in full {
+                XCTAssertEqual(train["color"], "#0039A6")
+                XCTAssertEqual(train["textColor"], "#FFFFFF")
             }
         }
-        let soonTimes = soon.compactMap { $0["at"]?.numberValue }
-        XCTAssertEqual(soonTimes, soonTimes.sorted())
-        guard let color = lines.first?["color"]?.stringValue,
-              let textColor = lines.first?["textColor"]?.stringValue,
-              let trainTextColor = groups.first?["trains"]?.arrayValue?.first?["textColor"]?.stringValue else {
-            return XCTFail("Route color data was not returned for the layout.")
-        }
-        XCTAssertFalse(color.isEmpty)
-        XCTAssertFalse(textColor.isEmpty)
-        XCTAssertFalse(trainTextColor.isEmpty)
-        for (index, group) in mediumGroups.enumerated() {
-            guard let trains = group["trains"]?.arrayValue else {
-                return XCTFail("The medium groups did not contain train lists.")
-            }
-            XCTAssertLessThanOrEqual(trains.count, 3)
-            if index == 1 {
-                XCTAssertEqual(group["divider"], true)
-            } else {
-                XCTAssertNil(group["divider"])
-            }
-        }
+        XCTAssertEqual(soon.compactMap { $0["destination"]?.stringValue }, ["168 St", "Far Rockaway-Mott Av"])
         let urls = await network.requestURLs()
         XCTAssertEqual(urls.count, 1)
         XCTAssertEqual(urls.first?.host(), "realtimerail.nyc")
-        XCTAssertEqual(urls.first?.lastPathComponent, "A47")
-        XCTAssertFalse(urls.first?.absoluteString.contains("40.6782") == true)
-        XCTAssertFalse(urls.first?.absoluteString.contains("-73.9442") == true)
+        XCTAssertEqual(urls.first?.lastPathComponent, "A46")
         let encoded = String(decoding: try JSONEncoder().encode(result), as: UTF8.self)
-        XCTAssertFalse(encoded.contains("40.6782"))
-        XCTAssertFalse(encoded.contains("-73.9442"))
+        for coordinate in ["40.680438", "-73.950426"] {
+            XCTAssertFalse(urls.first?.absoluteString.contains(coordinate) == true)
+            XCTAssertFalse(encoded.contains(coordinate))
+        }
 
         let runtime = try WidgetRuntime(program: program, language: .kit())
         let state = try runtime.state(adopting: result)
         for family in WidgetProgram.Family.allCases {
-            let tree = try runtime.evaluate(state: state, family: family)
-            let trainCount: ([JSONValue]) -> Int = { groups in
-                groups.reduce(0) { $0 + ($1["trains"]?.arrayValue?.count ?? 0) }
-            }
-            let expected = switch family {
-            case .small: soon.count
-            case .medium: trainCount(mediumGroups)
-            case .large: largeColumns.reduce(0) { $0 + trainCount($1.arrayValue ?? []) }
-            }
-            XCTAssertEqual(tree.arrivalCount, expected, "\(family) arrivals")
-            // The "updated" time shows in the header of the medium and large layouts.
-            XCTAssertEqual(tree.timeCount, family == .small ? 0 : 1, "\(family) updated time")
+            let tree = try runtime.evaluate(state: state, family: family, now: subwayDate)
+            XCTAssertEqual(tree.arrivalCount, family == .small ? 2 : family == .medium ? 4 : 12)
+            XCTAssertEqual(tree.timeCount, family == .small ? 0 : 1)
+            XCTAssertEqual(tree.dividerCount, family == .medium ? 1 : 0)
+            XCTAssertEqual(tree.texts.contains("Manhattan"), family != .small)
+            XCTAssertEqual(tree.texts.contains("Far Rockaway"), family != .small)
+            XCTAssertEqual(tree.texts.contains("Lefferts"), family == .large)
+            XCTAssertFalse(tree.texts.contains("Far Rockaway-Mott Av"))
+        }
+    }
+
+    func testSubwayDirectionFallbackAndExpiredArrivals() async throws {
+        let program = try loadProgram("subway")
+        let feed = Data("""
+            {"stopTimes":[
+              {"departure":{"time":"1900000120"},"trip":{"directionId":1}},
+              {"arrival":{"time":"1900000090"},"trip":{"directionId":0}},
+              {"arrival":{"time":"1900000040"},"trip":{"directionId":0}},
+              {"arrival":{"time":"1899999900"},"headsign":"Expired","trip":{"directionId":0}}
+            ]}
+            """.utf8)
+        let result = try await runSubwayRefresh(program, network: FixtureNetwork(response: feed))
+        let groups = try XCTUnwrap(result["groups"]?.arrayValue)
+        XCTAssertEqual(groups.compactMap { $0["direction"]?.stringValue }, ["Uptown", "Downtown"])
+        let soon = try XCTUnwrap(result["soon"]?.arrayValue)
+        XCTAssertEqual(soon.compactMap { $0["at"]?.numberValue }, [1_900_000_040, 1_900_000_090])
+        XCTAssertEqual(soon.first?["destination"], "Uptown")
+        let expired = subwayDate.addingTimeInterval(600)
+        let empty = try await runSubwayRefresh(program, network: FixtureNetwork(response: feed), now: expired)
+        let runtime = try WidgetRuntime(program: program, language: .kit())
+        for family in program.families {
+            let tree = try runtime.evaluate(state: empty, family: family, now: expired)
+            XCTAssertTrue(tree.texts.contains("No arrivals — tap refresh"))
         }
     }
 
@@ -388,98 +396,54 @@ final class DemoTests: XCTestCase {
 
         let subway = try loadSnapshotProgram("subway")
         let fixtureData = try fixture()
-        let feed = try XCTUnwrap(JSONSerialization.jsonObject(with: fixtureData) as? [String: Any])
-        let stopTimes = try XCTUnwrap(feed["stopTimes"] as? [[String: Any]])
-        let fixtureArrivalTimes = stopTimes.compactMap { stop -> Double? in
-            let arrival = (stop["arrival"] as? [String: Any])?["time"] as? String
-            let departure = (stop["departure"] as? [String: Any])?["time"] as? String
-            return Double(arrival ?? departure ?? "")
-        }.filter { $0 > 0 }
-        let subwaySnapshotDate = Date(timeIntervalSince1970: try XCTUnwrap(fixtureArrivalTimes.min()) - 120)
-        let refreshedState = try await runSubwayRefresh(subway, network: FixtureNetwork(response: fixtureData))
-        func richState(from base: WidgetState, at date: Date) throws -> WidgetState {
-            let directions = ["Manhattan", "Outbound"]
-            let minutes = [16.0, 29.0, 42.0, 57.0]
-            let groups: [[String: Any]] = directions.enumerated().map { directionIndex, direction in
-                let trains: [[String: Any]] = minutes.enumerated().map { trainIndex, arrival in
-                    [
-                        "route": "4",
-                        "color": "#00933C",
-                        "textColor": "#FFFFFF",
-                        "destination": directionIndex == 1 && trainIndex == 3
-                            ? "Broadway–Lafayette Street" : direction,
-                        "at": date.timeIntervalSince1970 + arrival * 60
-                    ]
-                }
-                return ["direction": direction, "trains": trains]
-            }
-            let mediumGroups: [[String: Any]] = groups.enumerated().map { index, group in
-                var mediumGroup: [String: Any] = [
-                    "direction": group["direction"] ?? "",
-                    "trains": Array((group["trains"] as? [[String: Any]] ?? []).prefix(3))
-                ]
-                if index == 1 { mediumGroup["divider"] = true }
-                return mediumGroup
-            }
-            let allTrains = groups
-                .flatMap { $0["trains"] as? [[String: Any]] ?? [] }
-                .sorted { ($0["at"] as? Double ?? 0) < ($1["at"] as? Double ?? 0) }
-            var object = try XCTUnwrap(
-                JSONSerialization.jsonObject(with: JSONEncoder().encode(base)) as? [String: Any]
-            )
-            object["station"] = "Nevins St"
-            object["lines"] = [["route": "4", "color": "#00933C", "textColor": "#FFFFFF"]]
-            object["updated"] = Date.now.timeIntervalSince1970 - 1
-            object["vacation"] = false
-            object["failed"] = false
-            object["groups"] = groups
-            object["mediumGroups"] = mediumGroups
-            object["soon"] = Array(allTrains.prefix(2))
-            object["largeColumns"] = [[groups[0]], [groups[1]]]
-            return try JSONDecoder().decode(
-                WidgetState.self, from: JSONSerialization.data(withJSONObject: object)
-            )
-        }
-        let richSubwayState = try richState(from: refreshedState, at: subwaySnapshotDate)
-        XCTAssertEqual(Set(richSubwayState.keys), Set(subway.files.state.keys))
-        let fixtureSubway = try install(subway, state: refreshedState)
-        let refreshedSubway = try install(subway, state: richSubwayState)
+        var refreshedState = try await runSubwayRefresh(subway, network: FixtureNetwork(response: fixtureData))
+        // Time uses the system clock, while arrival countdowns use the fixture's entry date.
+        refreshedState["updated"] = .number(defaultSnapshotDate.timeIntervalSince1970 - 60)
+        XCTAssertEqual(Set(refreshedState.keys), Set(subway.files.state.keys))
+        let refreshedSubway = try install(subway, state: refreshedState)
+
+        // Exercise the actual shortening logic with a long heading and two-digit countdowns.
+        let longFeed = String(decoding: fixtureData, as: UTF8.self)
+            .replacingOccurrences(of: "Manhattan local via Central Park", with: "Northern Manhattan express")
+        let longDate = subwayDate.addingTimeInterval(-14 * 60)
+        var longState = try await runSubwayRefresh(subway, network: FixtureNetwork(response: Data(longFeed.utf8)),
+                                                   now: longDate)
+        longState["updated"] = refreshedState["updated"]
+        XCTAssertEqual(longState["mediumGroups"]?.arrayValue?.first?["heading"], "Northern Manhattan")
+        let longSubway = try install(subway, state: longState)
         let emptySubway = try install(subway, state: subway.files.state)
 
         // State saved by subway revision 3, whose medium groups had no divider and two trains.
-        var revision3State = richSubwayState
-        if let mediumGroups = richSubwayState["mediumGroups"]?.arrayValue {
-            revision3State["mediumGroups"] = .array(mediumGroups.compactMap { value -> JSONValue? in
-                guard let trains = value["trains"]?.arrayValue else { return nil }
-                var legacyGroup: [String: JSONValue] = ["trains": .array(Array(trains.prefix(2)))]
-                if let direction = value["direction"] { legacyGroup["direction"] = direction }
-                return .object(legacyGroup)
-            })
-        }
+        var revision3State = refreshedState
+        let groups = try XCTUnwrap(refreshedState["groups"]?.arrayValue)
+        revision3State["mediumGroups"] = .array(try groups.map { group in
+            let trains = try XCTUnwrap(group["trains"]?.arrayValue)
+            return ["direction": try XCTUnwrap(group["direction"]), "trains": .array(Array(trains.prefix(2)))]
+        })
         let revision3Subway = try install(subway, state: revision3State)
 
         let runtime = try WidgetRuntime(program: subway, language: .kit())
-        for document in [emptySubway, fixtureSubway, refreshedSubway, revision3Subway] {
-            let widget = DynamicWidget(document: document, now: subwaySnapshotDate)
+        for document in [emptySubway, longSubway, refreshedSubway, revision3Subway] {
+            let widget = DynamicWidget(document: document, now: subwayDate)
             XCTAssertNil(widget.failure)
             for family in WidgetProgram.Family.allCases {
-                let tree = try runtime.evaluate(state: document.state, family: family, now: subwaySnapshotDate)
+                let tree = try runtime.evaluate(state: document.state, family: family, now: subwayDate)
                 let buttons = tree.addressedElements().filter { $0.element.typeName == "IconButton" }
                 XCTAssertEqual(buttons.count, 1)
                 let button = try XCTUnwrap(buttons.first)
                 XCTAssertNotNil(tree.element(at: button.address)?.action(at: [.key("action")]))
             }
         }
-        let richMedium = try runtime.evaluate(state: refreshedSubway.state, family: .medium, now: subwaySnapshotDate)
-        XCTAssertEqual(richMedium.arrivalCount, 6)
-        XCTAssertEqual(richMedium.timeCount, 1)
-        XCTAssertEqual(richMedium.dividerCount, 1)
-        let revision3Medium = try runtime.evaluate(state: revision3Subway.state, family: .medium, now: subwaySnapshotDate)
+        let revision3Medium = try runtime.evaluate(state: revision3Subway.state, family: .medium, now: subwayDate)
         XCTAssertEqual(revision3Medium.dividerCount, 0)
+        XCTAssertEqual(revision3Medium.arrivalCount, 4)
 
         var vacationState = subway.files.state
         vacationState["vacation"] = true
         let vacationSubway = try install(subway, state: vacationState)
+        var failedState = refreshedState
+        failedState["failed"] = true
+        let failedSubway = try install(subway, state: failedState)
 
         let sizes: [(WidgetFamily, String, CGFloat, CGFloat)] = [
             (.systemSmall, "small", 158, 158),
@@ -488,10 +452,15 @@ final class DemoTests: XCTestCase {
         ]
         for (family, name, width, height) in sizes {
             try render(refreshedSubway, family: family, width: width, height: height,
-                       name: "subway-brooklyn-\(name).png", at: subwaySnapshotDate)
+                       name: "subway-brooklyn-\(name).png", at: subwayDate)
+            if family != .systemSmall {
+                try render(longSubway, family: family, width: width, height: height,
+                           name: "subway-long-\(name).png", at: longDate)
+            }
         }
+        try render(failedSubway, family: .systemSmall, width: 158, height: 158, name: "subway-failed-small.png")
         try render(revision3Subway, family: .systemMedium, width: 338, height: 158,
-                   name: "subway-rev3-state-medium.png", at: subwaySnapshotDate)
+                   name: "subway-rev3-state-medium.png", at: subwayDate)
         try render(emptySubway, family: .systemMedium, width: 338, height: 158,
                    name: "subway-empty-medium.png")
         try render(vacationSubway, family: .systemMedium, width: 338, height: 158,
@@ -541,23 +510,26 @@ private func loadProgram(_ key: String, programKey: String? = nil) throws -> Wid
     )
 }
 
-/// The recorded Transiter response for Kingston-Throop Avs.
+/// Two minutes before the first arrival in the Nostrand Av fixture.
+private let subwayDate = Date(timeIntervalSince1970: 1_899_999_910)
+
 private func fixture() throws -> Data {
     try Data(contentsOf: XCTUnwrap(Bundle(for: DemoTests.self).resourceURL).appending(path: "transiter.json"))
 }
 
 /// Runs subway's `refresh` with a fixed Brooklyn location and `network` answering `fetch`, through the
 /// same `fetch` prelude that `WidgetHost` installs.
-private func runSubwayRefresh(_ program: WidgetProgram, network: FixtureNetwork) async throws -> WidgetState {
+private func runSubwayRefresh(_ program: WidgetProgram, network: FixtureNetwork,
+                              now: Date = subwayDate) async throws -> WidgetState {
     let capabilities: [String: ScriptCapability] = [
-        "location": { _ in ["latitude": 40.6782, "longitude": -73.9442, "accuracy": 5] },
+        "location": { _ in ["latitude": 40.680438, "longitude": -73.950426, "accuracy": 5] },
         ProgramNetwork.capabilityName: { await network.respond(to: $0) }
     ]
     return try await ProgramScript.run("refresh", in: program.files.actions, state: program.files.state,
-                                       capabilities: capabilities, prelude: ProgramNetwork.prelude)
+                                       now: now, capabilities: capabilities, prelude: ProgramNetwork.prelude)
 }
 
-private func intent(_ document: WidgetDocument, _ statement: String,
+private func intent(_ document: WidgetDocument, _ label: String,
                     family: WidgetProgram.Family = .medium) throws -> ExecuteWidgetAction {
     let intent = ExecuteWidgetAction()
     intent.documentID = document.id
@@ -565,10 +537,17 @@ private func intent(_ document: WidgetDocument, _ statement: String,
     let runtime = try WidgetRuntime(program: document.program, language: .kit())
     let now = Date.now
     let root = try runtime.evaluate(state: document.state, family: family, now: now)
-    let control = try XCTUnwrap(root.addressedElements().first { $0.element.statementId == statement })
-    let press = PressRequest(address: control.address, kind: .action(
-        label: statement, plan: [.key("action")], validateForm: true, itemContext: nil, formName: nil))
-    intent.press = press.encoded
+    let control = try XCTUnwrap(root.addressedElements().first {
+        guard case .string(let text)? = $0.element.props["label"]?.kind else { return false }
+        return text.string == label
+    })
+    let kind: PressRequest.Kind
+    if control.element.typeName == "Checkbox" {
+        kind = .write(prop: "checked", key: label.lowercased(), formName: nil, value: "true", shown: "false")
+    } else {
+        kind = .action(label: label, plan: [.key("action")], validateForm: true, itemContext: nil, formName: nil)
+    }
+    intent.press = PressRequest(address: control.address, kind: kind).encoded
     intent.now = now.timeIntervalSince1970 * 1_000
     intent.stateDigest = WidgetRuntime.stateDigest(document.state)
     intent.family = family.rawValue
@@ -591,14 +570,20 @@ private actor FixtureNetwork {
 }
 
 private extension ElementNode {
-    /// Each arrival ends with either "Now" or the minute unit.
-    var arrivalCount: Int {
-        addressedElements().filter { entry in
-            guard case .string(let text)? = entry.element.props["text"]?.kind else { return false }
-            return text.string == "Now" || text.string == "m"
-        }.count
+    var texts: [String] {
+        addressedElements().compactMap { entry in
+            guard case .string(let text)? = entry.element.props["text"]?.kind else { return nil }
+            return text.string
+        }
     }
 
+    var arrivalCount: Int { texts.filter { $0 == "Now" || $0 == "m" }.count }
     var timeCount: Int { addressedElements().filter { $0.element.typeName == "Time" }.count }
-    var dividerCount: Int { addressedElements().filter { $0.element.typeName == "Divider" }.count }
+    // The kit's Divider is horizontal. Subway uses a one-point-wide Box between directions.
+    var dividerCount: Int {
+        addressedElements().filter { entry in
+            guard case .number(1)? = entry.element.props["width"]?.kind else { return false }
+            return entry.element.typeName == "Box"
+        }.count
+    }
 }

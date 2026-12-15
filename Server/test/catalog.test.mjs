@@ -121,9 +121,13 @@ test("Counter revision 5, Travel revision 4 and Subway revision 6 publish kit ve
   assert.doesNotMatch(layout, /\b(Countdown|Badge|Metric)\(/);
   // Box takes border before width and height. A shifted argument silently breaks badge sizing.
   assert.match(layout, /Box\(\[Text\(line\.route,[^\]]+\)\], "row", 0, 0, line\.color, "full", false, 22, 22,/);
-  assert.ok(bundle.files["actions.js"].includes("const largeColumns"));
-  assert.match(bundle.files["actions.js"], /slice\(0, 4\)/);
-  assert.match(bundle.files["actions.js"], /mediumGroups = groups\.slice\(0, 2\)[\s\S]*?trains: group\.trains\.slice\(0, 3\)/);
+  assert.ok(layout.includes("group.heading") && layout.includes("train.label"));
+  assert.ok(layout.includes("group.largeTrains"));
+  const actions = bundle.files["actions.js"];
+  assert.ok(actions.includes("trip.directionId") && actions.includes("trip.destination?.name"));
+  assert.ok(actions.includes("label: shortDestination(train.destination)"));
+  assert.ok(actions.includes("trains: trains.slice(0, 2)"));
+  assert.ok(actions.includes("largeTrains: trains.slice(0, 6)"));
 
   // Examples use positional component props and Lucide names.
   const styleKeys = new Set([
