@@ -8,7 +8,7 @@ enum DeviceLocation {
     private static let freshAge: TimeInterval = 120
     /// When no new fix arrives in time, a last-known fix up to this old is used instead.
     private static let fallbackAge: TimeInterval = 15 * 60
-    private static let deadline: Duration = .seconds(10)
+    private static let deadline: Duration = .seconds(5)
 
     private enum Failure: LocalizedError {
         case permission, widgetPermission, unavailable, timeout
