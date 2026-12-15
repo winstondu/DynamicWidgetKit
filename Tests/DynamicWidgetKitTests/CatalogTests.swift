@@ -43,13 +43,12 @@ private let counter = WidgetProgram(
     files: .init(layout: "$count = 0\nadd = Button(\"Add\", @Set($count, $count + 1))\nroot = Widget([Text(\"\" + $count), add])",
                  state: ["count": 41]))
 
-/// The bundle bytes and the page item JSON object that lists them, with `changes` applied to the item.
-private func listing(_ program: WidgetProgram, changes: [String: Any] = [:]) throws -> (bundle: Data, item: [String: Any]) {
+/// The bundle bytes and the page item JSON object that lists them.
+private func listing(_ program: WidgetProgram) throws -> (bundle: Data, item: [String: Any]) {
     let bundle = try JSONEncoder().encode(program)
     var item = try #require(JSONSerialization.jsonObject(with: bundle) as? [String: Any])
     item.removeValue(forKey: "files")
     item["digest"] = SHA256.hash(data: bundle).map { String(format: "%02x", $0) }.joined()
-    item.merge(changes) { _, new in new }
     return (bundle, item)
 }
 
@@ -112,10 +111,12 @@ struct CatalogTests {
         #expect(throws: WidgetError.download("digest mismatch")) {
             try WidgetCatalog.verify(bundle + Data(" ".utf8), for: item)
         }
-        let renamed = try catalogItem(try listing(counter, changes: ["title": "Other"]).item)
-        #expect(throws: WidgetError.download("manifest mismatch")) { try WidgetCatalog.verify(bundle, for: renamed) }
-        let small = try catalogItem(try listing(counter, changes: ["families": ["small"]]).item)
-        #expect(throws: WidgetError.download("manifest mismatch")) { try WidgetCatalog.verify(bundle, for: small) }
+        for (field, value) in [("title", "Other"), ("families", ["small"]), ("permissions", ["location"])] as [(String, Any)] {
+            var changed = json
+            changed[field] = value
+            let item = try catalogItem(changed)
+            #expect(throws: WidgetError.download("manifest mismatch")) { try WidgetCatalog.verify(bundle, for: item) }
+        }
     }
 
     @Test func downloadedProgramInstalls() async throws {

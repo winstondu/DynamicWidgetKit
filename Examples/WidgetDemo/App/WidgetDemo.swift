@@ -2,17 +2,6 @@ import CoreLocation
 import DynamicWidgetKit
 import SwiftUI
 
-final class Delegate: NSObject, UIApplicationDelegate {
-    func application(_ application: UIApplication, handleEventsForBackgroundURLSession identifier: String,
-                     completionHandler: @escaping () -> Void) {
-        guard identifier == Demo.sessionID, let transfers = Demo.transfers else {
-            completionHandler()
-            return
-        }
-        transfers.resumeEvents(completion: completionHandler)
-    }
-}
-
 extension Color {
     static let ink = Color(red: 0.16, green: 0.14, blue: 0.38)
     static let iris = Color(red: 0.39, green: 0.34, blue: 0.91)
@@ -21,10 +10,9 @@ extension Color {
 
 @main
 struct WidgetDemo: App {
-    @UIApplicationDelegateAdaptor(Delegate.self) var delegate
     @AppStorage("finishedSetup") private var finishedSetup = false
 
-    init() { WidgetHost.register(Demo.host) }
+    init() { WidgetHost.register { try Demo.host() } }
 
     var body: some Scene {
         WindowGroup {

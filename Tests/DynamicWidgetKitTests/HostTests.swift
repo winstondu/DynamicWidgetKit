@@ -66,7 +66,7 @@ struct HostTests {
         await #expect(throws: WidgetError.conflict) { try await host.perform(request(document, "add", revision: 2)) }
     }
 
-    @Test func scriptActionDoesNotOverwriteStateSavedWhileItAwaited() async throws {
+    @Test(.timeLimit(.minutes(1))) func scriptActionDoesNotOverwriteStateSavedWhileItAwaited() async throws {
         let store = try temporaryStore()
         let (entered, enter) = AsyncStream<Void>.makeStream()
         let (released, release) = AsyncStream<Void>.makeStream()

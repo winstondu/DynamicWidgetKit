@@ -10,11 +10,11 @@ struct BrowseIntent: AppIntent {
     @Parameter(title: "Direction") var direction: String
 
     init() {}
-    init(_ direction: WidgetCatalog.Direction) { self.direction = direction.rawValue }
+    init(_ direction: CatalogBrowser.Direction) { self.direction = direction.rawValue }
 
     func perform() async throws -> some IntentResult {
-        if let move = WidgetCatalog.Direction(rawValue: direction) {
-            try? await Demo.catalog().navigate(move)
+        if let move = CatalogBrowser.Direction(rawValue: direction) {
+            try? await Demo.browser().navigate(move)
             WidgetCenter.shared.reloadTimelines(ofKind: Demo.console)
         }
         return .result()

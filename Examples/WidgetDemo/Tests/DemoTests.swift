@@ -1,7 +1,6 @@
 import CoreFoundation
 import CoreLocation
 import Foundation
-import OpenUIExecute
 import SwiftUI
 import UIKit
 import WidgetKit
@@ -34,45 +33,34 @@ final class DemoTests: XCTestCase {
             programKey: "location-smoke-\(UUID().uuidString.lowercased())",
             revision: 2,
             title: "Location smoke test",
-            summary: "",
             permissions: ["location"],
-            families: ["small", "medium", "large"],
             refresh: "locate",
-            layout: """
-                $latitude = 0
-                $longitude = 0
-                $accuracy = 0
-                root = Widget([Text("Location")])
-                """,
-            actions: """
-                async function locate(ctx) {
-                    const fix = await location();
-                    ctx.state.latitude = fix.latitude;
-                    ctx.state.longitude = fix.longitude;
-                    ctx.state.accuracy = fix.accuracy;
-                    return ctx.state;
-                }
-                """,
-            initialState: [
-                "latitude": .number(0),
-                "longitude": .number(0),
-                "accuracy": .number(0)
-            ]
+            files: .init(
+                layout: """
+                    $latitude = 0
+                    $longitude = 0
+                    $accuracy = 0
+                    root = Widget([Text("Location " + $latitude + ", " + $longitude + " ± " + $accuracy)])
+                    """,
+                actions: """
+                    async function locate(ctx) {
+                        const fix = await location();
+                        ctx.state.latitude = fix.latitude;
+                        ctx.state.longitude = fix.longitude;
+                        ctx.state.accuracy = fix.accuracy;
+                        return ctx.state;
+                    }
+                    """,
+                state: ["latitude": 0, "longitude": 0, "accuracy": 0]
+            )
         )
-        let runtime = try WidgetRuntime(program: program)
-        let document = try host.store.install(
-            program: program, digest: UUID().uuidString, defaults: runtime.defaults
-        )
+        let document = try await host.install(program, digest: UUID().uuidString)
         defer { try? host.store.remove(id: document.id) }
 
-        let refreshed = try await host.refresh(
-            documentKey: document.id,
-            revision: program.revision,
-            now: document.updatedAt.addingTimeInterval(301)
-        )
+        let refreshed = try await host.refresh(documentID: document.id, now: document.updatedAt.addingTimeInterval(301))
         let updated = try XCTUnwrap(refreshed)
-        guard case .number(let latitude)? = updated.state["latitude"],
-              case .number(let longitude)? = updated.state["longitude"] else {
+        guard let latitude = updated.state["latitude"]?.numberValue,
+              let longitude = updated.state["longitude"]?.numberValue else {
             return XCTFail("The location action did not return coordinates.")
         }
         let referenceLatitude = 40.6782
@@ -83,29 +71,17 @@ final class DemoTests: XCTestCase {
         }
     }
 
-    func testProgramLayoutsRenderForEveryFamily() throws {
-        let programs = try XCTUnwrap(Bundle(for: DemoTests.self).resourceURL).appending(path: "Programs")
+    func testProgramLayoutsRenderForEveryFamily() async throws {
         for key in ["counter", "travel", "subway"] {
-            let directory = programs.appending(path: key)
-            let manifest = try JSONDecoder().decode(
-                ProgramManifest.self,
-                from: Data(contentsOf: directory.appending(path: "program.json"))
-            )
-            if key == "counter" { XCTAssertEqual(manifest.revision, 3) }
-            if key == "subway" { XCTAssertEqual(manifest.revision, 4) }
-            let program = WidgetProgram(
-                programKey: manifest.programKey, revision: manifest.revision, title: manifest.title,
-                summary: manifest.summary, permissions: manifest.permissions, network: manifest.network,
-                families: manifest.families, refresh: manifest.refresh,
-                libraryVersion: manifest.libraryVersion, languageVersion: manifest.languageVersion,
-                layout: try String(contentsOf: directory.appending(path: "layout.openui"), encoding: .utf8),
-                actions: try String(contentsOf: directory.appending(path: "actions.js"), encoding: .utf8),
-                initialState: try JSONDecoder().decode(
-                    WidgetState.self, from: Data(contentsOf: directory.appending(path: "state.json"))
-                )
-            )
+            let program = try loadProgram(key)
+            switch key {
+            case "counter": XCTAssertEqual(program.revision, 4)
+            case "travel": XCTAssertEqual(program.revision, 3)
+            default: XCTAssertEqual(program.revision, 5)
+            }
             if key == "subway" {
-                XCTAssertTrue(try JavaScriptActions.functionNames(script: program.actions).contains("refresh"))
+                let functions = try await ProgramScript.functionNames(in: program.files.actions)
+                XCTAssertTrue(functions.contains("refresh"))
             }
             let runtime: WidgetRuntime
             do {
@@ -114,36 +90,21 @@ final class DemoTests: XCTestCase {
                 XCTFail("\(key) program failed validation: \(error)")
                 continue
             }
-            for family in manifest.families {
+            for family in program.families {
                 _ = try runtime.render(state: runtime.defaults, family: family)
             }
         }
     }
 
     func testSubwayFamilyLayoutsUseCappedTrainLists() throws {
-        let resources = try XCTUnwrap(Bundle(for: DemoTests.self).resourceURL)
-        let directory = resources.appending(path: "Programs/subway")
-        let manifest = try JSONDecoder().decode(
-            ProgramManifest.self,
-            from: Data(contentsOf: directory.appending(path: "program.json"))
-        )
-        XCTAssertEqual(manifest.revision, 4)
-        let program = WidgetProgram(
-            programKey: manifest.programKey, revision: manifest.revision, title: manifest.title,
-            summary: manifest.summary, permissions: manifest.permissions, network: manifest.network,
-            families: manifest.families, refresh: manifest.refresh,
-            libraryVersion: manifest.libraryVersion, languageVersion: manifest.languageVersion,
-            layout: try String(contentsOf: directory.appending(path: "layout.openui"), encoding: .utf8),
-            actions: try String(contentsOf: directory.appending(path: "actions.js"), encoding: .utf8),
-            initialState: try JSONDecoder().decode(
-                WidgetState.self, from: Data(contentsOf: directory.appending(path: "state.json"))
-            )
-        )
+        let program = try loadProgram("subway")
+        XCTAssertEqual(program.revision, 5)
         let runtime = try WidgetRuntime(program: program)
+        let now = Date.now
         let trains: [[String: Any]] = (0..<16).map { index in
             [
                 "route": "A", "color": "#0039A6", "textColor": "#FFFFFF",
-                "destination": "Fulton St", "at": Date.now.timeIntervalSince1970 + Double(index * 60)
+                "destination": "Fulton St", "at": now.timeIntervalSince1970 + Double(index * 60)
             ]
         }
         let groups: [[String: Any]] = (0..<4).map { index in
@@ -175,24 +136,14 @@ final class DemoTests: XCTestCase {
         ] as [String: Any])
         let state = try JSONDecoder().decode(WidgetState.self, from: stateData)
 
-        let families = ["small", "medium", "large"]
-        for family in families {
-            let tree = try runtime.render(state: state, family: family)
-            var pending = [tree]
-            var countdowns = 0
-            var dividers = 0
-            while let element = pending.popLast() {
-                if element.typeName == "Countdown" { countdowns += 1 }
-                if element.typeName == "Divider" { dividers += 1 }
-                pending.append(contentsOf: element.childElements)
-            }
+        for family in WidgetProgram.Family.allCases {
+            let tree = try runtime.render(state: state, family: family, now: now)
             switch family {
-            case "small": XCTAssertEqual(countdowns, 2)
-            case "medium": XCTAssertEqual(countdowns, 6)
-            case "large": XCTAssertEqual(countdowns, 16)
-            default: XCTFail("Unexpected family: \(family)")
+            case .small: XCTAssertEqual(tree.arrivalCount, 2)
+            case .medium: XCTAssertEqual(tree.arrivalCount, 6)
+            case .large: XCTAssertEqual(tree.arrivalCount, 16)
             }
-            XCTAssertEqual(dividers, family == "medium" ? 1 : 0)
+            XCTAssertEqual(tree.dividerCount, family == .medium ? 1 : 0)
         }
     }
 
@@ -201,247 +152,163 @@ final class DemoTests: XCTestCase {
         let database = try Demo.folder().appending(path: UUID().uuidString + ".sqlite")
         defer { try? FileManager.default.removeItem(at: database) }
         func connection() throws -> WidgetStore { try WidgetStore(url: database, account: "tests") }
-        WidgetHost.register { WidgetHost(store: try connection(), displayKind: Demo.display) }
-        defer { WidgetHost.register(Demo.host) }
+        WidgetHost.register { [database] in
+            WidgetHost(store: try WidgetStore(url: database, account: "tests"), kind: Demo.display)
+        }
+        defer { WidgetHost.register { try Demo.host() } }
 
         let counterProgram = WidgetProgram(
-            programKey: "counter", revision: 3, title: "Counter", summary: "",
-            permissions: [], families: ["small", "medium", "large"],
-            layout: """
-                $count = 0
-                add = Button("Add one", @Set($count, $count + 1))
-                root = Widget([Metric("Count", $count), add])
-                """,
-            actions: "", initialState: ["count": .number(0)]
+            programKey: "counter", revision: 4, title: "Counter",
+            files: .init(
+                layout: """
+                    $count = 0
+                    add = Button("Add one", @Set($count, $count + 1))
+                    root = Widget([Text("Count"), Text("" + $count), add])
+                    """,
+                state: ["count": 0]
+            )
         )
         let travelProgram = WidgetProgram(
-            programKey: "travel", revision: 2, title: "Travel", summary: "",
-            permissions: [], families: ["small", "medium", "large"],
-            layout: """
-                $passport = false
-                toggle = Button("Passport", @Set($passport, !$passport))
-                clear = Button("Clear", @Execute("clear"))
-                root = Widget([toggle, clear])
-                """,
-            actions: "function clear(ctx) { ctx.state.passport = false; }",
-            initialState: ["passport": .bool(false)]
+            programKey: "travel", revision: 3, title: "Travel",
+            files: .init(
+                layout: """
+                    $passport = false
+                    toggle = Button("Passport", @Set($passport, !$passport))
+                    clear = Button("Clear", @Execute("clear"))
+                    root = Widget([toggle, clear])
+                    """,
+                actions: "function clear(ctx) { ctx.state.passport = false; }",
+                state: ["passport": false]
+            )
         )
         let familyProgram = WidgetProgram(
-            programKey: "family", revision: 2, title: "Family", summary: "",
-            permissions: [], families: ["small", "medium", "large"],
-            layout: """
-                $count = 0
-                run = Button("Run", @Set($count, $count + 1), "primary", "plus", false,
-                             $family == "small" ? false : true)
-                root = Widget([run])
-                """,
-            actions: "", initialState: ["count": .number(0)]
+            programKey: "family", revision: 2, title: "Family",
+            files: .init(
+                layout: """
+                    $count = 0
+                    run = Button("Run", @Set($count, $count + 1), {}, "Run", $family != "small")
+                    root = Widget([Text("" + $count), run])
+                    """,
+                state: ["count": 0]
+            )
         )
-        func install(_ program: WidgetProgram) throws -> WidgetDocument {
-            let runtime = try WidgetRuntime(program: program)
-            return try connection().install(program: program, digest: UUID().uuidString, defaults: runtime.defaults)
-        }
-        let counter = try install(counterProgram)
-        let travel = try install(travelProgram)
-        let family = try install(familyProgram)
-        XCTAssertEqual(try connection().document(id: counter.id)?.state["count"], .number(0))
-        _ = try await ExecuteWidgetAction(
-            documentKey: counter.id, revision: 3, actionKey: "add"
-        ).perform()
-        XCTAssertEqual(try connection().document(id: counter.id)?.state["count"], .number(1))
+        let host = try WidgetHost.current()
+        let counter = try await host.install(counterProgram, digest: UUID().uuidString)
+        let travel = try await host.install(travelProgram, digest: UUID().uuidString)
+        let family = try await host.install(familyProgram, digest: UUID().uuidString)
+        XCTAssertEqual(try connection().document(id: counter.id)?.state["count"], 0)
+        _ = try await intent(counter, "add").perform()
+        XCTAssertEqual(try connection().document(id: counter.id)?.state["count"], 1)
 
-        _ = try await ExecuteWidgetAction(
-            documentKey: travel.id, revision: 2, actionKey: "toggle"
-        ).perform()
-        XCTAssertEqual(try connection().document(id: travel.id)?.state["passport"], .bool(true))
-        _ = try await ExecuteWidgetAction(
-            documentKey: travel.id, revision: 2, actionKey: "clear"
-        ).perform()
-        XCTAssertEqual(try connection().document(id: travel.id)?.state["passport"], .bool(false))
+        _ = try await intent(travel, "toggle").perform()
+        XCTAssertEqual(try connection().document(id: travel.id)?.state["passport"], true)
+        _ = try await intent(travel, "clear").perform()
+        XCTAssertEqual(try connection().document(id: travel.id)?.state["passport"], false)
         do {
-            _ = try await ExecuteWidgetAction(
-                documentKey: family.id, revision: 2, actionKey: "run", family: "small"
-            ).perform()
+            _ = try await intent(family, "run", family: .small).perform()
             XCTFail("A button disabled for the widget family must not execute.")
         } catch {}
-        XCTAssertEqual(try connection().document(id: family.id)?.state["count"], .number(0))
-        _ = try await ExecuteWidgetAction(
-            documentKey: family.id, revision: 2, actionKey: "run", family: "large"
-        ).perform()
-        XCTAssertEqual(try connection().document(id: family.id)?.state["count"], .number(1))
+        XCTAssertEqual(try connection().document(id: family.id)?.state["count"], 0)
+        _ = try await intent(family, "run", family: .large).perform()
+        XCTAssertEqual(try connection().document(id: family.id)?.state["count"], 1)
     }
 
     func testSubwayActionsKeepCoordinatesOnDevice() async throws {
-        let resources = try XCTUnwrap(Bundle(for: DemoTests.self).resourceURL)
-        let directory = resources.appending(path: "Programs/subway")
-        let script = try String(contentsOf: directory.appending(path: "actions.js"), encoding: .utf8)
-        let fixture = try Data(contentsOf: resources.appending(path: "transiter.json"))
-        let host = SubwayFixtureHost(response: fixture)
-        let result = try await JavaScriptActions.run(
-            script: script,
-            function: "refresh",
-            state: OpenUIExecute.JSON.object([:]),
-            host: host
-        )
-        guard case .object(let state) = result,
-              case .string(let station)? = state["station"],
-              case .array(let lines)? = state["lines"],
-              case .array(let groups)? = state["groups"],
-              case .array(let mediumGroups)? = state["mediumGroups"],
-              case .array(let soon)? = state["soon"],
-              case .array(let largeColumns)? = state["largeColumns"] else {
+        let program = try loadProgram("subway")
+        let network = FixtureNetwork(response: try fixture())
+        let result = try await runSubwayRefresh(program, network: network)
+        guard let station = result["station"]?.stringValue,
+              let lines = result["lines"]?.arrayValue,
+              let groups = result["groups"]?.arrayValue,
+              let mediumGroups = result["mediumGroups"]?.arrayValue,
+              let soon = result["soon"]?.arrayValue,
+              let largeColumns = result["largeColumns"]?.arrayValue else {
             return XCTFail("The example action did not return subway state.")
         }
-        let actionManifest = try JSONDecoder().decode(
-            ProgramManifest.self,
-            from: Data(contentsOf: directory.appending(path: "program.json"))
-        )
-        XCTAssertEqual(actionManifest.revision, 4)
+        XCTAssertEqual(program.revision, 5)
         XCTAssertEqual(station, "Kingston-Throop Avs")
         XCTAssertFalse(groups.isEmpty)
         XCTAssertLessThanOrEqual(groups.count, 4)
         XCTAssertLessThanOrEqual(mediumGroups.count, 2)
         XCTAssertLessThanOrEqual(soon.count, 2)
         XCTAssertLessThanOrEqual(largeColumns.count, 2)
-        let groupDirections = groups.compactMap { value -> String? in
-            guard case .object(let group) = value,
-                  case .string(let direction)? = group["direction"] else { return nil }
-            return direction
-        }
+        let groupDirections = groups.compactMap { $0["direction"]?.stringValue }
         var largeColumnDirections = [[String]]()
         for value in largeColumns {
-            guard case .array(let column) = value else {
+            guard let column = value.arrayValue else {
                 return XCTFail("The large columns did not contain group lists.")
             }
             XCTAssertLessThanOrEqual(column.count, 2)
-            largeColumnDirections.append(column.compactMap { value in
-                guard case .object(let group) = value,
-                      case .string(let direction)? = group["direction"] else { return nil }
-                return direction
-            })
+            largeColumnDirections.append(column.compactMap { $0["direction"]?.stringValue })
         }
         let expectedColumns = [
             [0, 2].compactMap { groupDirections.indices.contains($0) ? groupDirections[$0] : nil },
             [1, 3].compactMap { groupDirections.indices.contains($0) ? groupDirections[$0] : nil }
         ].filter { !$0.isEmpty }
         XCTAssertEqual(largeColumnDirections, expectedColumns)
-        for value in groups {
-            guard case .object(let group) = value,
-                  case .string(let direction)? = group["direction"],
-                  case .array(let trains)? = group["trains"] else {
+        for group in groups {
+            guard let direction = group["direction"]?.stringValue, let trains = group["trains"]?.arrayValue else {
                 return XCTFail("The groups did not contain directions and train lists.")
             }
-            for trainValue in trains {
-                guard case .object(let train) = trainValue,
-                      case .string(let destination)? = train["destination"] else {
+            XCTAssertLessThanOrEqual(trains.count, 4)
+            for train in trains {
+                guard let destination = train["destination"]?.stringValue else {
                     return XCTFail("The trains did not contain destinations.")
                 }
                 XCTAssertNotEqual(destination, direction)
             }
         }
-        let soonTimes = soon.compactMap { value -> Double? in
-            guard case .object(let train) = value,
-                  case .number(let at)? = train["at"] else { return nil }
-            return at
-        }
+        let soonTimes = soon.compactMap { $0["at"]?.numberValue }
         XCTAssertEqual(soonTimes, soonTimes.sorted())
-        guard case .object(let line)? = lines.first,
-              case .string(let color)? = line["color"],
-              case .string(let textColor)? = line["textColor"],
-              case .object(let group)? = groups.first,
-              case .array(let trains)? = group["trains"],
-              case .object(let train)? = trains.first,
-              case .string(let trainTextColor)? = train["textColor"] else {
+        guard let color = lines.first?["color"]?.stringValue,
+              let textColor = lines.first?["textColor"]?.stringValue,
+              let trainTextColor = groups.first?["trains"]?.arrayValue?.first?["textColor"]?.stringValue else {
             return XCTFail("Route color data was not returned for the layout.")
         }
         XCTAssertFalse(color.isEmpty)
         XCTAssertFalse(textColor.isEmpty)
         XCTAssertFalse(trainTextColor.isEmpty)
-        for (index, groupValue) in mediumGroups.enumerated() {
-            guard case .object(let group) = groupValue,
-                  case .array(let trains)? = group["trains"] else {
+        for (index, group) in mediumGroups.enumerated() {
+            guard let trains = group["trains"]?.arrayValue else {
                 return XCTFail("The medium groups did not contain train lists.")
             }
             XCTAssertLessThanOrEqual(trains.count, 3)
             if index == 1 {
-                XCTAssertEqual(group["divider"], .bool(true))
+                XCTAssertEqual(group["divider"], true)
             } else {
                 XCTAssertNil(group["divider"])
             }
         }
-        for groupValue in groups {
-            guard case .object(let group) = groupValue,
-                  case .array(let trains)? = group["trains"] else {
-                return XCTFail("The groups did not contain train lists.")
-            }
-            XCTAssertLessThanOrEqual(trains.count, 4)
-        }
-        let urls = await host.requestURLs()
+        let urls = await network.requestURLs()
         XCTAssertEqual(urls.count, 1)
-        XCTAssertEqual(urls.first?.host, "realtimerail.nyc")
+        XCTAssertEqual(urls.first?.host(), "realtimerail.nyc")
         XCTAssertEqual(urls.first?.lastPathComponent, "A47")
         XCTAssertFalse(urls.first?.absoluteString.contains("40.6782") == true)
         XCTAssertFalse(urls.first?.absoluteString.contains("-73.9442") == true)
-        let encoded = String(decoding: try result.encoded(), as: UTF8.self)
+        let encoded = String(decoding: try JSONEncoder().encode(result), as: UTF8.self)
         XCTAssertFalse(encoded.contains("40.6782"))
         XCTAssertFalse(encoded.contains("-73.9442"))
 
-        let manifest = try JSONDecoder().decode(
-            ProgramManifest.self,
-            from: Data(contentsOf: directory.appending(path: "program.json"))
-        )
-        let program = WidgetProgram(
-            programKey: manifest.programKey, revision: manifest.revision, title: manifest.title,
-            summary: manifest.summary, permissions: manifest.permissions, network: manifest.network,
-            families: manifest.families, refresh: manifest.refresh,
-            libraryVersion: manifest.libraryVersion, languageVersion: manifest.languageVersion,
-            layout: try String(contentsOf: directory.appending(path: "layout.openui"), encoding: .utf8),
-            actions: script,
-            initialState: try JSONDecoder().decode(
-                WidgetState.self, from: Data(contentsOf: directory.appending(path: "state.json"))
-            )
-        )
         let runtime = try WidgetRuntime(program: program)
-        let refreshedState = try JSONDecoder().decode(WidgetState.self, from: result.encoded())
-        for family in ["small", "medium", "large"] {
-            let tree = try runtime.render(state: refreshedState, family: family)
-            var pending = [tree]
-            var countdowns = 0
-            while let element = pending.popLast() {
-                if element.typeName == "Countdown" { countdowns += 1 }
-                pending.append(contentsOf: element.childElements)
+        let state = try runtime.state(adopting: result)
+        for family in WidgetProgram.Family.allCases {
+            let tree = try runtime.render(state: state, family: family)
+            let trainCount: ([JSONValue]) -> Int = { groups in
+                groups.reduce(0) { $0 + ($1["trains"]?.arrayValue?.count ?? 0) }
             }
-            let expectedCount: Int
-            switch family {
-            case "small":
-                expectedCount = soon.count
-            case "medium":
-                expectedCount = mediumGroups.reduce(0) { count, value in
-                    guard case .object(let group) = value,
-                          case .array(let trains)? = group["trains"] else { return count }
-                    return count + trains.count
-                } + 1
-            case "large":
-                expectedCount = largeColumns.reduce(0) { count, value in
-                    guard case .array(let column) = value else { return count }
-                    return count + column.reduce(0) { groupCount, value in
-                        guard case .object(let group) = value,
-                              case .array(let trains)? = group["trains"] else { return groupCount }
-                        return groupCount + trains.count
-                    }
-                } + 1
-            default:
-                XCTFail("Unexpected family: \(family)")
-                continue
+            let expected = switch family {
+            case .small: soon.count
+            case .medium: trainCount(mediumGroups)
+            case .large: largeColumns.reduce(0) { $0 + trainCount($1.arrayValue ?? []) }
             }
-            XCTAssertEqual(countdowns, expectedCount)
+            XCTAssertEqual(tree.arrivalCount, expected, "\(family) arrivals")
+            // The "updated" time shows in the header of the medium and large layouts.
+            XCTAssertEqual(tree.timeCount, family == .small ? 0 : 1, "\(family) updated time")
         }
     }
 
     @MainActor
     func testWidgetVisualSnapshots() async throws {
-        let resources = try XCTUnwrap(Bundle(for: DemoTests.self).resourceURL)
-        let programsDirectory = resources.appending(path: "Programs")
         let snapshots = try XCTUnwrap(FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first)
             .appending(path: "dwk-snapshots", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: snapshots, withIntermediateDirectories: true)
@@ -449,36 +316,21 @@ final class DemoTests: XCTestCase {
         let store = try WidgetStore(url: databaseURL, account: "snapshots")
         let defaultSnapshotDate = Date.now
 
-        func loadProgram(_ key: String) throws -> WidgetProgram {
-            let directory = programsDirectory.appending(path: key)
-            let manifest = try JSONDecoder().decode(
-                ProgramManifest.self,
-                from: Data(contentsOf: directory.appending(path: "program.json"))
-            )
-            return WidgetProgram(
-                programKey: "snapshot-\(key)-\(UUID().uuidString.lowercased())",
-                revision: manifest.revision, title: manifest.title, summary: manifest.summary,
-                permissions: manifest.permissions, network: manifest.network, families: manifest.families,
-                refresh: manifest.refresh, libraryVersion: manifest.libraryVersion,
-                languageVersion: manifest.languageVersion,
-                layout: try String(contentsOf: directory.appending(path: "layout.openui"), encoding: .utf8),
-                actions: try String(contentsOf: directory.appending(path: "actions.js"), encoding: .utf8),
-                initialState: try JSONDecoder().decode(
-                    WidgetState.self, from: Data(contentsOf: directory.appending(path: "state.json"))
-                )
-            )
+        func loadSnapshotProgram(_ key: String) throws -> WidgetProgram {
+            try loadProgram(key, programKey: "snapshot-\(key)-\(UUID().uuidString.lowercased())")
         }
 
         var digests = [String: String]()
+        /// Installs `program` (the same document each time for one program) and saves `state` into it.
         func install(_ program: WidgetProgram, state: WidgetState? = nil) throws -> WidgetDocument {
             let runtime = try WidgetRuntime(program: program)
             let digest = digests[program.programKey] ?? UUID().uuidString
             digests[program.programKey] = digest
-            let document = try store.install(
-                program: program, digest: digest, defaults: runtime.defaults
-            )
+            let document = try store.install(program, digest: digest, defaults: runtime.defaults) {
+                try runtime.state(adopting: $0)
+            }
             guard let state else { return document }
-            return try store.mutate(id: document.id, revision: program.revision) { _ in state }
+            return try store.save(runtime.state(adopting: state), for: document)
         }
 
         func render(
@@ -494,7 +346,7 @@ final class DemoTests: XCTestCase {
             let widget = DynamicWidget(document: document, now: date)
             for (appearance, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
                 let renderer = ImageRenderer(
-                    content: DynamicWidgetView(widget: widget, date: date, family: family)
+                    content: DynamicWidgetView(widget: widget, family: family)
                         .environment(\.colorScheme, scheme)
                         .frame(width: width, height: height, alignment: .topLeading)
                 )
@@ -519,15 +371,15 @@ final class DemoTests: XCTestCase {
                     )
                 }
                 let data = try XCTUnwrap(image.pngData())
-                let filename = name.replacingOccurrences(of: ".png", with: "-\(appearance)-v5.png")
+                let filename = name.replacingOccurrences(of: ".png", with: "-\(appearance)-v6.png")
                 let path = snapshots.appending(path: filename)
                 try data.write(to: path, options: .atomic)
                 print("WIDGET_SNAPSHOT_PATH=\(path.path)")
             }
         }
 
-        let subway = try loadProgram("subway")
-        let fixture = try Data(contentsOf: resources.appending(path: "transiter.json"))
+        let subway = try loadSnapshotProgram("subway")
+        let fixture = try fixture()
         let feed = try XCTUnwrap(JSONSerialization.jsonObject(with: fixture) as? [String: Any])
         let stopTimes = try XCTUnwrap(feed["stopTimes"] as? [[String: Any]])
         let fixtureArrivalTimes = stopTimes.compactMap { stop -> Double? in
@@ -536,11 +388,7 @@ final class DemoTests: XCTestCase {
             return Double(arrival ?? departure ?? "")
         }.filter { $0 > 0 }
         let subwaySnapshotDate = Date(timeIntervalSince1970: try XCTUnwrap(fixtureArrivalTimes.min()) - 120)
-        let refreshResult = try await JavaScriptActions.run(
-            script: subway.actions, function: "refresh", state: .object([:]),
-            host: SubwayFixtureHost(response: fixture)
-        )
-        let refreshedState = try JSONDecoder().decode(WidgetState.self, from: refreshResult.encoded())
+        let refreshedState = try await runSubwayRefresh(subway, network: FixtureNetwork(response: fixture))
         func richState(from base: WidgetState, at date: Date) throws -> WidgetState {
             let directions = ["Manhattan", "Outbound"]
             let minutes = [16.0, 29.0, 42.0, 57.0]
@@ -585,44 +433,33 @@ final class DemoTests: XCTestCase {
             )
         }
         let richSubwayState = try richState(from: refreshedState, at: subwaySnapshotDate)
-        XCTAssertEqual(Set(richSubwayState.keys), Set(subway.initialState.keys))
+        XCTAssertEqual(Set(richSubwayState.keys), Set(subway.files.state.keys))
         let fixtureSubway = try install(subway, state: refreshedState)
         let refreshedSubway = try install(subway, state: richSubwayState)
-        let emptySubway = try install(subway, state: subway.initialState)
+        let emptySubway = try install(subway, state: subway.files.state)
 
+        // State saved by subway revision 3, whose medium groups had no divider and two trains.
         var revision3State = richSubwayState
-        if case .array(let mediumGroups)? = richSubwayState["mediumGroups"] {
-            let legacyGroups: [DynamicWidgetKit.JSON] = mediumGroups.compactMap { value -> DynamicWidgetKit.JSON? in
-                guard case .object(let group) = value,
-                      case .array(let trains)? = group["trains"] else { return nil }
-                var legacyGroup: [String: DynamicWidgetKit.JSON] = [:]
-                if let direction = group["direction"] { legacyGroup["direction"] = direction }
-                legacyGroup["trains"] = .array(Array(trains.prefix(2)))
+        if let mediumGroups = richSubwayState["mediumGroups"]?.arrayValue {
+            revision3State["mediumGroups"] = .array(mediumGroups.compactMap { value -> JSONValue? in
+                guard let trains = value["trains"]?.arrayValue else { return nil }
+                var legacyGroup: [String: JSONValue] = ["trains": .array(Array(trains.prefix(2)))]
+                if let direction = value["direction"] { legacyGroup["direction"] = direction }
                 return .object(legacyGroup)
-            }
-            revision3State["mediumGroups"] = .array(legacyGroups)
+            })
         }
         let revision3Subway = try install(subway, state: revision3State)
 
         func assertRefreshButtonIDs(_ document: WidgetDocument, stateName: String) {
             let widget = DynamicWidget(document: document, now: defaultSnapshotDate)
-            XCTAssertNil(widget.failureReason, "\(stateName) Subway failed to render")
-            for family in ["small", "medium", "large"] {
-                guard let tree = widget.trees[family] else {
+            XCTAssertNil(widget.failure, "\(stateName) Subway failed to render")
+            for family in WidgetProgram.Family.allCases {
+                guard let tree = widget.layouts[family] else {
                     XCTFail("\(stateName) Subway has no \(family) render")
                     continue
                 }
-                var pending = [tree]
-                var buttons = [tree].filter { $0.typeName == "Button" }
-                while let element = pending.popLast() {
-                    let children = element.childElements
-                    buttons.append(contentsOf: children.filter { $0.typeName == "Button" })
-                    pending.append(contentsOf: children)
-                }
-                XCTAssertEqual(buttons.count, 1, "\(stateName) Subway \(family) should have one refresh button")
-                for button in buttons {
-                    XCTAssertNotNil(button.statementId, "\(stateName) Subway \(family) button needs a statementId")
-                }
+                XCTAssertEqual(tree.buttonActionIDs, ["refresh"],
+                               "\(stateName) Subway \(family) should have one refresh button named by its statement")
             }
         }
         assertRefreshButtonIDs(emptySubway, stateName: "Empty")
@@ -630,31 +467,18 @@ final class DemoTests: XCTestCase {
         assertRefreshButtonIDs(refreshedSubway, stateName: "Rich fixture")
         assertRefreshButtonIDs(revision3Subway, stateName: "Revision 3 saved state")
         let richWidget = DynamicWidget(document: refreshedSubway, now: subwaySnapshotDate)
-        XCTAssertNil(richWidget.failureReason)
-        let richMedium = try XCTUnwrap(richWidget.trees["medium"])
-        var richElements = [richMedium]
-        var richCountdownCount = 0
-        var richDividerCount = 0
-        while let element = richElements.popLast() {
-            if element.typeName == "Countdown" { richCountdownCount += 1 }
-            if element.typeName == "Divider" { richDividerCount += 1 }
-            richElements.append(contentsOf: element.childElements)
-        }
-        XCTAssertEqual(richCountdownCount, 7)
-        XCTAssertEqual(richDividerCount, 1)
+        XCTAssertNil(richWidget.failure)
+        let richMedium = try XCTUnwrap(richWidget.layouts[.medium])
+        XCTAssertEqual(richMedium.arrivalCount, 6)
+        XCTAssertEqual(richMedium.timeCount, 1)
+        XCTAssertEqual(richMedium.dividerCount, 1)
         let revision3Widget = DynamicWidget(document: revision3Subway, now: subwaySnapshotDate)
-        XCTAssertNil(revision3Widget.failureReason)
-        let revision3Medium = try XCTUnwrap(revision3Widget.trees["medium"])
-        var revision3Elements = [revision3Medium]
-        var revision3DividerCount = 0
-        while let element = revision3Elements.popLast() {
-            if element.typeName == "Divider" { revision3DividerCount += 1 }
-            revision3Elements.append(contentsOf: element.childElements)
-        }
-        XCTAssertEqual(revision3DividerCount, 0)
+        XCTAssertNil(revision3Widget.failure)
+        let revision3Medium = try XCTUnwrap(revision3Widget.layouts[.medium])
+        XCTAssertEqual(revision3Medium.dividerCount, 0)
 
-        var vacationState = subway.initialState
-        vacationState["vacation"] = .bool(true)
+        var vacationState = subway.files.state
+        vacationState["vacation"] = true
         let vacationSubway = try install(subway, state: vacationState)
 
         let sizes: [(WidgetFamily, String, CGFloat, CGFloat)] = [
@@ -674,7 +498,7 @@ final class DemoTests: XCTestCase {
                    name: "subway-vacation-medium.png")
 
         for key in ["travel", "counter"] {
-            let document = try install(loadProgram(key))
+            let document = try install(loadSnapshotProgram(key))
             for (family, name, width, height) in sizes {
                 try render(document, family: family, width: width, height: height,
                            name: "\(key)-default-\(name).png",
@@ -684,6 +508,8 @@ final class DemoTests: XCTestCase {
     }
 }
 
+// MARK: - Helpers
+
 private struct ProgramManifest: Decodable {
     let programKey: String
     let revision: Int
@@ -691,26 +517,96 @@ private struct ProgramManifest: Decodable {
     let summary: String
     let permissions: [String]
     let network: [String]
-    let families: [String]
+    let families: [WidgetProgram.Family]
     let refresh: String?
     let libraryVersion: Int
     let languageVersion: String
 }
 
-private actor SubwayFixtureHost: ExecuteHost {
-    private let response: Data
+/// Reads `Examples/Programs/<key>/`, bundled as the test resource folder `Programs`.
+private func loadProgram(_ key: String, programKey: String? = nil) throws -> WidgetProgram {
+    let directory = try XCTUnwrap(Bundle(for: DemoTests.self).resourceURL).appending(path: "Programs/\(key)")
+    let manifest = try JSONDecoder().decode(
+        ProgramManifest.self, from: Data(contentsOf: directory.appending(path: "program.json"))
+    )
+    return WidgetProgram(
+        programKey: programKey ?? manifest.programKey, revision: manifest.revision, title: manifest.title,
+        summary: manifest.summary, permissions: manifest.permissions, network: manifest.network,
+        families: manifest.families, refresh: manifest.refresh,
+        libraryVersion: manifest.libraryVersion, languageVersion: manifest.languageVersion,
+        files: .init(
+            layout: try String(contentsOf: directory.appending(path: "layout.openui"), encoding: .utf8),
+            actions: try String(contentsOf: directory.appending(path: "actions.js"), encoding: .utf8),
+            state: try JSONDecoder().decode(WidgetState.self, from: Data(contentsOf: directory.appending(path: "state.json")))
+        )
+    )
+}
+
+/// The recorded Transiter response for Kingston-Throop Avs.
+private func fixture() throws -> Data {
+    try Data(contentsOf: XCTUnwrap(Bundle(for: DemoTests.self).resourceURL).appending(path: "transiter.json"))
+}
+
+/// Runs subway's `refresh` with a fixed Brooklyn location and `network` answering `fetch`, through the
+/// same `fetch` prelude that `WidgetHost` installs.
+private func runSubwayRefresh(_ program: WidgetProgram, network: FixtureNetwork) async throws -> WidgetState {
+    let capabilities: [String: ScriptCapability] = [
+        "location": { _ in ["latitude": 40.6782, "longitude": -73.9442, "accuracy": 5] },
+        ProgramNetwork.capabilityName: { await network.respond(to: $0) }
+    ]
+    return try await ProgramScript.run("refresh", in: program.files.actions, state: program.files.state,
+                                       capabilities: capabilities, prelude: ProgramNetwork.prelude)
+}
+
+private func intent(_ document: WidgetDocument, _ actionID: String,
+                    family: WidgetProgram.Family = .medium) -> ExecuteWidgetAction {
+    var intent = ExecuteWidgetAction()
+    intent.documentID = document.id
+    intent.revision = document.program.revision
+    intent.actionID = actionID
+    intent.family = family.rawValue
+    return intent
+}
+
+/// Answers every `fetch` with the fixture and records the requested URLs.
+private actor FixtureNetwork {
+    private let body: String
     private var urls = [URL]()
 
-    init(response: Data) { self.response = response }
+    init(response: Data) { body = String(decoding: response, as: UTF8.self) }
 
-    func fetch(_ request: URLRequest) async throws -> ExecuteResponse {
-        if let url = request.url { urls.append(url) }
-        return ExecuteResponse(status: 200, headers: ["content-type": "application/json"], body: response)
-    }
-
-    func location() async throws -> ExecuteCoordinate {
-        ExecuteCoordinate(latitude: 40.6782, longitude: -73.9442, accuracy: 5)
+    func respond(to request: JSONValue) -> JSONValue {
+        if let url = request["url"]?.stringValue.flatMap(URL.init(string:)) { urls.append(url) }
+        return ["status": 200, "headers": ["content-type": "application/json"], "body": .string(body)]
     }
 
     func requestURLs() -> [URL] { urls }
+}
+
+private extension WidgetNode {
+    /// This node and every node below it, in document order.
+    var descendants: [WidgetNode] {
+        switch kind {
+        case .stack(_, _, _, let children): [self] + children.flatMap(\.descendants)
+        case .button(_, _, _, let content): [self] + content.descendants
+        default: [self]
+        }
+    }
+
+    var texts: [String] {
+        descendants.compactMap { if case .text(let text) = $0.kind { text } else { nil } }
+    }
+
+    var buttonActionIDs: [String] {
+        descendants.compactMap { if case .button(let actionID, _, _, _) = $0.kind { actionID } else { nil } }
+    }
+
+    /// Subway arrival rows: each ends in "Now" or in a number of minutes followed by "m".
+    var arrivalCount: Int { texts.filter { $0 == "Now" || $0 == "m" }.count }
+
+    var timeCount: Int {
+        descendants.filter { if case .time = $0.kind { true } else { false } }.count
+    }
+
+    var dividerCount: Int { descendants.filter { $0.kind == .divider }.count }
 }

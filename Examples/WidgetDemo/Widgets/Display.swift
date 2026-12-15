@@ -64,8 +64,7 @@ struct DisplayProvider<Selection: DisplaySelection>: AppIntentTimelineProvider {
             var guidance: String?
             if refresh, document.program.refresh != nil {
                 do {
-                    _ = try await host.refresh(documentKey: key, revision: document.program.revision)
-                    document = try host.store.document(id: key) ?? document
+                    if let refreshed = try await host.refresh(documentID: key) { document = refreshed }
                 } catch {
                     guidance = error.localizedDescription
                 }
@@ -86,7 +85,7 @@ struct DisplayWidget<Selection: DisplaySelection>: Widget {
         AppIntentConfiguration(kind: Demo.display, intent: Selection.self, provider: DisplayProvider<Selection>()) { entry in
             Group {
                 if let widget = entry.widget {
-                    DynamicWidgetView(widget: widget, date: entry.date)
+                    DynamicWidgetView(widget: widget)
                         .executesWidgetActionsInExtension()
                         .overlay(alignment: .bottom) {
                             if let message = entry.guidance {
