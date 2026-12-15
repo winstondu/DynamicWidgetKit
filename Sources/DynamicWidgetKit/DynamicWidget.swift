@@ -132,23 +132,44 @@ public struct DynamicWidgetView: View {
                 .foregroundStyle(foreground)
                 .background(fill, in: label.count <= 2 ? AnyShape(Circle()) : AnyShape(Capsule())))
         case "Countdown":
-            let target = Date(timeIntervalSince1970: element.number("at") ?? date.timeIntervalSince1970)
+            let timestamp = element.number("at") ?? date.timeIntervalSince1970
+            let minimumTimestamp = Date.distantPast.timeIntervalSince1970
+            let maximumTimestamp = Date.distantFuture.timeIntervalSince1970
+            let font = Font.system(.caption, design: .rounded).weight(.semibold)
+            guard timestamp.isFinite,
+                  timestamp >= minimumTimestamp,
+                  timestamp <= maximumTimestamp else {
+                return AnyView(Text("—").font(font).monospacedDigit())
+            }
+            let target = Date(timeIntervalSince1970: timestamp)
             if element.string("style") == "minutes" {
                 let remaining = target.timeIntervalSince(date)
-                let label = remaining <= 30 ? "Now" : "\(Int((remaining / 60).rounded(.up))) min"
+                guard remaining.isFinite else {
+                    return AnyView(Text("—").font(font).monospacedDigit())
+                }
+                let label: String
+                if remaining <= 30 {
+                    label = "Now"
+                } else {
+                    let minutes = (remaining / 60).rounded(.up)
+                    guard minutes.isFinite, minutes <= Double(Int.max / 2) else {
+                        return AnyView(Text("—").font(font).monospacedDigit())
+                    }
+                    label = "\(Int(minutes)) min"
+                }
                 return AnyView(Text(label)
-                    .font(.system(.caption, design: .rounded).weight(.semibold)).monospacedDigit())
+                    .font(font).monospacedDigit())
             }
             if target <= date {
                 return AnyView(Text("Now")
-                    .font(.system(.caption, design: .rounded).weight(.semibold)).monospacedDigit())
+                    .font(font).monospacedDigit())
             }
             if element.string("style") == "timer" {
                 return AnyView(Text(timerInterval: date...target, countsDown: true)
-                    .font(.system(.caption, design: .rounded).weight(.semibold)).monospacedDigit())
+                    .font(font).monospacedDigit())
             }
             return AnyView(Text(target, style: .relative)
-                .font(.system(.caption, design: .rounded).weight(.semibold)).monospacedDigit())
+                .font(font).monospacedDigit())
         case "Icon":
             return AnyView(Image(systemName: element.string("name") ?? "questionmark")
                 .font(.system(size: small ? 16 : 20, weight: .semibold))
