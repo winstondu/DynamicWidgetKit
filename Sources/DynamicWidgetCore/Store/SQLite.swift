@@ -105,14 +105,20 @@ final class SQLiteConnection {
 
     /// Runs `body` in a write transaction (`BEGIN IMMEDIATE`) and rolls back if it throws. Not reentrant.
     func transaction<T>(_ body: () throws -> T) throws -> T {
-        try execute("BEGIN IMMEDIATE")
+        try begin()
         do {
             let result = try body()
-            try execute("COMMIT")
+            try commit()
             return result
         } catch {
-            _ = try? execute("ROLLBACK")
+            rollback()
             throw error
         }
     }
+
+    // The explicit form is for bodies that call caller-supplied closures: passing such a closure to
+    // `transaction` would merge this connection into the caller's isolation region.
+    func begin() throws { try execute("BEGIN IMMEDIATE") }
+    func commit() throws { try execute("COMMIT") }
+    func rollback() { _ = try? execute("ROLLBACK") }
 }

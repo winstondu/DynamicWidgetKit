@@ -36,17 +36,29 @@ public final class WidgetStore: Sendable {
     public func install(_ program: WidgetProgram, digest: String, defaults: WidgetState,
                         migrate: (WidgetState) throws -> WidgetState) throws -> WidgetDocument {
         try database.withLock { db in
-            try db.transaction {
+            try db.begin()
+            do {
                 let current = try installed(db, programKey: program.programKey)
                 if let current, current.program.revision > program.revision { throw WidgetError.conflict }
                 try storeRevision(db, program, digest: digest, defaults: defaults)
-                guard let current else { return try insert(db, program: program, state: defaults, copyTitle: nil) }
-                if current.program.revision == program.revision { return current }
-                try db.execute("""
-                    UPDATE documents SET revision = ?, state = ?, updated_at = ? WHERE account = ? AND id = ?
-                    """, [.integer(program.revision), .blob(try json(migrate(current.state))), now(),
-                          .text(account), .text(current.id)])
-                return try required(db, id: current.id)
+                let id: String
+                if let current {
+                    if current.program.revision < program.revision {
+                        let state = try json(migrate(current.state))
+                        try db.execute("""
+                            UPDATE documents SET revision = ?, state = ?, updated_at = ? WHERE account = ? AND id = ?
+                            """, [.integer(program.revision), .blob(state), now(), .text(account), .text(current.id)])
+                    }
+                    id = current.id
+                } else {
+                    id = try insert(db, program: program, state: defaults, copyTitle: nil)
+                }
+                let document = try required(db, id: id)
+                try db.commit()
+                return document
+            } catch {
+                db.rollback()
+                throw error
             }
         }
     }
@@ -86,7 +98,8 @@ public final class WidgetStore: Sendable {
         try database.withLock { db in
             try db.transaction {
                 let original = try required(db, id: id)
-                return try insert(db, program: original.program, state: original.state, copyTitle: original.title + " Copy")
+                return try required(db, id: insert(db, program: original.program, state: original.state,
+                                                   copyTitle: original.title + " Copy"))
             }
         }
     }
@@ -109,13 +122,18 @@ public final class WidgetStore: Sendable {
                                            _ body: (inout T) throws -> R) throws -> R {
         var result: R?
         try database.withLock { db in
-            try db.transaction {
+            try db.begin()
+            do {
                 var value = try record(db, key).map { try SQLiteConnection.decode(T.self, from: $0) } ?? defaultValue
                 result = try body(&value)
                 try db.execute("""
                     INSERT INTO records (account, key, value) VALUES (?, ?, ?)
                     ON CONFLICT (account, key) DO UPDATE SET value = excluded.value
                     """, [.text(account), .text(key), .blob(try JSONEncoder().encode(value))])
+                try db.commit()
+            } catch {
+                db.rollback()
+                throw error
             }
         }
         return result!
@@ -181,14 +199,14 @@ public final class WidgetStore: Sendable {
     }
 
     private func insert(_ db: SQLiteConnection, program: WidgetProgram, state: WidgetState,
-                        copyTitle: String?) throws -> WidgetDocument {
+                        copyTitle: String?) throws -> String {
         let id = UUID().uuidString
         try db.execute("""
             INSERT INTO documents (account, id, program_key, revision, pinned, title, state, state_version, updated_at)
             VALUES (?, ?, ?, ?, ?, NULLIF(?, ''), ?, 0, ?)
             """, [.text(account), .text(id), .text(program.programKey), .integer(program.revision),
                   .integer(copyTitle == nil ? 0 : 1), .text(copyTitle ?? ""), .blob(try json(state)), now()])
-        return try required(db, id: id)
+        return id
     }
 
     private func record(_ db: SQLiteConnection, _ key: String) throws -> Data? {
