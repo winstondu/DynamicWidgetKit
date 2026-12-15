@@ -30,10 +30,10 @@ func stringValue(_ element: ElementNode, _ key: String) -> String? {
 func actionKey(_ label: String, in root: ElementNode) throws -> String {
     guard let button = descendants(of: root).first(where: {
         $0.typeName == "Button" && stringValue($0, "label") == label
-    }), let statementId = button.statementId else {
+    }), let actionKey = button.actionKey else {
         throw TestFailure.missingAction(label)
     }
-    return statementId
+    return actionKey
 }
 
 enum TestFailure: Error {

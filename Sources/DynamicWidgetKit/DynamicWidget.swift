@@ -202,7 +202,7 @@ public struct DynamicWidgetView: View {
     @ViewBuilder
     private func button(_ item: ElementNode) -> some View {
         let label = item.string("label") ?? ""
-        let key = item.statementId ?? "invalid"
+        let key = item.actionKey ?? "invalid"
         let style = item.string("style") ?? "secondary"
         let selected = item.boolean("selected") ?? false
         let enabled = item.boolean("enabled") ?? true

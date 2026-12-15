@@ -125,6 +125,78 @@ final class WidgetRuntimeTests: XCTestCase {
         }
     }
 
+    func testTernaryButtonsUseComponentIDsForActionReplay() throws {
+        let layouts = [
+            """
+            $count = 0
+            b = Button("Run", @Set($count, $count + 1))
+            c = $family == "small" ? b : Text("x")
+            root = Widget([c])
+            """,
+            """
+            $count = 0
+            b = Button("Run", @Set($count, $count + 1))
+            c = $family == "small" ? Stack([b]) : Text("x")
+            root = Widget([c])
+            """
+        ]
+
+        for layout in layouts {
+            let runtime = try WidgetRuntime(program: testProgram(layout))
+            let tree = try runtime.render(state: [:], family: "small")
+            let button = try XCTUnwrap(descendants(of: tree).first { $0.typeName == "Button" })
+            XCTAssertNil(button.statementId)
+            XCTAssertEqual(button.componentId, "b")
+            XCTAssertEqual(button.actionKey, "b")
+
+            let repeatedTree = try runtime.render(state: [:], family: "small")
+            let repeatedButton = try XCTUnwrap(descendants(of: repeatedTree).first { $0.typeName == "Button" })
+            XCTAssertEqual(repeatedButton.componentId, button.componentId)
+            XCTAssertEqual(repeatedButton.actionKey, button.actionKey)
+
+            let result = try runtime.applyBuiltIn(actionKey: try XCTUnwrap(button.actionKey),
+                                                  state: [:], family: "small")
+            XCTAssertEqual(result["count"], .number(1))
+            XCTAssertFalse(descendants(of: try runtime.render(state: [:], family: "medium"))
+                .contains { $0.typeName == "Button" })
+        }
+    }
+
+    func testRootButtonActionKeyRemainsItsStatementID() throws {
+        let runtime = try WidgetRuntime(program: testProgram("""
+            $count = 0
+            refresh = Button("Refresh", @Set($count, $count + 1))
+            root = Widget([refresh])
+            """))
+        let button = try XCTUnwrap(descendants(of: runtime.render(state: [:], family: "small"))
+            .first { $0.typeName == "Button" })
+        XCTAssertEqual(button.statementId, "refresh")
+        XCTAssertEqual(button.componentId, "refresh")
+        XCTAssertEqual(button.actionKey, "refresh")
+    }
+
+    func testInlineButtonUsesItsComponentIDAsActionKey() throws {
+        let runtime = try WidgetRuntime(program: testProgram("""
+            $count = 0
+            root = Widget([Button("Run", @Set($count, $count + 1))])
+            """))
+        let tree = try runtime.render(state: [:], family: "small")
+        let button = try XCTUnwrap(descendants(of: tree).first { $0.typeName == "Button" })
+        XCTAssertNil(button.statementId)
+        XCTAssertEqual(button.componentId, "root.0")
+        XCTAssertEqual(button.actionKey, "root.0")
+        let result = try runtime.applyBuiltIn(actionKey: "root.0", state: [:], family: "small")
+        XCTAssertEqual(result["count"], .number(1))
+    }
+
+    func testDuplicateButtonReferencesInOneTernaryFamilyAreRejected() {
+        XCTAssertThrowsError(try WidgetRuntime(program: testProgram("""
+            $count = 0
+            b = Button("Run", @Set($count, $count + 1))
+            root = Widget($family == "small" ? [b, b] : [Text("x")])
+            """)))
+    }
+
     func testNamedActionReplaysSetExecuteAndResetInOrder() async throws {
         let runtime = try WidgetRuntime(program: testProgram("""
             $count = 0
@@ -200,9 +272,8 @@ final class WidgetRuntimeTests: XCTestCase {
         )))
     }
 
-    func testInstallationRejectsUnnamedButtonsMissingFunctionsBadColorsAndActionsInEach() {
+    func testInstallationRejectsMissingFunctionsBadColorsAndActionsInEach() {
         let invalidLayouts = [
-            "root = Widget([Button(\"Unnamed\", @Reset($count))])",
             "$count = 0\nrun = Button(\"Run\", @Execute(\"missing\"))\nroot = Widget([run])",
             "$count = 0\nbadge = Badge(\"X\", \"#FFF\")\nroot = Widget([badge])",
             "$count = 0\nitems = []\nrows = @Each($items, \"item\", Button(\"Run\", @Reset($count)))\nroot = Widget(rows)",

@@ -108,7 +108,7 @@ public struct WidgetRuntime: Sendable {
                        now: Date = .now) throws -> ActionPlan {
         let root = try render(state: state, family: family, now: now)
         let buttons = Self.buttons(in: root)
-        guard let button = buttons.first(where: { $0.statementId == actionKey }),
+        guard let button = buttons.first(where: { $0.actionKey == actionKey }),
               button.boolean("enabled") != false,
               case .action(let plan)? = button.props["action"]?.kind else {
             throw RuntimeError.action
@@ -228,7 +228,7 @@ public struct WidgetRuntime: Sendable {
         let buttons = buttons(in: root)
         var ids = Set<String>()
         for button in buttons {
-            guard let id = button.statementId else {
+            guard let id = button.actionKey else {
                 throw RuntimeError.action
             }
             guard ids.insert(id).inserted else {
