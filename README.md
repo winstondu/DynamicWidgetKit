@@ -1,9 +1,18 @@
 # DynamicWidgetKit
 
-DynamicWidgetKit renders downloaded OpenUI layouts as native WidgetKit content.
-The Swift package is program-agnostic: it contains the OpenUILang runtime,
-state storage, a compact SwiftUI renderer, and the `OpenUIExecute` JavaScript
-action extension. Example programs and the demo app live outside the package.
+DynamicWidgetKit loads a widget that a server describes and shows it as native
+WidgetKit content. A downloaded widget is a *program*: a manifest plus three
+files (an OpenUI layout, optional JavaScript actions, and default state). The
+package has three jobs:
+
+- **Render** the layout in the widget extension with SwiftUI.
+- **Run actions** when someone taps a button: built-in state changes, or a
+  JavaScript function run with JavaScriptCore.
+- **Persist** installed programs and their state in SQLite, shared between the
+  app and the widget extension.
+
+The package knows nothing about any particular program. Example programs and
+the demo app live outside it.
 
 [Browse the catalog](https://dynamicwidgetkit.winstondu.com) ·
 [REST API](https://dynamicwidgetkit.winstondu.com/v1/programs?limit=2) ·
@@ -49,42 +58,108 @@ only after the catalog is republished with a new revision. `WidgetCatalog`
 accepts only HTTPS origins. To test against your own catalog, deploy the Worker
 (see [Server](Server)) and point `Demo.origin` at its HTTPS URL.
 
+This build renders only library version 3 (see [Download format](#download-format)).
+Bundles published for library version 2 do not install or render; they need to
+be republished as new revisions. The examples are at counter revision 4, travel
+revision 3 and subway revision 5, and the demo shows them only once the catalog
+serves those revisions.
+
+## Targets
+
+| Target | Contents | Link it to |
+| --- | --- | --- |
+| `DynamicWidgetCore` | Programs, the layout runtime, the typed `WidgetNode` tree, `WidgetStore` (SQLite). No UI. | Comes with `DynamicWidgetKit` |
+| `DynamicWidgetScript` | `ProgramScript`, the JavaScriptCore bridge that runs `actions.js` | Comes with `DynamicWidgetKit` |
+| `DynamicWidgetKit` | The SwiftUI renderer, `WidgetHost`, the `WidgetCatalog` client. Re-exports Core and Script. | The app and the widget extension |
+| `DynamicWidgetKitIntents` | `ExecuteWidgetAction`, the App Intent that runs widget buttons | The widget extension only |
+
+The products are `DynamicWidgetKit` and `DynamicWidgetKitIntents`. The package
+uses OpenUILang 1.3.0 to parse and evaluate layouts. Core builds in the Swift 6
+language mode; the other targets still use the Swift 5 mode with strict
+concurrency checks.
+
 ## Use the package
 
-Add this repository as a local or remote Swift package and link **DynamicWidgetKit**
-to the app and widget extension. Link **DynamicWidgetKitIntents** to the widget
-extension only, so `ExecuteWidgetAction` runs there. Link **OpenUIExecute** only when a host or
-test needs its JavaScript APIs directly. The package uses OpenUILang 1.3.0 for
-parsing and evaluation, JavaScriptCore for `@Execute`, and SQLite for
-installation and state. It does not depend on the example programs or the
-OpenUI SwiftUI renderer.
+1. **Open a store.** `WidgetStore(url:account:)` opens the SQLite database. Use
+   the same file in the App Group container from the app and the extension.
+   `account` scopes everything stored; keep it local to your app.
+2. **Create and register a host.** `WidgetHost(store:kind:capabilities:)` ties
+   the runtime, the script bridge and the store together. `kind` is the
+   WidgetKit kind whose timelines reload after a button runs. `capabilities`
+   are async functions that scripts may call, keyed by name (the demo registers
+   `location`). Call `WidgetHost.register { ... }` in the app and in the widget
+   bundle's initializer, so `ExecuteWidgetAction` can find the host with
+   `WidgetHost.current()`.
+3. **Install programs.** `WidgetCatalog(origin:)` lists a catalog with
+   `page(cursor:limit:ifNoneMatch:)` and downloads and verifies a bundle with
+   `program(for:)`. Pass the result to `host.install(_:digest:)`. Installing
+   validates the program, rejects it if it asks for a capability the host does
+   not have or names a script function that `actions.js` does not define, and
+   migrates the saved state of an older revision. The catalog client holds no
+   browsing state; paging, caching and download progress belong to the app.
+4. **Render.** In the timeline provider, call `host.refresh(documentID:)` to run
+   the program's refresh function. It does nothing if the program has none or
+   the document changed within `minimumInterval` (5 minutes by default). Then
+   build a `DynamicWidget(document:now:)` for each entry date. It renders the
+   layout for every family at that date. Draw it with
+   `DynamicWidgetView(widget:)` and apply `.executesWidgetActionsInExtension()`
+   so buttons run `ExecuteWidgetAction`. Without an action handler, buttons draw
+   as inert content.
 
-- Open a `WidgetStore` at the same App Group file URL in each process. Register
-  a `WidgetHost` in the app and widget bundle initializers. The host injects
-  location access; Core Location remains in the demo app.
-- Use `WidgetCatalog` with a fixed HTTPS origin to browse and install
-  digest-verified bundles. Keep the account identifier local to your app.
-- Resolve a configured document in the timeline and create a
-  `DynamicWidget(document:)`. Render it with `DynamicWidgetView(widget:date:)`
-  and apply `.executesWidgetActionsInExtension()` so buttons run
-  `ExecuteWidgetAction` against the current installed revision. Without an
-  action handler, buttons render as inert labels. In-app previews can instead use
-  `.widgetActionHandler(.perform { try? await WidgetHost.perform($0) })`.
-- Reload the affected WidgetKit kind after changing documents or switching
-  accounts. `clearAccount()` removes the account's documents, revisions, and
-  cached catalog pages.
+```swift
+import DynamicWidgetKit
+import DynamicWidgetKitIntents
+
+// In the app and the widget bundle. `currentLocation` is a ScriptCapability:
+// an async function from one JSONValue to another.
+WidgetHost.register {
+    WidgetHost(store: try WidgetStore(url: databaseURL, account: "local"),
+               kind: "Display", capabilities: ["location": currentLocation])
+}
+
+// Timeline provider: refresh if due, then render one entry.
+let host = try WidgetHost.current()
+_ = try? await host.refresh(documentID: id)
+if let document = try host.store.document(id: id) {
+    let widget = DynamicWidget(document: document, now: entryDate)
+    // ...
+}
+
+// Widget view
+DynamicWidgetView(widget: widget).executesWidgetActionsInExtension()
+```
+
+For an in-app preview, pass a family and handle taps directly:
+
+```swift
+DynamicWidgetView(widget: widget, family: .systemMedium)
+    .widgetActionHandler(.perform { try? await host.perform($0) })
+```
+
+With a family, the view adds the 16 pt margin that WidgetKit would add and
+draws the root background (or a plain system background) behind it. When a program cannot render, the view shows an
+error card with the reason instead of a blank widget. Programs that declare any
+permission are marked privacy-sensitive.
+
+Every failure is a `WidgetError`. Reload the affected WidgetKit kind after you
+install, rename or remove documents or switch accounts. `clearAccount()`
+removes the account's documents, stored revisions and records.
 
 ## Download format
 
-Each program is an immutable version-2 JSON bundle. Its manifest includes
-`programKey`, `revision`, `title`, `summary`, `permissions`, `network`,
-`families`, `libraryVersion: 2`, and `languageVersion: "1.3"`. The bundle
-contains three files:
+Each program is an immutable JSON bundle:
 
 ```json
 {
   "programKey": "counter",
-  "revision": 3,
+  "revision": 4,
+  "title": "Counter",
+  "summary": "Count from 0, even offline.",
+  "permissions": [],
+  "network": [],
+  "families": ["small", "medium", "large"],
+  "libraryVersion": 3,
+  "languageVersion": "1.3",
   "files": {
     "layout.openui": "$count = 0\n...",
     "actions.js": "",
@@ -93,38 +168,195 @@ contains three files:
 }
 ```
 
-The source files are under `Examples/Programs/<key>/`. The layout is parsed
-and evaluated by OpenUILang. `$family` (`small`, `medium`, or `large`) and
-`$now` (the timeline entry's Unix timestamp) are injected read-only variables.
-State keys are stored without the `$` prefix. The generic component library
-includes `Widget`, `Stack`, `Text`, `Metric`, `Progress`, `Badge`, `Countdown`,
-`Icon`, `Button`, `Spacer`, and `Divider`.
+- `permissions` names the host capabilities that `actions.js` may call.
+- `network` lists the exact lowercase hosts that `fetch` may reach.
+- `refresh` (optional) names the `actions.js` function the host runs on a
+  timeline reload.
+- `libraryVersion` must be `3` and `languageVersion` must be `"1.3"`.
 
-Buttons must be named layout statements, and their statement IDs identify
-actions. `@Set` and `@Reset` are evaluated by OpenUILang. `@Execute(function,
-args)` invokes a top-level function from `actions.js` with `ctx.state`,
-`ctx.args`, `ctx.now`, and asynchronous host capabilities. Every invocation
-uses a fresh JavaScript context. Host fetches are restricted to HTTPS GET
-requests to exact manifest-listed hosts; location is available only to
-programs declaring the `location` permission. Fetched source is never
-evaluated as code.
+The sources are under `Examples/Programs/<key>/` as `program.json`,
+`layout.openui`, `actions.js` and `state.json`.
 
-Install validation limits layout source to 32 KiB, actions to 128 KiB, state
-to 64 KiB, and the complete bundle to 256 KiB. Network responses are limited
-to 512 KiB. Unsupported actions, undeclared state, invalid component values,
-or a layout/evaluation error are rejected; render failures show a designed
-error card rather than a blank widget.
+## Layouts
+
+`layout.openui` is OpenUILang source. Statements are `name = expression`; the
+statement named `root` must be a `Widget`. State variables are declared with a
+default, such as `$count = 0`, and stored without the `$`. `state.json` may
+override those defaults but may not add keys. Every statement must be reachable
+from `root`; an unused one is an error.
+
+Two read-only variables are injected: `$family` (`"small"`, `"medium"` or
+`"large"`) and `$now` (the Unix time in seconds of the entry being rendered).
+
+### Components (library version 3)
+
+Arguments are positional.
+
+```
+Widget(children: any[], spacing?: number, align?: StackAlign, style?: Style)   the root, a vertical stack
+Stack(children: any[], direction?: "vertical" | "horizontal" | "layered", spacing?: number, align?: StackAlign, style?: Style)
+Text(text: string, style?: Style)
+Time(at: number, format?: "relative" | "timer" | "offset" | "time" | "date", style?: Style)
+Icon(name: string, style?: Style)                       an SF Symbol
+Progress(value: number, style?: Style)                  0 through 1, clamped
+Button(content: any, action: ActionExpression, style?: Style, label?: string, enabled?: boolean)
+Spacer(minLength?: number)
+Divider(style?: Style)
+
+StackAlign = "leading" | "center" | "trailing" | "baseline"
+```
+
+- `align` defaults to `leading` and `direction` to `vertical`. `baseline`
+  applies to horizontal stacks.
+- `children` may contain nested arrays (from `@Each`) and `null` (from
+  ternaries); both are flattened away.
+- `Time` takes Unix seconds and keeps updating without a new timeline entry.
+  `format` defaults to `relative`.
+- `Button.content` is one element or a string. `action` is described under
+  [Actions](#actions). `label` is the accessibility label.
+
+### Style
+
+`style` is an object literal or a variable holding one, so a layout defines its
+own design tokens: `title = {size: 18, weight: "bold"}`, then
+`Text($station, title)`. All keys are optional; an unknown key, a wrong type or
+a bad color is a layout error. A key that is not set keeps the inherited or
+system value.
+
+Text (applies to the node and its descendants):
+
+- `size`: font size in points.
+- `weight`: `light`, `regular`, `medium`, `semibold`, `bold` or `heavy`.
+- `design`: `default`, `rounded`, `serif` or `monospaced`.
+- `color`: the foreground color.
+- `lines`: the maximum number of lines.
+- `minScale`: how far text may shrink to fit, from 0 to 1.
+- `monoDigits`: `true` for digits of equal width.
+- `tracking`: extra space between letters, in points.
+- `textAlign`: `leading`, `center` or `trailing` for multiline text.
+
+Box (applied in this order: padding, frame, background, opacity):
+
+- `padding`, `paddingX`, `paddingY`: padding in points on all sides, left and
+  right, or top and bottom.
+- `width`, `height`: a number of points, or `"fill"` for all the space offered.
+  Without them a stack is as large as its content.
+- `minWidth`, `minHeight`: minimum size in points.
+- `align`: where the content sits in a larger frame: `topLeading`, `top`,
+  `topTrailing`, `leading`, `center`, `trailing`, `bottomLeading`, `bottom` or
+  `bottomTrailing`.
+- `background`: a fill color. On the root it becomes the widget's container
+  background.
+- `radius`: corner radius for the background, or for clipping without one.
+- `opacity`: from 0 to 1.
+
+Environment (applies to the node and its descendants):
+
+- `tint`: the tint color, which `"tint"` colors and progress bars use.
+- `scheme`: `light` or `dark`, which decides what `primary` and `secondary`
+  look like. Nothing chooses a scheme for you: a dark background needs
+  `scheme: "dark"`.
+
+Colors are `primary`, `secondary`, `tertiary`, `quaternary`, `tint`, `clear`,
+`white`, `black`, `#RRGGBB` or `#RRGGBBAA`.
+
+### Formatting functions
+
+- `@FormatNumber(value, decimals?)`: the number with grouping separators and at
+  most `decimals` fraction digits (default 0), in the device locale.
+- `@FormatDate(at, pattern)`: Unix seconds formatted with a `DateFormatter`
+  pattern such as `"HH:mm"`, in the device locale and time zone.
+
+Everything else is OpenUILang's own expression language: arithmetic, string
+`+`, ternaries, `@Each`, `@Filter`, `@Ceil`, `@Round`, `@Floor`.
+
+### Example
+
+```
+$count = 0
+
+// Design tokens: plain object literals, chosen per family
+large = $family == "large"
+caption = {size: large ? 15 : 12, weight: "semibold", color: "secondary"}
+number = {size: large ? 72 : 40, weight: "bold", design: "rounded", monoDigits: true, minScale: 0.5, lines: 1}
+pill = {size: 14, weight: "semibold", paddingX: 12, paddingY: 6, radius: 12, color: "white", background: "tint"}
+
+add = Button(Text("Add one"), @Set($count, $count + 1), pill, "Add one")
+reset = Button(Icon("arrow.counterclockwise"), @Reset($count), {}, "Reset")
+root = Widget([Text("Count", caption), Text(@FormatNumber($count), number), Stack([add, reset], "horizontal", 8, "center")], 6, "leading", {background: "#101418", scheme: "dark"})
+```
+
+## Actions
+
+A button's action is one step or `Action([...])`, a sequence run in order:
+
+- `@Set($key, expression)` sets a declared state variable.
+- `@Reset($key)` restores its layout default.
+- `@Execute("function", args?)` runs a top-level function from `actions.js`.
+
+Any other step is rejected. `$family` and `$now` cannot be written.
+
+Each button gets an *action ID*: the name of the statement that holds it, such
+as `add` for `add = Button(...)`, or else OpenUILang's component ID for its
+position, such as `root.0`. When the same ID occurs again in one rendered tree,
+later occurrences get `#1`, `#2` and so on, in document order. Buttons may sit
+inside `@Each`; each copy keeps its own loop item. A tap sends a
+`WidgetActionRequest` with the document, revision, action ID and family. The
+host renders the current state again in that family, runs the button's steps,
+and saves the result. A request made for another revision is a conflict. Name
+buttons as statements so their IDs stay stable across revisions.
+
+### JavaScript
+
+`@Execute` calls `function name(ctx)` in a fresh JavaScript context, and so
+does `refresh`. `ctx.state` is the current state, `ctx.args` the step's
+arguments, and `ctx.now` the time in **milliseconds**. The function returns the
+new state object or changes `ctx.state`; keys it leaves out keep their defaults,
+and keys the layout does not declare are an error. The function may be async.
+`eval` and `Function` are not available.
+
+Each capability that the manifest lists in `permissions`, and that the host
+provides, is a global async function taking one JSON value, for example
+`await location()`. A program that asks for a capability the host lacks does
+not install.
+
+`fetch(url, options?)` is always defined and returns `{status, ok, headers,
+text(), json()}`. It sends only HTTPS GET requests without a body to a host in
+`network`, on the default port, without credentials in the URL, and with no
+`Host` header for another host. It follows no redirects and sends no cookies.
+
+### Limits
+
+- Layout 32 KiB, `actions.js` 128 KiB, encoded state 64 KiB, encoded bundle
+  256 KiB (`WidgetProgram.Limit`).
+- A script run times out after 10 seconds.
+- A `fetch` response may be at most 512 KiB and must finish within 8 seconds.
+
+## Design
+
+The kit draws primitives and makes no design decisions. Sizes, weights, colors,
+spacing, button shapes, labels such as "16 min", and the color scheme all come
+from the layout, so a server can change how a widget looks without an app
+update. Anything that looks like a design choice belongs in the layout, not in
+Swift. Formatting that needs the device locale or time zone, which a server
+cannot know, is a function (`@FormatNumber`, `@FormatDate`) or the `Time`
+component, not a new component.
 
 ## Development
 
-Run package checks with `swift build && swift test`. Run the catalog tests with
-`npm --prefix Server test`. The Xcode project is generated from
-`Examples/WidgetDemo/project.yml` with XcodeGen:
+On a Mac, run package checks with `swift build && swift test`. Tests use Swift
+Testing: `Tests/DynamicWidgetCoreTests` covers the runtime, the store and the
+example programs, and `Tests/DynamicWidgetKitTests` covers the script bridge,
+the host, the catalog client and the view. Core has no Apple dependencies
+except the system `SQLite3` module, so on Linux it builds only with a manifest
+that supplies that module.
+
+Run the catalog tests with `npm --prefix Server test`. The Xcode project is
+generated from `Examples/WidgetDemo/project.yml` with XcodeGen:
 
 ```sh
 xcodegen generate --spec Examples/WidgetDemo/project.yml
 ```
 
-The package targets use explicit source paths and do not include `Examples` or
-`Server`. See [Server](Server) for local catalog development and release
+The package does not include `Examples` or `Server`. See [Server](Server) for local catalog development and release
 publishing instructions.

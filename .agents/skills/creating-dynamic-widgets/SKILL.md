@@ -5,21 +5,32 @@ description: Author, validate, snapshot, version and publish a DynamicWidgetKit 
 
 # Creating dynamic widgets
 
-A program is data, not Swift. OpenUILang evaluates `layout.openui`; `DynamicWidgetView` draws it; `actions.js` runs per action invocation in a fresh JSContext. Never add program-specific code to `Sources/`.
+A program is data, not Swift. OpenUILang evaluates `layout.openui`; `DynamicWidgetView` draws it; `actions.js` runs per action invocation in a fresh JSContext. The kit only draws primitives: every size, color, spacing, label and color scheme is the layout's choice. Never add program-specific code or design decisions to `Sources/`.
 
-Start by copying the closest example in `Examples/Programs/`: `counter` (built-in actions), `travel` (toggles + JS clear), `subway` (location, network, refresh).
+Start by copying the closest example in `Examples/Programs/`: `counter` (built-in actions), `travel` (toggles + JS clear), `subway` (location, network, refresh, `$now` countdowns).
 
 ## 1. Bundle
 
 `Examples/Programs/<key>/` holds `program.json` and `layout.openui`, `actions.js`, `state.json`.
 
-- **Manifest:** `programKey` (matches the directory, `^[a-z0-9_-]+$`), `revision`, `title`, `summary`, `families`, `permissions` (`[]` or `["location"]`), `network` (exact lowercase hosts), `libraryVersion: 2`, `languageVersion: "1.3"`, and an optional `refresh` (a JS function name).
-- **State:** declare every persisted key in the layout as `$key = <default>` and in `state.json`; keep both defaults equal (`@Reset` uses the layout's).
+- **Manifest:** `programKey` (matches the directory, `^[a-z0-9_-]+$`), `revision`, `title`, `summary`, `families`, `permissions` (capability names such as `"location"`; the host must provide each one or install fails), `network` (exact lowercase hosts), `libraryVersion: 3`, `languageVersion: "1.3"`, and an optional `refresh` (a JS function name).
+- **State:** declare every persisted key in the layout as `$key = <default>` and in `state.json`; keep both defaults equal (`@Reset` uses the layout's). `state.json` cannot add keys. Never declare `$family` or `$now`.
 - **Limits:** layout 32 KiB UTF-8, JS 128 KiB UTF-8, encoded state 64 KiB, and encoded program/download bundle 256 KiB.
 
 ## 2. Layout
 
-Signatures live in `librarySource` (`Sources/DynamicWidgetKit/Runtime/WidgetRuntime.swift`): `Widget`, `Stack`, `Text`, `Metric`, `Progress`, `Badge`, `Countdown`, `Icon`, `Button`, `Spacer`, `Divider`. Explicit colors use `#RRGGBB`; `Widget` also accepts the special `system` background.
+Primitives (library version 3, positional arguments; signatures in `Sources/DynamicWidgetCore/Runtime/ComponentLibrary.swift`):
+
+```
+Widget(children, spacing?, align?, style?)          root, a vertical stack
+Stack(children, direction?, spacing?, align?, style?)   "vertical" | "horizontal" | "layered"
+Text(text, style?)   Time(at, format?, style?)   Icon(name, style?)   Progress(value, style?)
+Button(content, action, style?, label?, enabled?)   Spacer(minLength?)   Divider(style?)
+```
+
+`align` is `leading` (default), `center`, `trailing` or `baseline`. `Time.at` is Unix seconds; formats `relative` (default), `timer`, `offset`, `time`, `date`. Formatting functions: `@FormatNumber(value, decimals?)`, `@FormatDate(at, pattern)`, both in the device locale.
+
+**Style objects are the design tokens.** There are no named styles or presets. Define tokens as object literals and pass them as `style`: `title = {size: 16, weight: "semibold", design: "rounded", lines: 1, minScale: 0.7}`. Keys: text `size weight design color lines minScale monoDigits tracking textAlign`; box `padding paddingX paddingY width height minWidth minHeight align background radius opacity`; environment `tint scheme`. Unknown keys and bad values are layout errors. Colors: `primary secondary tertiary quaternary tint clear white black #RRGGBB #RRGGBBAA`. Vary tokens with `$family` ternaries (`size: large ? 96 : 46`). Full reference: `README.md`.
 
 | Family | Preview frame | Content after 16 pt margin |
 | --- | --- | --- |
@@ -27,32 +38,35 @@ Signatures live in `librarySource` (`Sources/DynamicWidgetKit/Runtime/WidgetRunt
 | medium | 338 × 158 | 306 × 126 |
 | large | 338 × 354 | 306 × 322 |
 
-Branch per size on `$family` (`$now` is Unix seconds). Make medium use the width, not more rows, and give large real content rather than empty space.
+Branch per size on `$family` (`$now` is Unix seconds of the entry). Make medium use the width, not more rows, and give large real content rather than empty space.
 
 **Rules learned the hard way:**
-- Put each `Button` in its own statement and use it once per rendered tree. Current runtimes resolve buttons chosen by `$family` or state ternaries using `componentId` when `statementId` is absent. For older runtimes, keep actionable Buttons outside ternaries and assert non-nil `statementId` in tests, as Subway revision 3 does.
-- No `Button` inside `@Each`. Nested `@Each` inside `Stack` is fine; templates use `item.name`, not `$item.name`.
+- A dark background needs `scheme: "dark"` on the same node (usually the root), or inherited `primary` text stays dark. Nothing picks a scheme from the background.
+- Stacks hug their content. Add `width: "fill"` (and `align`) to rows that should span the widget, or `Spacer` and trailing content won't move.
+- Compute labels in the layout: minutes-until is `train.at - $now <= 30 ? Text("Now", eta) : Text("" + @Ceil((train.at - $now) / 60) + " min", eta)`. Use `Time` only for labels that must tick between timeline entries.
+- Every statement must be reachable from `root`; an unused token is `invalidLayout("unused <name>")`.
+- Name each button as a statement (`add = Button(...)`) so its action ID is stable. Buttons may sit in ternaries and inside `@Each`; repeated IDs get `#1`, `#2`. Templates use `item.name`, not `$item.name`.
 - Cap and shape lists in JS (`soon`, `mediumGroups`, `largeColumns` in Subway); don't rely on truncation.
-- A hex `Widget` background selects the color scheme from its luminance so default text contrasts; explicit element colors still override it. Don't hard-code white text.
 - Small icon buttons are 29 pt circles: three plus two 4 pt gaps need 95 pt.
 - Provide empty, failure and offline states; never show a blank card.
 
 ## 3. Actions
 
-- `@Set($k, expr)` and `@Reset($k)` for local state. `@Execute("fn", args?)` for logic, network, location. Nothing else is allowed.
-- `function fn(ctx)` is a top-level global function. It gets `ctx.state`, `ctx.args` and `ctx.now` (**milliseconds**), and returns the **whole** state object (or mutates `ctx.state`). Missing keys reset to defaults.
-- `fetch(url)` and `location()` are **globals**, awaited. Fetch is a bodyless HTTPS GET to an exact declared host (port omitted or 443), with no URL credentials, mismatched Host header, redirects or cookies; the response must be under 512 KiB and complete within 8 s. Handle failures by keeping prior data and setting a failure flag.
+- `@Set($k, expr)` and `@Reset($k)` for local state. `@Execute("fn", args?)` for logic, network, capabilities. `Action([...])` runs steps in order. Nothing else is allowed.
+- `function fn(ctx)` is a top-level global function, possibly async. It gets `ctx.state`, `ctx.args` and `ctx.now` (**milliseconds**), and returns the **whole** state object (or mutates `ctx.state`). Missing keys reset to defaults; undeclared keys fail.
+- Each name in `permissions` becomes an awaited global taking one JSON value (`await location()`). `fetch(url)` is always a global. Fetch is a bodyless HTTPS GET to an exact declared host (port omitted or 443), with no URL credentials, mismatched Host header, redirects or cookies; the response must be under 512 KiB and complete within 8 s. A script run times out after 10 s. Handle failures by keeping prior data and setting a failure flag.
 - Never persist or send coordinates: resolve the nearest place locally and request it by ID.
 
 ## 4. Verify (all sizes, light and dark)
 
 1. `swift build && swift test`.
-2. Add the program to `testProgramLayoutsRenderForEveryFamily` and `testWidgetVisualSnapshots` in `Examples/WidgetDemo/Tests/DemoTests.swift`. Cover default, filled, long-text, empty and failure states, and assert every `Button` has a non-nil `statementId` when supporting runtimes older than the `componentId` fallback.
-3. Run `WidgetDemoTests` on an iOS simulator and **open every PNG**. Reject blank cards, overlap, clipped or ellipsized key labels, low contrast and big empty areas.
-4. Drive each button with `runtime.apply`; run `@Execute` through `JavaScriptActions.run` with a fixture host. Set the snapshot date near fixture timestamps, or countdowns read in millions of minutes.
+2. Add the program's render and action checks to `Tests/DynamicWidgetCoreTests/ExampleProgramTests.swift` (add its key to `keys`). Render every family with `runtime.render(state:family:now:)` and check texts, button IDs and key styles; cover default, filled, long-text, empty and failure states. Set `now` near fixture timestamps, or minute labels read in millions.
+3. Drive each button with `runtime.perform(actionID, state:family:now:execute:)`, passing a closure that stands in for the script, and check `ranScript`.
+4. Run `actions.js` itself with `ProgramScript.run(fn, in: source, arguments:, state:, now:, capabilities:)`, giving fixture capabilities: a `location` returning fixed coordinates, and a fixture `__fetch` capability wrapped as `fetch` by a `prelude`, as `capabilityIsAwaitedWithJSON` in `Tests/DynamicWidgetKitTests/ScriptTests.swift` does. These tests need an Apple platform.
+5. Add the program to the snapshot tests in `Examples/WidgetDemo/Tests/DemoTests.swift`, run `WidgetDemoTests` on an iOS simulator and **open every PNG**. Reject blank cards, overlap, clipped or ellipsized key labels, low contrast and big empty areas.
 
 ## 5. Version and publish
 
-- Published bytes are immutable. Any change to a published bundle means `revision + 1`, keeping every old state key compatible, or installed widgets stay on the old revision.
-- `npm --prefix Server test` runs TypeScript checks and Node tests. `npm --prefix Server run seed:sql` writes `.wrangler/seed.sql` and bundle files under `.wrangler/bundles/<key>/<revision>/<sha256>.json`; it computes each digest but does not print it.
+- Published bytes are immutable. Any change to a published bundle means `revision + 1`, keeping every old state key compatible, or installed widgets stay on the old revision. Library version 2 bundles do not load; republish them as new revisions with `libraryVersion: 3`.
+- `npm --prefix Server test` runs TypeScript checks and Node tests; update the revisions pinned in `Server/test/catalog.test.mjs`. `npm --prefix Server run seed:sql` writes `.wrangler/seed.sql` and bundle files under `.wrangler/bundles/<key>/<revision>/<sha256>.json`; it computes each digest but does not print it.
 - Publish **only the new revision**: upload that one R2 object, then insert its D1 row. Don't run the full remote seed, which re-uploads each current bundle and upserts catalog rows. Then check that the API digest, the download hash, the 304 response and the website source tabs match.

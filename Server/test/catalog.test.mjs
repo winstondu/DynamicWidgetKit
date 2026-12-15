@@ -77,20 +77,20 @@ test("every revision matches the raw fixture and its SHA-256", async () => {
   }
 });
 
-test("Counter revision 3 and Subway revision 4 publish current program state", async () => {
+test("Counter revision 4 and Subway revision 5 publish library version 3 programs", async () => {
   const subway = fixtures.find(({ item }) => item.programKey === "subway");
   const counter = fixtures.find(({ item }) => item.programKey === "counter");
   assert.ok(subway);
   assert.ok(counter);
-  assert.equal(subway.item.revision, 4);
-  assert.equal(counter.item.revision, 3);
+  assert.equal(subway.item.revision, 5);
+  assert.equal(counter.item.revision, 4);
+  for (const { item } of fixtures) assert.equal(item.libraryVersion, 3);
   const seed = readFileSync(".wrangler/seed.sql", "utf8");
-  assert.match(seed, /VALUES \('subway', 4,/);
-  assert.ok(seed.includes(`VALUES ('subway', 4, 1, '${subway.item.digest}',`));
-  assert.doesNotMatch(seed, /VALUES \('subway', 3,/);
-  assert.doesNotMatch(seed, /VALUES \('subway', 2,/);
-  assert.match(seed, /VALUES \('counter', 3,/);
-  assert.doesNotMatch(seed, /VALUES \('counter', 2,/);
+  assert.match(seed, /VALUES \('subway', 5,/);
+  assert.ok(seed.includes(`VALUES ('subway', 5, 1, '${subway.item.digest}',`));
+  for (const old of [2, 3, 4]) assert.doesNotMatch(seed, new RegExp(`VALUES \\('subway', ${old},`));
+  assert.match(seed, /VALUES \('counter', 4,/);
+  for (const old of [2, 3]) assert.doesNotMatch(seed, new RegExp(`VALUES \\('counter', ${old},`));
   assert.doesNotMatch(seed, /DELETE FROM programs/i);
 
   const response = await get(subway.path);
@@ -99,7 +99,8 @@ test("Counter revision 3 and Subway revision 4 publish current program state", a
     "failed", "groups", "largeColumns", "lines", "mediumGroups", "soon", "station", "updated", "vacation",
   ]);
   assert.ok(bundle.files["layout.openui"].includes("$largeColumns"));
-  assert.ok(bundle.files["layout.openui"].includes('Countdown(train.at, "compact")'));
+  assert.ok(bundle.files["layout.openui"].includes("@Ceil((train.at - $now) / 60)"));
+  assert.doesNotMatch(bundle.files["layout.openui"], /\b(Countdown|Badge|Metric)\(/);
   assert.ok(bundle.files["actions.js"].includes("const largeColumns"));
   assert.match(bundle.files["actions.js"], /slice\(0, 4\)/);
   assert.match(bundle.files["actions.js"], /mediumGroups = groups\.slice\(0, 2\)[\s\S]*?trains: group\.trains\.slice\(0, 3\)/);
