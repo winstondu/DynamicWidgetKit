@@ -328,8 +328,8 @@ a layout error (`invalidLayout`), so the widget shows the error card.
   (`Fri`), `"month"` (`Oct 2026`), `"time"` (`9:30 PM`), `"datetime"`
   (`Oct 9 at 9:30 PM`) or `"iso"` (`2026-10-09`, the day in the device's time
   zone). An ISO date-time without an offset is read in the device's time zone.
-  OpenUI also reads English dates such as `"Oct 9, 2026"` or `"10/9/2026"`; the
-  kit does not, and treats them as invalid.
+  Like OpenUI, it also reads the English dates JavaScript's `Date` reads, such
+  as `"Oct 9, 2026"`, `"10/9/2026"` or `"2026-10-09 21:30"`.
 
 Everything else is OpenUILang's own expression language: arithmetic, string
 `+`, ternaries, `@Each`, `@Filter`, `@Ceil`, `@Round`, `@Floor`.

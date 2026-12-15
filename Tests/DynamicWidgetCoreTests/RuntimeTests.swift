@@ -443,8 +443,27 @@ import Testing
         #expect(try formatDate(.text("2026-10"), .iso, zone: losAngeles) == "2026-09-30")
     }
 
+    /// OpenUI's DateParser reads the legacy English grammar of JavaScript's `Date` too.
+    @Test func formatDateReadsEnglishDates() throws {
+        let losAngeles = Self.losAngeles
+        for text in ["Oct 9, 2026", "October 9 2026", "10/9/2026", "9 Oct 2026", "Fri Oct 09 2026"] {
+            #expect(try formatDate(.text(text), .iso, zone: losAngeles) == "2026-10-09", "\(text)")
+        }
+        #expect(try formatDate(.text("10/9/2026 9:30 PM"), .datetime, zone: losAngeles) == "Oct 9 at 9:30\u{202f}PM")
+        #expect(try formatDate(.text("2026-10-09 21:30"), .datetime, zone: losAngeles) == "Oct 9 at 9:30\u{202f}PM")
+        #expect(try formatDate(.text("Oct 9, 2026 21:30 GMT"), .datetime) == "Oct 9 at 9:30\u{202f}PM")
+        #expect(try formatDate(.text("Oct 9, 2026 14:30 PDT"), .datetime) == "Oct 9 at 9:30\u{202f}PM")
+        // Two-digit legacy years below 50 are 20xx.
+        #expect(try formatDate(.text("10/9/26"), .iso) == "2026-10-09")
+        // A date that is not quite ISO falls back to the legacy grammar.
+        #expect(try formatDate(.text("2026-1-09"), .iso) == "2026-01-09")
+        for text in ["Oct 9, 2026 13:00 PM", "Oct 32, 2026", "Oct 9, 2026 25:00"] {
+            #expect(invalidLayoutReason { try formatDate(.text(text)) } == "invalid date \"\(text)\"", "\(text)")
+        }
+    }
+
     @Test func formatDateRejectsInvalidDates() {
-        let texts = ["", "soon", "2026-02-30", "2026-13-01", "2026-00-10", "2026-1-09", "2026-10-09T", "2026-10-09T25:00Z",
+        let texts = ["", "soon", "2026-02-30", "2026-13-01", "2026-00-10", "2026-10-09T", "2026-10-09T25:00Z",
                      "2026-10-09T24:30Z", "2026-10-09T24:00:00.5Z", "2026-10-09T21:60Z", "2026-10-09T21:30+24:00",
                      "2026-10-09T21:30Zulu", "-000000-01-01T00:00Z", "999999-01-01"]
         for text in texts {
