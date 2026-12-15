@@ -227,10 +227,9 @@ public final class WidgetCatalog: Sendable {
               program.languageVersion == item.languageVersion else { throw WidgetFailure.invalidDownload }
         guard program.libraryVersion == 1, program.languageVersion == "1.3" else { throw WidgetFailure.incompatible }
         let runtime = try WidgetRuntime(program: program)
-        _ = try runtime.render(state: runtime.defaults)
         try change { browser in
             guard browser.transfers[item.id]?.id == id else { throw WidgetFailure.changed }
-            _ = try store.install(program: program, digest: item.digest, defaults: runtime.defaults)
+            _ = try store.install(program: program, digest: item.digest, runtime: runtime)
             browser.transfers[item.id] = nil
         }
     }

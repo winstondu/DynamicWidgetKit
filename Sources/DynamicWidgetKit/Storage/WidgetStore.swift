@@ -81,9 +81,15 @@ public struct WidgetStore: Sendable {
         }
     }
 
-    /// The caller verifies the download digest and validates the program before installation.
+    /// The caller verifies the download digest before installation.
     public func install(program: WidgetProgram, digest: String, defaults: WidgetState) throws -> WidgetDocument {
-        try Self.validate(defaults, for: program)
+        let runtime = try WidgetRuntime(program: program)
+        guard defaults == runtime.defaults else { throw WidgetStoreError.incompatibleState }
+        return try install(program: program, digest: digest, runtime: runtime)
+    }
+
+    func install(program: WidgetProgram, digest: String, runtime: WidgetRuntime) throws -> WidgetDocument {
+        let defaults = runtime.defaults
         let installed: WidgetDocument? = try database.transaction {
             let current = try installedDocument(programKey: program.programKey)
             if let current, current.program.revision > program.revision {
@@ -100,6 +106,8 @@ public struct WidgetStore: Sendable {
                 return nil
             }
             let state = defaults.merging(current.state) { _, saved in saved }
+            // A matching type can still violate a new component's range or size limit.
+            guard (try? runtime.render(state: state)) != nil else { return nil }
             try database.execute("""
                 UPDATE documents SET revision = ?, state = ?, updated_at = unixepoch()
                 WHERE account = ? AND id = ?

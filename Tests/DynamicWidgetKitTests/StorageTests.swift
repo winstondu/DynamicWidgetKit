@@ -20,11 +20,24 @@ final class StorageTests: XCTestCase {
     }
 
     private func program(
-        revision: Int = 1, title: String = "Counter", schema: [String: String] = ["count": "integer"]
+        revision: Int = 1, title: String = "Counter", schema: [String: String] = ["count": "integer"],
+        source: String = "$count = 41\nroot = Metric(\"Count\", $count)"
     ) -> WidgetProgram {
         WidgetProgram(programKey: "counter", revision: revision, title: title, summary: "",
                       permissions: [], families: ["small"], libraryVersion: 1, languageVersion: "1.3",
-                      stateSchema: schema, source: "root = Text(\"Test\")")
+                      stateSchema: schema, source: source)
+    }
+
+    func testUpdateMustRenderWithSavedValues() throws {
+        let writer = try store()
+        let original = try writer.install(program: program(), digest: "one", defaults: defaults)
+        let saved = try writer.mutate(id: original.id, revision: 1) { _ in ["count": .integer(42)] }
+        let next = program(revision: 2, source: "$count = 0\nroot = Progress($count)")
+        let runtime = try WidgetRuntime(program: next)
+        XCTAssertThrowsError(try writer.install(program: next, digest: "two", defaults: runtime.defaults)) {
+            guard case WidgetStoreError.incompatibleState = $0 else { return XCTFail("Unexpected error \($0)") }
+        }
+        XCTAssertEqual(try store().document(id: original.id), saved)
     }
 
     func testStateSurvivesRelaunchAndDuplicateStaysPinned() throws {
@@ -38,7 +51,8 @@ final class StorageTests: XCTestCase {
         let copy = try writer.duplicate(id: document.id)
         XCTAssertNotEqual(copy.id, document.id)
         XCTAssertEqual(copy.state, changed.state)
-        let next = program(revision: 2, title: "New counter", schema: ["count": "integer", "visible": "boolean"])
+        let next = program(revision: 2, title: "New counter", schema: ["count": "integer", "visible": "boolean"],
+                           source: "$count = 0\n$visible = true\nroot = If($visible, Metric(\"Count\", $count), Text(\"Hidden\"))")
         let updated = try writer.install(program: next, digest: "two", defaults: ["count": .integer(0), "visible": .boolean(true)])
         XCTAssertEqual(updated.id, document.id)
         XCTAssertEqual(updated.title, next.title)
@@ -71,10 +85,11 @@ final class StorageTests: XCTestCase {
         XCTAssertThrowsError(try writer.install(program: program(title: "Changed"), digest: "one", defaults: defaults))
         XCTAssertThrowsError(try writer.install(program: program(), digest: "one", defaults: ["count": .integer(5)]))
 
-        let incompatible = program(revision: 2, schema: ["count": "string"])
+        let incompatible = program(revision: 2, schema: ["count": "string"], source: "$count = \"text\"\nroot = Text($count)")
         XCTAssertThrowsError(try writer.install(program: incompatible, digest: "two", defaults: ["count": .string("text")]))
         XCTAssertThrowsError(try writer.install(program: program(revision: 2), digest: "changed", defaults: defaults))
-        XCTAssertThrowsError(try writer.install(program: program(revision: 3, schema: [:]), digest: "three", defaults: [:]))
+        let removed = program(revision: 3, schema: [:], source: "root = Text(\"Test\")")
+        XCTAssertThrowsError(try writer.install(program: removed, digest: "three", defaults: [:]))
         XCTAssertEqual(try writer.document(id: document.id)?.program, document.program)
         let newDocument = try writer.install(program: program(revision: 4, title: "Latest"), digest: "four", defaults: defaults)
         XCTAssertEqual(newDocument.title, "Personal")
@@ -98,7 +113,8 @@ final class StorageTests: XCTestCase {
         XCTAssertEqual(station.utf8.count, 4096)
         let state: WidgetState = ["station": .string(station), "other": .null]
         let document = try store().install(
-            program: program(schema: ["station": "string", "other": "null"]),
+            program: program(schema: ["station": "string", "other": "null"],
+                             source: "$station = \"\"\n$other = null\nroot = Text($station)"),
             digest: "one", defaults: ["station": .string(""), "other": .null]
         )
         _ = try store().mutate(id: document.id, revision: 1) { _ in state }
