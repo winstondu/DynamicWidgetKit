@@ -33,6 +33,7 @@ Branch per size on `$family` (`$now` is Unix seconds). Make medium use the width
 - Put each `Button` in its own statement and use it once per rendered tree. Current runtimes resolve buttons chosen by `$family` or state ternaries using `componentId` when `statementId` is absent. For older runtimes, keep actionable Buttons outside ternaries and assert non-nil `statementId` in tests, as Subway revision 3 does.
 - No `Button` inside `@Each`. Nested `@Each` inside `Stack` is fine; templates use `item.name`, not `$item.name`.
 - Cap and shape lists in JS (`soon`, `mediumGroups`, `largeColumns` in Subway); don't rely on truncation.
+- In medium side-by-side columns, keep headings and rows single-line (single-line `Text` style or pre-shortened text) so columns line up row for row and icons stay aligned.
 - A hex `Widget` background selects the color scheme from its luminance so default text contrasts; explicit element colors still override it. Don't hard-code white text.
 - Small icon buttons are 29 pt circles: three plus two 4 pt gaps need 95 pt.
 - Provide empty, failure and offline states; never show a blank card.

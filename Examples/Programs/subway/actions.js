@@ -44,14 +44,14 @@ function parseTrains(feed, now) {
     const trip = stop.trip || {};
     const headsign = [stop.headsign, trip.destination?.name].find(value => value);
     const direction = String((headsign || (trip.directionId ? "Uptown" : "Downtown")).split(" & ")[0]).slice(0, 64);
-    const destination = headsign || direction;
+    const destination = trip.destination?.name || stop.headsign || direction;
     const route = routeName(trip.route?.id);
     if (!directions.has(direction)) directions.set(direction, []);
     directions.get(direction).push({
       route,
       color: routeColor(route),
       textColor: routeTextColor(route),
-      destination: destination === direction ? "" : destination,
+      destination,
       at
     });
   }
@@ -85,7 +85,7 @@ async function refresh(ctx) {
     const mediumGroups = groups.slice(0, 2).map((group, index) => ({
       direction: group.direction,
       ...(index === 1 ? { divider: true } : {}),
-      trains: group.trains.slice(0, 3)
+      trains: group.trains.slice(0, 2)
     }));
     const soon = groups.flatMap(group => group.trains.map(train => ({
       ...train,

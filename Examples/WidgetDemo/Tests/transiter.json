@@ -4,7 +4,20 @@
     {
       "arrival": { "time": "1900000030" },
       "headsign": "Downtown & Brooklyn",
-      "trip": { "route": { "id": "A" }, "directionId": false }
+      "trip": {
+        "route": { "id": "A" },
+        "directionId": false,
+        "destination": { "name": "Far Rockaway-Mott Av" }
+      }
+    },
+    {
+      "arrival": { "time": "1900000060" },
+      "headsign": "Downtown & Brooklyn",
+      "trip": {
+        "route": { "id": "A" },
+        "directionId": false,
+        "destination": { "name": "Lefferts Blvd" }
+      }
     },
     {
       "departure": { "time": "1900000120" },

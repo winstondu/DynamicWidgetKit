@@ -9,22 +9,21 @@ $soon = []
 $largeColumns = []
 routeBadges = @Each($lines, "line", Badge(line.route, line.color, line.textColor))
 badges = Stack(routeBadges, "horizontal", 6)
-refresh = Button("Refresh", @Execute("refresh"), $family == "small" ? "icon" : "glyph", "arrow.clockwise")
+refresh = Button("Refresh", @Execute("refresh"), "icon", "arrow.clockwise")
 stationTitle = Text($station == "" ? "Nearby subway" : $station, "headline")
-updatedLabel = $updated == 0 ? null : Countdown($updated, "elapsed", "#B7C0D2")
 empty = Text("Tap refresh to find the nearest station", "caption")
 vacation = Text("Vacation mode — you're far from NYC", "body")
 failure = Text("Arrivals unavailable — tap refresh", "caption")
-smallRows = @Each($soon, "train", Stack([Badge(train.route, train.color, train.textColor), Spacer(), Countdown(train.at, "compact")], "horizontal", 6, "center"))
+smallRows = @Each($soon, "train", Stack([Badge(train.route, train.color, train.textColor), Spacer(), Countdown(train.at, "minutes")], "horizontal", 6, "center"))
 mediumRows = @Each($mediumGroups, "group", Stack([
     group.divider ? Divider() : null,
     Stack([
-        Text(group.direction, "title", "#FFFFFF", "bold"),
+        Text(group.direction, "headline", "#FFFFFF", "bold"),
         @Each(group.trains, "train", Stack([
             Badge(train.route, train.color, train.textColor),
-            Text(train.destination == "" ? group.direction : train.destination, "body", "#FFFFFF", "semibold"),
+            Text(train.destination == "" ? group.direction : train.destination, "headline", "#FFFFFF", "semibold"),
             Spacer(),
-            Countdown(train.at, "compact")
+            Countdown(train.at, "minutes")
         ], "horizontal", 6, "center"))
     ], "vertical", 4, "trailing")
 ], "horizontal", 10))
@@ -32,15 +31,14 @@ largeColumnViews = @Each($largeColumns, "column", Stack(@Each(column, "group", S
     Text(group.direction, "title", "#FFFFFF", "bold"),
     @Each(group.trains, "train", Stack([
         Badge(train.route, train.color, train.textColor),
-        Text(train.destination == "" ? group.direction : train.destination, "body", "#FFFFFF", "semibold"),
+        Text(train.destination == "" ? group.direction : train.destination, "caption", "#FFFFFF", "semibold"),
         Spacer(),
-        Countdown(train.at, "compact")
+        Countdown(train.at, "minutes")
     ], "horizontal", 6, "center"))
-], "vertical", 8, "leading")), "vertical", 16))
+], "vertical", 8, "trailing")), "vertical", 16))
 header = Stack([
     $family == "small" ? badges : stationTitle,
     Spacer(),
-    $family == "small" ? null : updatedLabel,
     refresh
 ], "horizontal", 8, "center")
 smallTitle = $family == "small" ? stationTitle : null

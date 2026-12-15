@@ -100,10 +100,15 @@ test("Counter revision 3 and Subway revision 5 publish current program state", a
     "failed", "groups", "largeColumns", "lines", "mediumGroups", "soon", "station", "updated", "vacation",
   ]);
   assert.ok(bundle.files["layout.openui"].includes("$largeColumns"));
-  assert.ok(bundle.files["layout.openui"].includes('Countdown(train.at, "compact")'));
+  assert.ok(bundle.files["layout.openui"].includes('Countdown(train.at, "minutes")'));
+  assert.ok(bundle.files["layout.openui"].includes('Text(group.direction, "headline"'));
+  assert.ok(bundle.files["layout.openui"].includes(
+    'Text(train.destination == "" ? group.direction : train.destination, "headline"'
+  ));
   assert.ok(bundle.files["actions.js"].includes("const largeColumns"));
   assert.match(bundle.files["actions.js"], /slice\(0, 4\)/);
-  assert.match(bundle.files["actions.js"], /mediumGroups = groups\.slice\(0, 2\)[\s\S]*?trains: group\.trains\.slice\(0, 3\)/);
+  assert.match(bundle.files["actions.js"], /const destination = trip\.destination\?\.name \|\| stop\.headsign \|\| direction/);
+  assert.match(bundle.files["actions.js"], /mediumGroups = groups\.slice\(0, 2\)[\s\S]*?trains: group\.trains\.slice\(0, 2\)/);
   assert.match(bundle.files["actions.js"], /largeColumns = \[[\s\S]*?\.map\(column => column\.length === 2[\s\S]*?trains: group\.trains\.slice\(0, 2\)/);
 
   const counterResponse = await get(counter.path);
