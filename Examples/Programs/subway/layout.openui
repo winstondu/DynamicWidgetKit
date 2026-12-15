@@ -21,31 +21,31 @@ mediumRows = @Each($mediumGroups, "group", Stack([
         Text(group.heading ? group.heading : group.direction, "headline", "#FFFFFF", "bold"),
         @Each(group.trains, "train", Stack([
             Badge(train.route, train.color, train.textColor),
-            Text(train.label ? train.label : (train.destination == "" ? group.direction : train.destination), "headline", "#FFFFFF", "semibold"),
+            Text(train.label ? train.label : (train.destination == "" ? group.direction : train.destination), "caption", "#FFFFFF", "semibold"),
             Spacer(),
             Countdown(train.at, "minutes")
-        ], "horizontal", 6, "center"))
+        ], "horizontal", 2, "center"))
     ], "vertical", 4, "trailing")
-], "horizontal", 10))
+], "horizontal", 4))
 largeGroupViews = @Each($mediumGroups, "group", Stack([
     group.divider ? Divider() : null,
     Stack([
-        Text(group.direction, "title", "#FFFFFF", "bold"),
+        Text(group.heading ? group.heading : group.direction, "headline", "#FFFFFF", "bold"),
         @Each(group.largeTrains ? group.largeTrains : group.trains, "train", Stack([
             Badge(train.route, train.color, train.textColor),
-            Text(train.destination == "" ? group.direction : train.destination, "caption", "#FFFFFF", "semibold"),
+            Text(train.label ? train.label : (train.destination == "" ? group.direction : train.destination), "caption", "#FFFFFF", "semibold"),
             Spacer(),
             Countdown(train.at, "minutes")
-        ], "horizontal", 6, "center"))
+        ], "horizontal", 2, "center"))
     ], "vertical", 8, "trailing")
-], "horizontal", 10))
+], "horizontal", 4))
 header = Stack([
     $family == "small" ? badges : stationTitle,
     Spacer(),
     refresh
 ], "horizontal", 8, "center")
 smallTitle = $family == "small" ? stationTitle : null
-mediumBody = Stack(mediumRows, "horizontal", 10)
-largeBody = Stack(largeGroupViews, "horizontal", 10)
+mediumBody = Stack(mediumRows, "horizontal", 0)
+largeBody = Stack(largeGroupViews, "horizontal", 0)
 body = $vacation ? vacation : $failed ? failure : $station == "" ? empty : ($family == "small" ? smallRows : $family == "medium" ? mediumBody : largeBody)
 root = Widget([header, smallTitle, body], "#000000")

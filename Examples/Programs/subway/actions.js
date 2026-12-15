@@ -35,19 +35,38 @@ function routeTextColor(route) {
   return ["N", "Q", "R", "W"].includes(route) ? "#111111" : "#FFFFFF";
 }
 
-const MEDIUM_HEADING_LIMIT = 7;
-const MEDIUM_LABEL_LIMIT = 6;
+const MEDIUM_HEADING_LIMIT = 18;
+const MEDIUM_LABEL_LIMIT = 12;
 
-function shortText(value, separators, limit) {
+function cutText(value, separators) {
   const text = String(value || "").trim();
   const end = separators.reduce((length, separator) => {
     const index = text.indexOf(separator);
     return index >= 0 ? Math.min(length, index) : length;
   }, text.length);
-  const shortened = text.slice(0, end).trim() || text;
-  return shortened.length > limit
-    ? `${shortened.slice(0, limit - 1).trimEnd()}…`
-    : shortened;
+  return text.slice(0, end).trim() || text;
+}
+
+function capText(value, limit) {
+  return value.length > limit
+    ? `${value.slice(0, limit - 1).trimEnd()}…`
+    : value;
+}
+
+function shortText(value, separators, limit) {
+  return capText(cutText(value, separators), limit);
+}
+
+function shortDestination(value) {
+  let destination = cutText(value, ["-", "–", " via ", " & "]);
+  const suffix = destination.match(/ (?:Blvd|Avs?|Sts?)$/);
+  if (suffix) {
+    const withoutSuffix = destination.slice(0, -suffix[0].length).trim();
+    if (withoutSuffix.length >= 4 && !/^\d+$/.test(withoutSuffix)) {
+      destination = withoutSuffix;
+    }
+  }
+  return capText(destination, MEDIUM_LABEL_LIMIT);
 }
 
 function directionOrder(directionId) {
@@ -129,16 +148,23 @@ async function refresh(ctx) {
     if (!response.ok) throw new Error("Arrivals unavailable.");
     const feed = await response.json();
     const groups = parseTrains(feed, Math.floor(ctx.now / 1000));
-    const mediumGroups = groups.map((group, index) => ({
-      direction: group.direction,
-      heading: shortText(group.direction, [" local", " via", " express", " & ", " - "], MEDIUM_HEADING_LIMIT),
-      ...(index === 1 ? { divider: true } : {}),
-      trains: group.trains.slice(0, 2).map(train => ({
+    const mediumGroups = groups.map((group, index) => {
+      const trains = group.trains.map(train => ({
         ...train,
-        label: shortText(train.destination, ["-", "–", " via "], MEDIUM_LABEL_LIMIT)
-      })),
-      largeTrains: group.trains.slice(0, 6)
-    }));
+        label: shortDestination(train.destination)
+      }));
+      return {
+        direction: group.direction,
+        heading: shortText(
+          group.direction,
+          [" local", " via ", " express", " & ", " - "],
+          MEDIUM_HEADING_LIMIT
+        ),
+        ...(index === 1 ? { divider: true } : {}),
+        trains: trains.slice(0, 2),
+        largeTrains: trains.slice(0, 6)
+      };
+    });
     const soon = groups.flatMap(group => group.trains.map(train => ({
       ...train,
       direction: group.direction

@@ -155,16 +155,16 @@ final class DemoTests: XCTestCase {
         }
         let mediumGroups: [[String: Any]] = groups.prefix(2).enumerated().map { index, group in
             let groupTrains = group["trains"] as? [[String: Any]] ?? []
-            let mediumTrains = Array(groupTrains.prefix(2)).map { train -> [String: Any] in
+            let displayTrains = groupTrains.map { train -> [String: Any] in
                 var mediumTrain = train
-                mediumTrain["label"] = "Fulton St"
+                mediumTrain["label"] = "Fulton"
                 return mediumTrain
             }
             var mediumGroup: [String: Any] = [
                 "direction": group["direction"] ?? "",
                 "heading": group["direction"] ?? "",
-                "trains": mediumTrains,
-                "largeTrains": groupTrains
+                "trains": Array(displayTrains.prefix(2)),
+                "largeTrains": displayTrains
             ]
             if index == 1 { mediumGroup["divider"] = true }
             return mediumGroup
@@ -413,6 +413,8 @@ final class DemoTests: XCTestCase {
         XCTAssertFalse(color.isEmpty)
         XCTAssertFalse(textColor.isEmpty)
         XCTAssertFalse(trainTextColor.isEmpty)
+        var largeALabels = [String]()
+        var allLargeLabels = [String]()
         for (index, groupValue) in mediumGroups.enumerated() {
             guard case .object(let group) = groupValue,
                   case .string(let heading)? = group["heading"],
@@ -420,7 +422,7 @@ final class DemoTests: XCTestCase {
                   case .array(let largeTrains)? = group["largeTrains"] else {
                 return XCTFail("The medium groups did not contain display fields and train lists.")
             }
-            XCTAssertEqual(heading, index == 0 ? "Manhat…" : "Brookl…")
+            XCTAssertEqual(heading, index == 0 ? "Manhattan" : "Brooklyn")
             XCTAssertLessThanOrEqual(trains.count, 2)
             XCTAssertEqual(largeTrains.count, 6)
             let labels = trains.compactMap { value -> String? in
@@ -428,13 +430,27 @@ final class DemoTests: XCTestCase {
                       case .string(let label)? = train["label"] else { return nil }
                 return label
             }
-            XCTAssertEqual(labels, index == 0 ? ["168 St", "168 St"] : ["Far R…", "Broad…"])
+            XCTAssertEqual(labels, index == 0 ? ["168 St", "168 St"] : ["Far Rockaway", "Broadway"])
+            let largeTrainLabels = largeTrains.compactMap { value -> String? in
+                guard case .object(let train) = value,
+                      case .string(let label)? = train["label"] else { return nil }
+                return label
+            }
+            allLargeLabels.append(contentsOf: largeTrainLabels)
+            largeALabels.append(contentsOf: largeTrains.compactMap { value -> String? in
+                guard case .object(let train) = value,
+                      case .string("A")? = train["route"],
+                      case .string(let label)? = train["label"] else { return nil }
+                return label
+            })
             if index == 1 {
                 XCTAssertEqual(group["divider"], .bool(true))
             } else {
                 XCTAssertNil(group["divider"])
             }
         }
+        XCTAssertEqual(Set(largeALabels), Set(["168 St", "Inwood", "Far Rockaway", "Lefferts"]))
+        XCTAssertTrue(Set(allLargeLabels).contains("Euclid"))
         for groupValue in groups {
             guard case .object(let group) = groupValue,
                   case .array(let trains)? = group["trains"] else {
@@ -659,29 +675,45 @@ final class DemoTests: XCTestCase {
                 }
                 return ["directionId": directionIndex == 0 ? false : true, "direction": direction, "trains": trains]
             }
-            func shortText(_ value: String, separators: [String], limit: Int) -> String {
+            func cutText(_ value: String, separators: [String]) -> String {
                 let end = separators.compactMap { value.range(of: $0)?.lowerBound }.min(by: <) ?? value.endIndex
-                var shortened = String(value[..<end]).trimmingCharacters(in: .whitespaces)
-                if shortened.isEmpty { shortened = value }
-                if shortened.count > limit {
-                    shortened = String(shortened.prefix(limit - 1)).trimmingCharacters(in: .whitespaces) + "…"
+                let shortened = String(value[..<end]).trimmingCharacters(in: .whitespaces)
+                return shortened.isEmpty ? value : shortened
+            }
+            func capText(_ value: String, limit: Int) -> String {
+                guard value.count > limit else { return value }
+                return String(value.prefix(limit - 1)).trimmingCharacters(in: .whitespaces) + "…"
+            }
+            func shortDestination(_ value: String) -> String {
+                var destination = cutText(value, separators: ["-", "–", " via ", " & "])
+                if let suffix = destination.range(of: #" (?:Blvd|Avs?|Sts?)$"#, options: .regularExpression) {
+                    let withoutSuffix = String(destination[..<suffix.lowerBound]).trimmingCharacters(in: .whitespaces)
+                    if withoutSuffix.count >= 4, Int(withoutSuffix) == nil {
+                        destination = withoutSuffix
+                    }
                 }
-                return shortened
+                return capText(destination, limit: 12)
+            }
+            func shortHeading(_ value: String) -> String {
+                capText(
+                    cutText(value, separators: [" local", " via ", " express", " & ", " - "]),
+                    limit: 18
+                )
             }
             let mediumGroups: [[String: Any]] = groups.prefix(2).enumerated().map { index, group in
                 let direction = group["direction"] as? String ?? ""
                 let groupTrains = group["trains"] as? [[String: Any]] ?? []
-                let mediumTrains = groupTrains.prefix(2).map { train -> [String: Any] in
+                let displayTrains = groupTrains.map { train -> [String: Any] in
                     var mediumTrain = train
                     let destination = train["destination"] as? String ?? ""
-                    mediumTrain["label"] = shortText(destination, separators: ["-", "–", " via "], limit: 6)
+                    mediumTrain["label"] = shortDestination(destination)
                     return mediumTrain
                 }
                 var mediumGroup: [String: Any] = [
                     "direction": direction,
-                    "heading": shortText(direction, separators: [" local", " via", " express", " & ", " - "], limit: 7),
-                    "trains": mediumTrains,
-                    "largeTrains": groupTrains
+                    "heading": shortHeading(direction),
+                    "trains": Array(displayTrains.prefix(2)),
+                    "largeTrains": displayTrains
                 ]
                 if index == 1 { mediumGroup["divider"] = true }
                 return mediumGroup
@@ -723,7 +755,7 @@ final class DemoTests: XCTestCase {
                   case .string(let heading)? = group["heading"] else { return nil }
             return heading
         }
-        XCTAssertEqual(longHeadings, ["Northe…", "Brookl…"])
+        XCTAssertEqual(longHeadings, ["Northern Manhattan", "Brooklyn"])
         guard case .array(let twoDirectionColumns)? = richSubwayState["largeColumns"] else {
             return XCTFail("The two-direction snapshot fixture was incomplete.")
         }
@@ -840,13 +872,13 @@ final class DemoTests: XCTestCase {
                        name: "subway-brooklyn-\(name).png", at: subwaySnapshotDate)
         }
         try render(refreshedSubway, family: .systemMedium, width: 338, height: 158,
-                   name: "subway-brooklyn-medium.png", at: subwaySnapshotDate, version: 8)
+                   name: "subway-brooklyn-medium.png", at: subwaySnapshotDate, version: 9)
         try render(refreshedSubway, family: .systemLarge, width: 338, height: 354,
-                   name: "subway-brooklyn-large.png", at: subwaySnapshotDate, version: 8)
+                   name: "subway-brooklyn-large.png", at: subwaySnapshotDate, version: 9)
         try render(longHeadingSubway, family: .systemMedium, width: 338, height: 158,
-                   name: "subway-long-heading-medium.png", at: subwaySnapshotDate, version: 8)
+                   name: "subway-long-heading-medium.png", at: subwaySnapshotDate, version: 9)
         try render(revision3Subway, family: .systemMedium, width: 338, height: 158,
-                   name: "subway-rev3-state-medium.png", at: subwaySnapshotDate, version: 8)
+                   name: "subway-rev3-state-medium.png", at: subwaySnapshotDate, version: 9)
         try render(emptySubway, family: .systemMedium, width: 338, height: 158,
                    name: "subway-empty-medium.png")
         try render(vacationSubway, family: .systemMedium, width: 338, height: 158,
