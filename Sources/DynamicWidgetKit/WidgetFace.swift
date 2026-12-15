@@ -5,6 +5,7 @@ import WidgetKit
 public struct WidgetFace: Sendable {
     public let documentKey: String
     public let revision: Int
+    public let programKey: String
     public let content: WidgetNode
     public let families: [String]
     public let sensitive: Bool
@@ -15,6 +16,7 @@ public struct WidgetFace: Sendable {
         self.content = try runtime.render(state: document.state)
         self.documentKey = document.id
         self.revision = document.program.revision
+        self.programKey = document.program.programKey
         self.families = document.program.families
         self.sensitive = document.program.permissions.contains("location")
         self.locationActions = try Set(content.actions.filter {
@@ -76,10 +78,13 @@ public struct WidgetFaceView: View {
                 if face.locationActions.contains(key) {
                     Image(systemName: "arrow.clockwise").font(.headline).frame(width: 32, height: 30)
                 } else {
+                    let selected = label.hasPrefix("✓")
+                    let fill = Color(red: 0.84, green: 0.98, blue: 0.46)
                     Text(label).font(.system(size: large ? 17 : small ? 12 : 14, weight: .semibold))
                         .lineLimit(1).minimumScaleFactor(0.65)
                         .frame(maxWidth: .infinity, minHeight: large ? 42 : small ? 28 : 36)
-                        .background(.white.opacity(label.hasPrefix("✓") ? 0.32 : 0.15), in: Capsule())
+                        .foregroundStyle(selected ? Color.black : Color.white)
+                        .background(selected ? fill : .white.opacity(0.15), in: Capsule())
                 }
             }.buttonStyle(.plain).accessibilityLabel(label).disabled(!enabled))
         case .stack(let items):

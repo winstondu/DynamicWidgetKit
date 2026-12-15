@@ -103,6 +103,12 @@ struct DisplayWidget: Widget {
             Group {
                 if let face = entry.face {
                     WidgetFaceView(face: face, date: entry.date)
+                        .overlay(alignment: .topTrailing) {
+                            if ["travel", "counter"].contains(face.programKey) {
+                                Image(face.programKey).resizable().frame(width: 25, height: 25)
+                                    .accessibilityHidden(true)
+                            }
+                        }
                 } else if entry.sample {
                     VStack(alignment: .leading) {
                         Label("Counter", systemImage: "number").font(.headline)
