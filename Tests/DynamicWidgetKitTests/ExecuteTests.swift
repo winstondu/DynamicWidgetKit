@@ -1,7 +1,20 @@
 import Foundation
-import OpenUIExecute
 import XCTest
+@testable import OpenUIExecute
 @testable import DynamicWidgetKit
+
+private final class ContextReleaseProbe: @unchecked Sendable {
+    private let lock = NSLock()
+    private var reference: WeakJavaScriptContext?
+
+    func record(_ reference: WeakJavaScriptContext) {
+        lock.withLock { self.reference = reference }
+    }
+
+    var isReleased: Bool {
+        lock.withLock { reference?.isReleased ?? false }
+    }
+}
 
 private actor MockExecuteHost: ExecuteHost {
     private let data: Data
@@ -39,6 +52,23 @@ final class ExecuteTests: XCTestCase {
         )
         XCTAssertEqual(first, .object(["count": .number(1)]))
         XCTAssertEqual(second, first)
+    }
+
+    func testRunReleasesItsJavaScriptContext() async throws {
+        let probe = ContextReleaseProbe()
+        _ = try await JavaScriptActions.run(
+            script: "function count(ctx) { ctx.state.count = 1; }",
+            function: "count",
+            args: .object([:]),
+            state: .object([:]),
+            host: MockExecuteHost(),
+            timeout: .seconds(2),
+            contextObserver: { probe.record($0) }
+        )
+        for _ in 0..<50 where !probe.isReleased {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        XCTAssertTrue(probe.isReleased)
     }
 
     func testAsyncFetchCanBeAwaitedAndResponseSupportsTextAndJSON() async throws {

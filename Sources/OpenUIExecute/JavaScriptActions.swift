@@ -92,6 +92,16 @@ public enum ExecuteError: LocalizedError, Equatable {
     }
 }
 
+final class WeakJavaScriptContext: @unchecked Sendable {
+    private weak var context: JSContext?
+
+    init(_ context: JSContext) {
+        self.context = context
+    }
+
+    var isReleased: Bool { context == nil }
+}
+
 public struct ExecuteResponse: Sendable {
     public let status: Int
     public let headers: [String: String]
@@ -183,30 +193,61 @@ public enum JavaScriptActions {
         host: any ExecuteHost,
         timeout: Duration = .seconds(10)
     ) async throws -> JSON {
+        try await run(
+            script: script, function: function, args: args, state: state,
+            host: host, timeout: timeout, contextObserver: nil
+        )
+    }
+
+    static func run(
+        script: String,
+        function: String,
+        args: JSON,
+        state: JSON,
+        host: any ExecuteHost,
+        timeout: Duration,
+        contextObserver: (@Sendable (WeakJavaScriptContext) -> Void)?
+    ) async throws -> JSON {
         guard case .object = state else { throw ExecuteError.invalidResult }
         let queue = DispatchQueue(label: "com.dynamicwidgetkit.execute.\(UUID().uuidString)")
         return try await withCheckedThrowingContinuation { continuation in
             let lock = NSLock()
             var finished = false
+            var timeoutTask: Task<Void, Never>?
             func finish(_ result: Result<JSON, Error>) {
-                let shouldResume = lock.withLock {
-                    guard !finished else { return false }
+                let (shouldResume, task) = lock.withLock {
+                    guard !finished else { return (false, nil) }
                     finished = true
-                    return true
+                    defer { timeoutTask = nil }
+                    return (true, timeoutTask)
                 }
-                if shouldResume { continuation.resume(with: result) }
+                guard shouldResume else { return }
+                task?.cancel()
+                continuation.resume(with: result)
             }
 
-            Task {
-                try? await Task.sleep(for: timeout)
+            let task = Task {
+                do {
+                    try await Task.sleep(for: timeout)
+                } catch {
+                    return
+                }
                 finish(.failure(ExecuteError.timeout))
             }
+            let cancelTask = lock.withLock {
+                if finished { return true }
+                timeoutTask = task
+                return false
+            }
+            if cancelTask { task.cancel() }
 
             queue.async {
                 guard let context = JSContext(), let stateObject = state.foundationValue as? [String: Any] else {
                     finish(.failure(ExecuteError.invalidResult))
                     return
                 }
+                contextObserver?(WeakJavaScriptContext(context))
+                weak var weakContext = context
                 context.exceptionHandler = { _, exception in
                     finish(.failure(ExecuteError.script(exception?.toString() ?? "JavaScript action failed.")))
                 }
@@ -226,8 +267,9 @@ public enum JavaScriptActions {
                       };
                     };
                     """)
-                let fetch: @convention(block) (String, JSValue?) -> JSValue = { urlString, options in
-                    JSValue(newPromiseIn: context) { resolve, reject in
+                let fetch: @convention(block) (String, JSValue?) -> JSValue? = { urlString, options in
+                    guard let promiseContext = weakContext else { return nil }
+                    return JSValue(newPromiseIn: promiseContext) { resolve, reject in
                         queue.async {
                             Task {
                                 do {
@@ -252,6 +294,7 @@ public enum JavaScriptActions {
                                     }
                                     let response = try await host.fetch(request)
                                     queue.async {
+                                        guard let context = weakContext else { return }
                                         let body = String(decoding: response.body, as: UTF8.self)
                                         let result: [String: Any] = [
                                             "status": response.status,
@@ -266,6 +309,7 @@ public enum JavaScriptActions {
                                     }
                                 } catch {
                                     queue.async {
+                                        guard let context = weakContext else { return }
                                         reject?.call(withArguments: [
                                             JSValue(object: error.localizedDescription, in: context)!
                                         ])
@@ -275,12 +319,14 @@ public enum JavaScriptActions {
                         }
                     }
                 }
-                let location: @convention(block) () -> JSValue = {
-                    JSValue(newPromiseIn: context) { resolve, reject in
+                let location: @convention(block) () -> JSValue? = {
+                    guard let promiseContext = weakContext else { return nil }
+                    return JSValue(newPromiseIn: promiseContext) { resolve, reject in
                         Task {
                             do {
                                 let coordinate = try await host.location()
                                 queue.async {
+                                    guard let context = weakContext else { return }
                                     resolve?.call(withArguments: [JSValue(object: [
                                         "latitude": coordinate.latitude,
                                         "longitude": coordinate.longitude,
@@ -289,6 +335,7 @@ public enum JavaScriptActions {
                                 }
                             } catch {
                                 queue.async {
+                                    guard let context = weakContext else { return }
                                     reject?.call(withArguments: [
                                         JSValue(object: error.localizedDescription, in: context)!
                                     ])
