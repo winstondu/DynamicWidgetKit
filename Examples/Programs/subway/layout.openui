@@ -18,24 +18,27 @@ smallRows = @Each($soon, "train", Stack([Badge(train.route, train.color, train.t
 mediumRows = @Each($mediumGroups, "group", Stack([
     group.divider ? Divider() : null,
     Stack([
-        Text(group.direction, "headline", "#FFFFFF", "bold"),
+        Text(group.heading ? group.heading : group.direction, "headline", "#FFFFFF", "bold"),
         @Each(group.trains, "train", Stack([
             Badge(train.route, train.color, train.textColor),
-            Text(train.destination == "" ? group.direction : train.destination, "headline", "#FFFFFF", "semibold"),
+            Text(train.label ? train.label : (train.destination == "" ? group.direction : train.destination), "headline", "#FFFFFF", "semibold"),
             Spacer(),
             Countdown(train.at, "minutes")
         ], "horizontal", 6, "center"))
     ], "vertical", 4, "trailing")
 ], "horizontal", 10))
-largeColumnViews = @Each($largeColumns, "column", Stack(@Each(column, "group", Stack([
-    Text(group.direction, "title", "#FFFFFF", "bold"),
-    @Each(group.trains, "train", Stack([
-        Badge(train.route, train.color, train.textColor),
-        Text(train.destination == "" ? group.direction : train.destination, "caption", "#FFFFFF", "semibold"),
-        Spacer(),
-        Countdown(train.at, "minutes")
-    ], "horizontal", 6, "center"))
-], "vertical", 8, "trailing")), "vertical", 16))
+largeGroupViews = @Each($mediumGroups, "group", Stack([
+    group.divider ? Divider() : null,
+    Stack([
+        Text(group.direction, "title", "#FFFFFF", "bold"),
+        @Each(group.largeTrains ? group.largeTrains : group.trains, "train", Stack([
+            Badge(train.route, train.color, train.textColor),
+            Text(train.destination == "" ? group.direction : train.destination, "caption", "#FFFFFF", "semibold"),
+            Spacer(),
+            Countdown(train.at, "minutes")
+        ], "horizontal", 6, "center"))
+    ], "vertical", 8, "trailing")
+], "horizontal", 10))
 header = Stack([
     $family == "small" ? badges : stationTitle,
     Spacer(),
@@ -43,6 +46,6 @@ header = Stack([
 ], "horizontal", 8, "center")
 smallTitle = $family == "small" ? stationTitle : null
 mediumBody = Stack(mediumRows, "horizontal", 10)
-largeBody = Stack(largeColumnViews, "horizontal", 12)
+largeBody = Stack(largeGroupViews, "horizontal", 10)
 body = $vacation ? vacation : $failed ? failure : $station == "" ? empty : ($family == "small" ? smallRows : $family == "medium" ? mediumBody : largeBody)
 root = Widget([header, smallTitle, body], "#000000")

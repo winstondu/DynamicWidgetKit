@@ -35,19 +35,45 @@ function routeTextColor(route) {
   return ["N", "Q", "R", "W"].includes(route) ? "#111111" : "#FFFFFF";
 }
 
+const MEDIUM_HEADING_LIMIT = 7;
+const MEDIUM_LABEL_LIMIT = 6;
+
+function shortText(value, separators, limit) {
+  const text = String(value || "").trim();
+  const end = separators.reduce((length, separator) => {
+    const index = text.indexOf(separator);
+    return index >= 0 ? Math.min(length, index) : length;
+  }, text.length);
+  const shortened = text.slice(0, end).trim() || text;
+  return shortened.length > limit
+    ? `${shortened.slice(0, limit - 1).trimEnd()}…`
+    : shortened;
+}
+
+function directionOrder(directionId) {
+  if (directionId === false || directionId === 0 || directionId === "0") return 0;
+  if (directionId === true || directionId === 1 || directionId === "1") return 1;
+  return 2;
+}
+
 function parseTrains(feed, now) {
   const directions = new Map();
   for (const stop of feed.stopTimes || []) {
     const timeValue = stop.arrival?.time ?? stop.departure?.time;
     const at = Number(timeValue);
-    if (!Number.isFinite(at) || at <= 0) continue;
+    if (!Number.isFinite(at) || at <= now) continue;
     const trip = stop.trip || {};
-    const headsign = [stop.headsign, trip.destination?.name].find(value => value);
-    const direction = String((headsign || (trip.directionId ? "Uptown" : "Downtown")).split(" & ")[0]).slice(0, 64);
-    const destination = trip.destination?.name || stop.headsign || direction;
+    const directionId = trip.directionId;
+    const key = directionId == null ? "unknown" : String(directionId);
+    if (!directions.has(key)) {
+      directions.set(key, { directionId, headsigns: new Map(), trains: [] });
+    }
+    const group = directions.get(key);
+    const headsign = String(stop.headsign || "").trim();
+    if (headsign) group.headsigns.set(headsign, (group.headsigns.get(headsign) || 0) + 1);
+    const destination = String(trip.destination?.name || stop.headsign || "").trim();
     const route = routeName(trip.route?.id);
-    if (!directions.has(direction)) directions.set(direction, []);
-    directions.get(direction).push({
+    group.trains.push({
       route,
       color: routeColor(route),
       textColor: routeTextColor(route),
@@ -55,10 +81,31 @@ function parseTrains(feed, now) {
       at
     });
   }
-  return [...directions.entries()].map(([direction, trains]) => ({
-    direction,
-    trains: trains.filter(train => train.at > now).sort((a, b) => a.at - b.at).slice(0, 4)
-  })).filter(group => group.trains.length).slice(0, 4);
+  return [...directions.values()].map(group => {
+    group.trains.sort((a, b) => a.at - b.at);
+    let direction = "";
+    let mostFrequent = 0;
+    for (const [headsign, count] of group.headsigns) {
+      if (count > mostFrequent) {
+        direction = headsign;
+        mostFrequent = count;
+      }
+    }
+    if (!direction) {
+      direction = group.directionId === true || group.directionId === 1 || group.directionId === "1"
+        ? "Downtown" : "Uptown";
+    }
+    return {
+      directionId: group.directionId,
+      direction,
+      trains: group.trains.slice(0, 6).map(train => ({
+        ...train,
+        destination: train.destination || direction
+      }))
+    };
+  }).filter(group => group.trains.length)
+    .sort((a, b) => directionOrder(a.directionId) - directionOrder(b.directionId))
+    .slice(0, 2);
 }
 
 async function refresh(ctx) {
@@ -82,22 +129,21 @@ async function refresh(ctx) {
     if (!response.ok) throw new Error("Arrivals unavailable.");
     const feed = await response.json();
     const groups = parseTrains(feed, Math.floor(ctx.now / 1000));
-    const mediumGroups = groups.slice(0, 2).map((group, index) => ({
+    const mediumGroups = groups.map((group, index) => ({
       direction: group.direction,
+      heading: shortText(group.direction, [" local", " via", " express", " & ", " - "], MEDIUM_HEADING_LIMIT),
       ...(index === 1 ? { divider: true } : {}),
-      trains: group.trains.slice(0, 2)
+      trains: group.trains.slice(0, 2).map(train => ({
+        ...train,
+        label: shortText(train.destination, ["-", "–", " via "], MEDIUM_LABEL_LIMIT)
+      })),
+      largeTrains: group.trains.slice(0, 6)
     }));
     const soon = groups.flatMap(group => group.trains.map(train => ({
       ...train,
       direction: group.direction
     }))).sort((a, b) => a.at - b.at).slice(0, 2);
-    const largeGroups = groups.slice(0, 4);
-    const largeColumns = [
-      [largeGroups[0], largeGroups[2]].filter(Boolean),
-      [largeGroups[1], largeGroups[3]].filter(Boolean)
-    ].filter(column => column.length).map(column => column.length === 2
-      ? column.map(group => ({ ...group, trains: group.trains.slice(0, 2) }))
-      : column);
+    const largeColumns = groups.map(group => [group]);
     return Object.assign(previous, {
       station: feed.name || station.name,
       lines: station.lines.split(" ").map(route => ({

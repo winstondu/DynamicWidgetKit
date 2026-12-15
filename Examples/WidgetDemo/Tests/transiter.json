@@ -1,28 +1,113 @@
 {
-  "name": "Kingston-Throop Avs",
+  "name": "Nostrand Av",
   "stopTimes": [
     {
       "arrival": { "time": "1900000030" },
-      "headsign": "Downtown & Brooklyn",
+      "headsign": "Manhattan local via Central Park",
       "trip": {
         "route": { "id": "A" },
         "directionId": false,
-        "destination": { "name": "Far Rockaway-Mott Av" }
+        "destination": { "name": "168 St" }
       }
     },
     {
       "arrival": { "time": "1900000060" },
-      "headsign": "Downtown & Brooklyn",
+      "headsign": "Euclid - Lefferts - Rockaways",
+      "trip": {
+        "route": { "id": "A" },
+        "directionId": true,
+        "destination": { "name": "Far Rockaway-Mott Av" }
+      }
+    },
+    {
+      "arrival": { "time": "1900000090" },
+      "headsign": "Manhattan local via Central Park",
+      "trip": {
+        "route": { "id": "C" },
+        "directionId": false,
+        "destination": { "name": "168 St" }
+      }
+    },
+    {
+      "arrival": { "time": "1900000120" },
+      "headsign": "Brooklyn - Rockaway Express",
+      "trip": {
+        "route": { "id": "C" },
+        "directionId": true,
+        "destination": { "name": "Broadway-Lafayette Street" }
+      }
+    },
+    {
+      "arrival": { "time": "1900000150" },
+      "headsign": "Manhattan local via Central Park",
       "trip": {
         "route": { "id": "A" },
         "directionId": false,
+        "destination": { "name": "Inwood-207 St" }
+      }
+    },
+    {
+      "arrival": { "time": "1900000180" },
+      "headsign": "Euclid - Lefferts - Rockaways",
+      "trip": {
+        "route": { "id": "A" },
+        "directionId": true,
         "destination": { "name": "Lefferts Blvd" }
       }
     },
     {
-      "departure": { "time": "1900000120" },
-      "headsign": "Uptown",
-      "trip": { "route": { "id": "C" }, "directionId": true }
+      "arrival": { "time": "1900000210" },
+      "headsign": "Manhattan local via Central Park",
+      "trip": {
+        "route": { "id": "C" },
+        "directionId": false,
+        "destination": { "name": "168 St" }
+      }
+    },
+    {
+      "arrival": { "time": "1900000240" },
+      "headsign": "Brooklyn - Rockaway Express",
+      "trip": {
+        "route": { "id": "C" },
+        "directionId": true,
+        "destination": { "name": "Euclid Av" }
+      }
+    },
+    {
+      "arrival": { "time": "1900000270" },
+      "headsign": "Manhattan local via Central Park",
+      "trip": {
+        "route": { "id": "A" },
+        "directionId": false,
+        "destination": { "name": "Inwood-207 St" }
+      }
+    },
+    {
+      "arrival": { "time": "1900000300" },
+      "headsign": "Brooklyn - Rockaway Express",
+      "trip": {
+        "route": { "id": "A" },
+        "directionId": true,
+        "destination": { "name": "Far Rockaway-Mott Av" }
+      }
+    },
+    {
+      "arrival": { "time": "1900000330" },
+      "headsign": "Manhattan",
+      "trip": {
+        "route": { "id": "C" },
+        "directionId": false,
+        "destination": { "name": "168 St" }
+      }
+    },
+    {
+      "arrival": { "time": "1900000360" },
+      "headsign": "Brooklyn - Rockaway Express",
+      "trip": {
+        "route": { "id": "C" },
+        "directionId": true,
+        "destination": { "name": "Euclid Av" }
+      }
     }
   ]
 }

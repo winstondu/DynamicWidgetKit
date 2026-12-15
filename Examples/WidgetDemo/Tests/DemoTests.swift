@@ -140,37 +140,39 @@ final class DemoTests: XCTestCase {
             )
         )
         let runtime = try WidgetRuntime(program: program)
-        let trains: [[String: Any]] = (0..<16).map { index in
+        let trains: [[String: Any]] = (0..<12).map { index in
             [
-                "route": "A", "color": "#0039A6", "textColor": "#FFFFFF",
+                "route": index.isMultiple(of: 2) ? "A" : "C", "color": "#0039A6", "textColor": "#FFFFFF",
                 "destination": "Fulton St", "at": Date.now.timeIntervalSince1970 + Double(index * 60)
             ]
         }
-        let groups: [[String: Any]] = (0..<4).map { index in
+        let groups: [[String: Any]] = (0..<2).map { index in
             [
-                "direction": "Direction \(index)",
-                "trains": Array(trains[(index * 4)..<(index * 4 + 4)])
+                "directionId": index == 0 ? false : true,
+                "direction": index == 0 ? "Manhattan" : "Brooklyn",
+                "trains": Array(trains[(index * 6)..<(index * 6 + 6)])
             ]
         }
         let mediumGroups: [[String: Any]] = groups.prefix(2).enumerated().map { index, group in
             let groupTrains = group["trains"] as? [[String: Any]] ?? []
+            let mediumTrains = Array(groupTrains.prefix(2)).map { train -> [String: Any] in
+                var mediumTrain = train
+                mediumTrain["label"] = "Fulton St"
+                return mediumTrain
+            }
             var mediumGroup: [String: Any] = [
                 "direction": group["direction"] ?? "",
-                "trains": Array(groupTrains.prefix(2))
+                "heading": group["direction"] ?? "",
+                "trains": mediumTrains,
+                "largeTrains": groupTrains
             ]
             if index == 1 { mediumGroup["divider"] = true }
             return mediumGroup
         }
-        let largeColumns: [[[String: Any]]] = [[groups[0], groups[2]], [groups[1], groups[3]]].map { column in
-            column.map { group in
-                var cappedGroup = group
-                cappedGroup["trains"] = Array((group["trains"] as? [[String: Any]] ?? []).prefix(2))
-                return cappedGroup
-            }
-        }
+        let largeColumns: [[[String: Any]]] = groups.map { [$0] }
         let stateData = try JSONSerialization.data(withJSONObject: [
-            "station": "Kingston-Throop Avs",
-            "lines": [["route": "A", "color": "#0039A6", "textColor": "#FFFFFF"]],
+            "station": "Nostrand Av",
+            "lines": [["route": "A", "color": "#0039A6", "textColor": "#FFFFFF"], ["route": "C", "color": "#0039A6", "textColor": "#FFFFFF"]],
             "updated": 0,
             "vacation": false,
             "failed": false,
@@ -195,10 +197,10 @@ final class DemoTests: XCTestCase {
             switch family {
             case "small": XCTAssertEqual(countdowns, 2)
             case "medium": XCTAssertEqual(countdowns, 4)
-            case "large": XCTAssertEqual(countdowns, 8)
+            case "large": XCTAssertEqual(countdowns, 12)
             default: XCTFail("Unexpected family: \(family)")
             }
-            XCTAssertEqual(dividers, family == "medium" ? 1 : 0)
+            XCTAssertEqual(dividers, family == "small" ? 0 : 1)
         }
     }
 
@@ -303,9 +305,9 @@ final class DemoTests: XCTestCase {
             from: Data(contentsOf: directory.appending(path: "program.json"))
         )
         XCTAssertEqual(actionManifest.revision, 5)
-        XCTAssertEqual(station, "Kingston-Throop Avs")
+        XCTAssertEqual(station, "Nostrand Av")
         XCTAssertFalse(groups.isEmpty)
-        XCTAssertLessThanOrEqual(groups.count, 4)
+        XCTAssertEqual(groups.count, 2)
         XCTAssertLessThanOrEqual(mediumGroups.count, 2)
         XCTAssertLessThanOrEqual(soon.count, 2)
         XCTAssertLessThanOrEqual(largeColumns.count, 2)
@@ -314,6 +316,7 @@ final class DemoTests: XCTestCase {
                   case .string(let direction)? = group["direction"] else { return nil }
             return direction
         }
+        XCTAssertEqual(groupDirections, ["Manhattan local via Central Park", "Brooklyn - Rockaway Express"])
         let aDestinations = groups.flatMap { value -> [String] in
             guard case .object(let group) = value,
                   case .array(let trains)? = group["trains"] else { return [] }
@@ -325,13 +328,34 @@ final class DemoTests: XCTestCase {
                 return destination
             }
         }
-        XCTAssertEqual(Set(aDestinations), Set(["Far Rockaway-Mott Av", "Lefferts Blvd"]))
+        XCTAssertEqual(Set(aDestinations), Set(["168 St", "Inwood-207 St", "Far Rockaway-Mott Av", "Lefferts Blvd"]))
+        var groupDirectionIDs = [Bool]()
+        for groupValue in groups {
+            guard case .object(let group) = groupValue,
+                  case .bool(let directionId)? = group["directionId"],
+                  case .array(let trains)? = group["trains"] else {
+                return XCTFail("The groups did not contain direction IDs and trains.")
+            }
+            groupDirectionIDs.append(directionId)
+            XCTAssertEqual(Set(trains.compactMap { value -> String? in
+                guard case .object(let train) = value,
+                      case .string(let route)? = train["route"] else { return nil }
+                return route
+            }), Set(["A", "C"]))
+            let times = trains.compactMap { value -> Double? in
+                guard case .object(let train) = value,
+                      case .number(let at)? = train["at"] else { return nil }
+                return at
+            }
+            XCTAssertEqual(times, times.sorted())
+        }
+        XCTAssertEqual(groupDirectionIDs, [false, true])
         var largeColumnDirections = [[String]]()
         for value in largeColumns {
             guard case .array(let column) = value else {
                 return XCTFail("The large columns did not contain group lists.")
             }
-            XCTAssertLessThanOrEqual(column.count, 2)
+            XCTAssertEqual(column.count, 1)
             for groupValue in column {
                 guard case .object(let group) = groupValue,
                       case .string(let direction)? = group["direction"],
@@ -347,7 +371,7 @@ final class DemoTests: XCTestCase {
                 case .array(let sourceTrains)? = source["trains"] else {
                     return XCTFail("The large group was missing from the source groups.")
                 }
-                XCTAssertEqual(trains.count, column.count == 2 ? min(sourceTrains.count, 2) : sourceTrains.count)
+                XCTAssertEqual(trains.count, min(sourceTrains.count, 6))
             }
             largeColumnDirections.append(column.compactMap { value in
                 guard case .object(let group) = value,
@@ -355,11 +379,7 @@ final class DemoTests: XCTestCase {
                 return direction
             })
         }
-        let expectedColumns = [
-            [0, 2].compactMap { groupDirections.indices.contains($0) ? groupDirections[$0] : nil },
-            [1, 3].compactMap { groupDirections.indices.contains($0) ? groupDirections[$0] : nil }
-        ].filter { !$0.isEmpty }
-        XCTAssertEqual(largeColumnDirections, expectedColumns)
+        XCTAssertEqual(largeColumnDirections, groupDirections.map { [$0] })
         for value in groups {
             guard case .object(let group) = value,
                   case .string(let direction)? = group["direction"],
@@ -395,10 +415,20 @@ final class DemoTests: XCTestCase {
         XCTAssertFalse(trainTextColor.isEmpty)
         for (index, groupValue) in mediumGroups.enumerated() {
             guard case .object(let group) = groupValue,
-                  case .array(let trains)? = group["trains"] else {
-                return XCTFail("The medium groups did not contain train lists.")
+                  case .string(let heading)? = group["heading"],
+                  case .array(let trains)? = group["trains"],
+                  case .array(let largeTrains)? = group["largeTrains"] else {
+                return XCTFail("The medium groups did not contain display fields and train lists.")
             }
+            XCTAssertEqual(heading, index == 0 ? "Manhat…" : "Brookl…")
             XCTAssertLessThanOrEqual(trains.count, 2)
+            XCTAssertEqual(largeTrains.count, 6)
+            let labels = trains.compactMap { value -> String? in
+                guard case .object(let train) = value,
+                      case .string(let label)? = train["label"] else { return nil }
+                return label
+            }
+            XCTAssertEqual(labels, index == 0 ? ["168 St", "168 St"] : ["Far R…", "Broad…"])
             if index == 1 {
                 XCTAssertEqual(group["divider"], .bool(true))
             } else {
@@ -410,17 +440,41 @@ final class DemoTests: XCTestCase {
                   case .array(let trains)? = group["trains"] else {
                 return XCTFail("The groups did not contain train lists.")
             }
-            XCTAssertLessThanOrEqual(trains.count, 4)
+            XCTAssertLessThanOrEqual(trains.count, 6)
         }
         let urls = await host.requestURLs()
         XCTAssertEqual(urls.count, 1)
         XCTAssertEqual(urls.first?.host, "realtimerail.nyc")
-        XCTAssertEqual(urls.first?.lastPathComponent, "A47")
-        XCTAssertFalse(urls.first?.absoluteString.contains("40.6782") == true)
-        XCTAssertFalse(urls.first?.absoluteString.contains("-73.9442") == true)
+        XCTAssertEqual(urls.first?.lastPathComponent, "A46")
+        XCTAssertFalse(urls.first?.absoluteString.contains("40.680438") == true)
+        XCTAssertFalse(urls.first?.absoluteString.contains("-73.950426") == true)
         let encoded = String(decoding: try result.encoded(), as: UTF8.self)
-        XCTAssertFalse(encoded.contains("40.6782"))
-        XCTAssertFalse(encoded.contains("-73.9442"))
+        XCTAssertFalse(encoded.contains("40.680438"))
+        XCTAssertFalse(encoded.contains("-73.950426"))
+
+        var noHeadsignFeed = try XCTUnwrap(JSONSerialization.jsonObject(with: fixture) as? [String: Any])
+        var noHeadsignStopTimes = try XCTUnwrap(noHeadsignFeed["stopTimes"] as? [[String: Any]])
+        for index in noHeadsignStopTimes.indices {
+            noHeadsignStopTimes[index].removeValue(forKey: "headsign")
+        }
+        noHeadsignFeed["stopTimes"] = noHeadsignStopTimes
+        let noHeadsignResponse = try JSONSerialization.data(withJSONObject: noHeadsignFeed)
+        let noHeadsignResult = try await JavaScriptActions.run(
+            script: script,
+            function: "refresh",
+            state: OpenUIExecute.JSON.object([:]),
+            host: SubwayFixtureHost(response: noHeadsignResponse)
+        )
+        guard case .object(let noHeadsignState) = noHeadsignResult,
+              case .array(let noHeadsignGroups)? = noHeadsignState["groups"] else {
+            return XCTFail("The action did not return groups without headsigns.")
+        }
+        let fallbackDirections = noHeadsignGroups.compactMap { value -> String? in
+            guard case .object(let group) = value,
+                  case .string(let direction)? = group["direction"] else { return nil }
+            return direction
+        }
+        XCTAssertEqual(fallbackDirections, ["Uptown", "Downtown"])
 
         let manifest = try JSONDecoder().decode(
             ProgramManifest.self,
@@ -580,28 +634,21 @@ final class DemoTests: XCTestCase {
         let refreshedState = try JSONDecoder().decode(WidgetState.self, from: refreshResult.encoded())
         func richState(
             from base: WidgetState,
-            directions: [String] = ["Manhattan local via Central Park", "Brooklyn"],
+            directions: [String] = ["Manhattan local via Central Park", "Brooklyn - Rockaway Express"],
             longDestinationIndex: Int = 1,
             at date: Date
         ) throws -> WidgetState {
-            let minutes = [16.0, 29.0, 42.0, 57.0]
+            let minutes = [16.0, 29.0, 42.0, 57.0, 70.0, 83.0]
             let groups: [[String: Any]] = directions.enumerated().map { directionIndex, direction in
                 let trains: [[String: Any]] = minutes.enumerated().map { trainIndex, arrival in
-                    let route = directionIndex == 0 ? "A" : "4"
-                    let color = route == "A" ? "#0039A6" : "#00933C"
-                    let destination: String
-                    if directionIndex == 0 {
-                        switch trainIndex {
-                        case 0: destination = "Far Rockaway–Mott Av"
-                        case 1: destination = "Lefferts Blvd"
-                        case 2: destination = "Inwood–207 St"
-                        default: destination = "168 St"
-                        }
-                    } else if directionIndex == directions.count - 1 && trainIndex == longDestinationIndex {
-                        destination = "Broadway–Lafayette Street"
-                    } else {
-                        destination = direction
-                    }
+                    let route = trainIndex.isMultiple(of: 2) ? "A" : "C"
+                    let color = "#0039A6"
+                    let destinations = directionIndex == 0
+                        ? ["Far Rockaway–Mott Av", "Inwood–207 St", "Lefferts Blvd", "Broadway–Lafayette Street", "Inwood–207 St", "168 St"]
+                        : ["Far Rockaway–Mott Av", "Broadway–Lafayette Street", "Lefferts Blvd", "Euclid Av", "Far Rockaway–Mott Av", "Euclid Av"]
+                    let destination = trainIndex == longDestinationIndex && directionIndex == directions.count - 1
+                        ? "Broadway–Lafayette Street"
+                        : destinations[trainIndex]
                     return [
                         "route": route,
                         "color": color,
@@ -610,35 +657,44 @@ final class DemoTests: XCTestCase {
                         "at": date.timeIntervalSince1970 + arrival * 60
                     ]
                 }
-                return ["direction": direction, "trains": trains]
+                return ["directionId": directionIndex == 0 ? false : true, "direction": direction, "trains": trains]
+            }
+            func shortText(_ value: String, separators: [String], limit: Int) -> String {
+                let end = separators.compactMap { value.range(of: $0)?.lowerBound }.min(by: <) ?? value.endIndex
+                var shortened = String(value[..<end]).trimmingCharacters(in: .whitespaces)
+                if shortened.isEmpty { shortened = value }
+                if shortened.count > limit {
+                    shortened = String(shortened.prefix(limit - 1)).trimmingCharacters(in: .whitespaces) + "…"
+                }
+                return shortened
             }
             let mediumGroups: [[String: Any]] = groups.prefix(2).enumerated().map { index, group in
+                let direction = group["direction"] as? String ?? ""
+                let groupTrains = group["trains"] as? [[String: Any]] ?? []
+                let mediumTrains = groupTrains.prefix(2).map { train -> [String: Any] in
+                    var mediumTrain = train
+                    let destination = train["destination"] as? String ?? ""
+                    mediumTrain["label"] = shortText(destination, separators: ["-", "–", " via "], limit: 6)
+                    return mediumTrain
+                }
                 var mediumGroup: [String: Any] = [
-                    "direction": group["direction"] ?? "",
-                    "trains": Array((group["trains"] as? [[String: Any]] ?? []).prefix(2))
+                    "direction": direction,
+                    "heading": shortText(direction, separators: [" local", " via", " express", " & ", " - "], limit: 7),
+                    "trains": mediumTrains,
+                    "largeTrains": groupTrains
                 ]
                 if index == 1 { mediumGroup["divider"] = true }
                 return mediumGroup
             }
-            let largeColumns: [[[String: Any]]] = [
-                [0, 2].compactMap { groups.indices.contains($0) ? groups[$0] : nil },
-                [1, 3].compactMap { groups.indices.contains($0) ? groups[$0] : nil }
-            ].filter { !$0.isEmpty }.map { column in
-                guard column.count == 2 else { return column }
-                return column.map { group in
-                    var largeGroup = group
-                    largeGroup["trains"] = Array((group["trains"] as? [[String: Any]] ?? []).prefix(2))
-                    return largeGroup
-                }
-            }
+            let largeColumns: [[[String: Any]]] = groups.map { [$0] }
             let allTrains = groups
                 .flatMap { $0["trains"] as? [[String: Any]] ?? [] }
                 .sorted { ($0["at"] as? Double ?? 0) < ($1["at"] as? Double ?? 0) }
             var object = try XCTUnwrap(
                 JSONSerialization.jsonObject(with: JSONEncoder().encode(base)) as? [String: Any]
             )
-            object["station"] = "Nevins St"
-            object["lines"] = [["route": "4", "color": "#00933C", "textColor": "#FFFFFF"]]
+            object["station"] = "Nostrand Av"
+            object["lines"] = [["route": "A", "color": "#0039A6", "textColor": "#FFFFFF"], ["route": "C", "color": "#0039A6", "textColor": "#FFFFFF"]]
             object["updated"] = Date.now.timeIntervalSince1970 - 1
             object["vacation"] = false
             object["failed"] = false
@@ -651,14 +707,23 @@ final class DemoTests: XCTestCase {
             )
         }
         let richSubwayState = try richState(from: refreshedState, at: subwaySnapshotDate)
-        let fourDirectionState = try richState(
+        let longHeadingState = try richState(
             from: refreshedState,
-            directions: ["Manhattan", "Outbound", "Brooklyn", "Queens"],
+            directions: ["Northern Manhattan express", "Brooklyn - Rockaway Express"],
             longDestinationIndex: 1,
             at: subwaySnapshotDate
         )
         XCTAssertEqual(Set(richSubwayState.keys), Set(subway.initialState.keys))
-        XCTAssertEqual(Set(fourDirectionState.keys), Set(subway.initialState.keys))
+        XCTAssertEqual(Set(longHeadingState.keys), Set(subway.initialState.keys))
+        guard case .array(let longHeadingGroups)? = longHeadingState["mediumGroups"] else {
+            return XCTFail("The long-heading fixture did not contain medium groups.")
+        }
+        let longHeadings = longHeadingGroups.compactMap { value -> String? in
+            guard case .object(let group) = value,
+                  case .string(let heading)? = group["heading"] else { return nil }
+            return heading
+        }
+        XCTAssertEqual(longHeadings, ["Northe…", "Brookl…"])
         guard case .array(let twoDirectionColumns)? = richSubwayState["largeColumns"] else {
             return XCTFail("The two-direction snapshot fixture was incomplete.")
         }
@@ -670,11 +735,11 @@ final class DemoTests: XCTestCase {
                 return XCTFail("The two-direction large fixture did not contain train lists.")
             }
             XCTAssertEqual(column.count, 1)
-            XCTAssertEqual(trains.count, 4)
+            XCTAssertEqual(trains.count, 6)
         }
         let fixtureSubway = try install(subway, state: refreshedState)
         let refreshedSubway = try install(subway, state: richSubwayState)
-        let fourDirectionSubway = try install(subway, state: fourDirectionState)
+        let longHeadingSubway = try install(subway, state: longHeadingState)
         let emptySubway = try install(subway, state: subway.initialState)
 
         var revision3State = richSubwayState
@@ -685,9 +750,11 @@ final class DemoTests: XCTestCase {
                 var legacyGroup: [String: DynamicWidgetKit.JSON] = [:]
                 if let direction = group["direction"] { legacyGroup["direction"] = direction }
                 var legacyTrains = Array(trains.prefix(2))
-                if !legacyTrains.isEmpty, case .object(var train) = legacyTrains[0] {
-                    train["destination"] = .string("")
-                    legacyTrains[0] = .object(train)
+                for index in legacyTrains.indices {
+                    guard case .object(var train) = legacyTrains[index] else { continue }
+                    train["label"] = nil
+                    if index == 0 { train["destination"] = .string("") }
+                    legacyTrains[index] = .object(train)
                 }
                 legacyGroup["trains"] = .array(legacyTrains)
                 return .object(legacyGroup)
@@ -720,7 +787,7 @@ final class DemoTests: XCTestCase {
         assertRefreshButtonIDs(emptySubway, stateName: "Empty")
         assertRefreshButtonIDs(fixtureSubway, stateName: "Transiter fixture")
         assertRefreshButtonIDs(refreshedSubway, stateName: "Rich fixture")
-        assertRefreshButtonIDs(fourDirectionSubway, stateName: "Four-direction fixture")
+        assertRefreshButtonIDs(longHeadingSubway, stateName: "Long-heading fixture")
         assertRefreshButtonIDs(revision3Subway, stateName: "Revision 3 saved state")
         let richWidget = DynamicWidget(document: refreshedSubway, now: subwaySnapshotDate)
         XCTAssertNil(richWidget.failureReason)
@@ -735,34 +802,19 @@ final class DemoTests: XCTestCase {
         }
         XCTAssertEqual(richCountdownCount, 4)
         XCTAssertEqual(richDividerCount, 1)
-        let fourDirectionWidget = DynamicWidget(document: fourDirectionSubway, now: subwaySnapshotDate)
-        XCTAssertNil(fourDirectionWidget.failureReason)
-        guard case .array(let fourDirectionGroups)? = fourDirectionState["groups"],
-              case .array(let fourDirectionColumns)? = fourDirectionState["largeColumns"] else {
-            return XCTFail("The four-direction snapshot fixture was incomplete.")
+        let richLarge = try XCTUnwrap(richWidget.trees["large"])
+        var richLargeElements = [richLarge]
+        var richLargeCountdownCount = 0
+        var richLargeDividerCount = 0
+        while let element = richLargeElements.popLast() {
+            if element.typeName == "Countdown" { richLargeCountdownCount += 1 }
+            if element.typeName == "Divider" { richLargeDividerCount += 1 }
+            richLargeElements.append(contentsOf: element.childElements)
         }
-        XCTAssertEqual(fourDirectionGroups.count, 4)
-        XCTAssertEqual(fourDirectionColumns.count, 2)
-        for value in fourDirectionGroups {
-            guard case .object(let group) = value,
-                  case .array(let trains)? = group["trains"] else {
-                return XCTFail("The four-direction snapshot fixture did not contain train lists.")
-            }
-            XCTAssertEqual(trains.count, 4)
-        }
-        for value in fourDirectionColumns {
-            guard case .array(let column) = value else {
-                return XCTFail("The four-direction large fixture did not contain group lists.")
-            }
-            XCTAssertEqual(column.count, 2)
-            for value in column {
-                guard case .object(let group) = value,
-                      case .array(let trains)? = group["trains"] else {
-                    return XCTFail("The four-direction large fixture did not contain train lists.")
-                }
-                XCTAssertEqual(trains.count, 2)
-            }
-        }
+        XCTAssertEqual(richLargeCountdownCount, 12)
+        XCTAssertEqual(richLargeDividerCount, 1)
+        let longHeadingWidget = DynamicWidget(document: longHeadingSubway, now: subwaySnapshotDate)
+        XCTAssertNil(longHeadingWidget.failureReason)
         let revision3Widget = DynamicWidget(document: revision3Subway, now: subwaySnapshotDate)
         XCTAssertNil(revision3Widget.failureReason)
         let revision3Medium = try XCTUnwrap(revision3Widget.trees["medium"])
@@ -788,13 +840,13 @@ final class DemoTests: XCTestCase {
                        name: "subway-brooklyn-\(name).png", at: subwaySnapshotDate)
         }
         try render(refreshedSubway, family: .systemMedium, width: 338, height: 158,
-                   name: "subway-brooklyn-medium.png", at: subwaySnapshotDate, version: 7)
+                   name: "subway-brooklyn-medium.png", at: subwaySnapshotDate, version: 8)
         try render(refreshedSubway, family: .systemLarge, width: 338, height: 354,
-                   name: "subway-brooklyn-large.png", at: subwaySnapshotDate, version: 7)
-        try render(fourDirectionSubway, family: .systemLarge, width: 338, height: 354,
-                   name: "subway-four-directions-large.png", at: subwaySnapshotDate, version: 7)
+                   name: "subway-brooklyn-large.png", at: subwaySnapshotDate, version: 8)
+        try render(longHeadingSubway, family: .systemMedium, width: 338, height: 158,
+                   name: "subway-long-heading-medium.png", at: subwaySnapshotDate, version: 8)
         try render(revision3Subway, family: .systemMedium, width: 338, height: 158,
-                   name: "subway-rev3-state-medium.png", at: subwaySnapshotDate)
+                   name: "subway-rev3-state-medium.png", at: subwaySnapshotDate, version: 8)
         try render(emptySubway, family: .systemMedium, width: 338, height: 158,
                    name: "subway-empty-medium.png")
         try render(vacationSubway, family: .systemMedium, width: 338, height: 158,
@@ -836,7 +888,7 @@ private actor SubwayFixtureHost: ExecuteHost {
     }
 
     func location() async throws -> ExecuteCoordinate {
-        ExecuteCoordinate(latitude: 40.6782, longitude: -73.9442, accuracy: 5)
+        ExecuteCoordinate(latitude: 40.680438, longitude: -73.950426, accuracy: 5)
     }
 
     func requestURLs() -> [URL] { urls }

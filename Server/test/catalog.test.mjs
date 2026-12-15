@@ -101,15 +101,22 @@ test("Counter revision 3 and Subway revision 5 publish current program state", a
   ]);
   assert.ok(bundle.files["layout.openui"].includes("$largeColumns"));
   assert.ok(bundle.files["layout.openui"].includes('Countdown(train.at, "minutes")'));
-  assert.ok(bundle.files["layout.openui"].includes('Text(group.direction, "headline"'));
   assert.ok(bundle.files["layout.openui"].includes(
-    'Text(train.destination == "" ? group.direction : train.destination, "headline"'
+    'Text(group.heading ? group.heading : group.direction, "headline"'
   ));
+  assert.ok(bundle.files["layout.openui"].includes(
+    'Text(train.label ? train.label : (train.destination == "" ? group.direction : train.destination), "headline"'
+  ));
+  assert.ok(bundle.files["layout.openui"].includes(
+    "group.largeTrains ? group.largeTrains : group.trains"
+  ));
+  assert.ok(bundle.files["layout.openui"].includes("@Each($mediumGroups"));
   assert.ok(bundle.files["actions.js"].includes("const largeColumns"));
-  assert.match(bundle.files["actions.js"], /slice\(0, 4\)/);
-  assert.match(bundle.files["actions.js"], /const destination = trip\.destination\?\.name \|\| stop\.headsign \|\| direction/);
-  assert.match(bundle.files["actions.js"], /mediumGroups = groups\.slice\(0, 2\)[\s\S]*?trains: group\.trains\.slice\(0, 2\)/);
-  assert.match(bundle.files["actions.js"], /largeColumns = \[[\s\S]*?\.map\(column => column\.length === 2[\s\S]*?trains: group\.trains\.slice\(0, 2\)/);
+  assert.match(bundle.files["actions.js"], /const directionId = trip\.directionId/);
+  assert.match(bundle.files["actions.js"], /slice\(0, 6\)/);
+  assert.match(bundle.files["actions.js"], /const destination = String\(trip\.destination\?\.name \|\| stop\.headsign \|\| ""\)\.trim\(\)/);
+  assert.match(bundle.files["actions.js"], /mediumGroups = groups\.map[\s\S]*?heading: shortText[\s\S]*?trains: group\.trains\.slice\(0, 2\)\.map[\s\S]*?largeTrains: group\.trains\.slice\(0, 6\)/);
+  assert.match(bundle.files["actions.js"], /const largeColumns = groups\.map\(group => \[\s*group\]\)/);
 
   const counterResponse = await get(counter.path);
   const counterBundle = await counterResponse.json();
