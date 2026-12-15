@@ -7,44 +7,73 @@ $groups = []
 $mediumGroups = []
 $soon = []
 $largeColumns = []
-routeBadges = @Each($lines, "line", Badge(line.route, line.color, line.textColor))
-badges = Stack(routeBadges, "horizontal", 6)
-refresh = Button("Refresh", @Execute("refresh"), $family == "small" ? "icon" : "glyph", "arrow.clockwise")
-stationTitle = Text($station == "" ? "Nearby subway" : $station, "headline")
-updatedLabel = $updated == 0 ? null : Countdown($updated, "elapsed", "#B7C0D2")
-empty = Text("Tap refresh to find the nearest station", "caption")
-vacation = Text("Vacation mode — you're far from NYC", "body")
-failure = Text("Arrivals unavailable — tap refresh", "caption")
-smallRows = @Each($soon, "train", Stack([Badge(train.route, train.color, train.textColor), Spacer(), Countdown(train.at, "compact")], "horizontal", 6, "center"))
+
+// Design tokens
+small = $family == "small"
+large = $family == "large"
+fillRow = {width: "fill", align: "leading"}
+fillTrailing = {width: "fill", align: "trailing"}
+headline = {size: 16, weight: "regular", design: "rounded", lines: 1, minScale: 0.7}
+directionText = {size: large ? 23 : small ? 19 : 18, weight: "bold", design: "rounded", lines: 1, minScale: 0.7}
+destinationText = {size: 14, weight: "semibold", design: "rounded", lines: 3, minScale: 0.7}
+bodyText = {size: 14, weight: "regular", design: "rounded", lines: 3, minScale: 0.7}
+captionText = {size: 12, weight: "regular", design: "rounded", lines: 2, minScale: 0.7}
+eta = {size: 12, weight: "semibold", design: "rounded", monoDigits: true}
+etaUnit = {size: 11, weight: "semibold", design: "rounded"}
+updatedText = {size: 12, weight: "semibold", design: "rounded", monoDigits: true, color: "#B7C0D2"}
+badgeSize = large ? 24 : 18
+roundIcon = {size: 12, weight: "semibold", width: 29, height: 29, radius: 14.5, color: "primary", background: "quaternary"}
+glyph = {size: 16, weight: "semibold", width: 32, height: 32}
+
+// Route badges are circles for one or two characters and capsules otherwise:
+// {size: 11, weight: "bold", lines: 1, color: <text>, background: <fill>, minWidth: badgeSize, minHeight: badgeSize, radius: badgeSize / 2, paddingX: <0 or 9>}
+// Arrival times read "Now" within 30 seconds, otherwise whole minutes rounded up and a small "m".
+
+routeBadges = @Each($lines, "line", Text(line.route, {size: 11, weight: "bold", lines: 1, color: line.textColor, background: line.color, minWidth: badgeSize, minHeight: badgeSize, radius: badgeSize / 2, paddingX: line.route.length <= 2 ? 0 : 9}))
+badges = Stack(routeBadges, "horizontal", 6, "leading", fillRow)
+refreshFace = small ? Icon("arrow.clockwise", roundIcon) : Icon("arrow.clockwise", glyph)
+refresh = Button(refreshFace, @Execute("refresh"), {}, "Refresh")
+stationTitle = Text($station == "" ? "Nearby subway" : $station, headline)
+updatedLabel = $updated == 0 ? null : Time($updated, "relative", updatedText)
+emptyText = Text("Tap refresh to find the nearest station", captionText)
+vacationText = Text("Vacation mode — you're far from NYC", bodyText)
+failureText = Text("Arrivals unavailable — tap refresh", captionText)
+
+smallRows = @Each($soon, "train", Stack([
+    Text(train.route, {size: 11, weight: "bold", lines: 1, color: train.textColor, background: train.color, minWidth: badgeSize, minHeight: badgeSize, radius: badgeSize / 2, paddingX: train.route.length <= 2 ? 0 : 9}),
+    Spacer(0),
+    train.at - $now <= 30 ? Text("Now", eta) : Stack([Text("" + @Ceil((train.at - $now) / 60), eta), Text("m", etaUnit)], "horizontal", 1, "baseline")
+], "horizontal", 6, "center", fillRow))
+
 mediumRows = @Each($mediumGroups, "group", Stack([
     group.divider ? Divider() : null,
     Stack([
-        Text(group.direction, "title", "#FFFFFF", "bold"),
+        Text(group.direction, directionText),
         @Each(group.trains, "train", Stack([
-            Badge(train.route, train.color, train.textColor),
-            Text(train.destination == "" ? group.direction : train.destination, "body", "#FFFFFF", "semibold"),
-            Spacer(),
-            Countdown(train.at, "compact")
-        ], "horizontal", 6, "center"))
-    ], "vertical", 4, "trailing")
-], "horizontal", 10))
+            Text(train.route, {size: 11, weight: "bold", lines: 1, color: train.textColor, background: train.color, minWidth: badgeSize, minHeight: badgeSize, radius: badgeSize / 2, paddingX: train.route.length <= 2 ? 0 : 9}),
+            Text(train.destination == "" ? group.direction : train.destination, destinationText),
+            Spacer(0),
+            train.at - $now <= 30 ? Text("Now", eta) : Stack([Text("" + @Ceil((train.at - $now) / 60), eta), Text("m", etaUnit)], "horizontal", 1, "baseline")
+        ], "horizontal", 6, "center", fillRow))
+    ], "vertical", 4, "trailing", fillTrailing)
+], "horizontal", 10, "leading", fillRow))
+
 largeColumnViews = @Each($largeColumns, "column", Stack(@Each(column, "group", Stack([
-    Text(group.direction, "title", "#FFFFFF", "bold"),
+    Text(group.direction, directionText),
     @Each(group.trains, "train", Stack([
-        Badge(train.route, train.color, train.textColor),
-        Text(train.destination == "" ? group.direction : train.destination, "body", "#FFFFFF", "semibold"),
-        Spacer(),
-        Countdown(train.at, "compact")
-    ], "horizontal", 6, "center"))
-], "vertical", 8, "leading")), "vertical", 16))
-header = Stack([
-    $family == "small" ? badges : stationTitle,
-    Spacer(),
-    $family == "small" ? null : updatedLabel,
-    refresh
-], "horizontal", 8, "center")
-smallTitle = $family == "small" ? stationTitle : null
-mediumBody = Stack(mediumRows, "horizontal", 10)
-largeBody = Stack(largeColumnViews, "horizontal", 12)
-body = $vacation ? vacation : $failed ? failure : $station == "" ? empty : ($family == "small" ? smallRows : $family == "medium" ? mediumBody : largeBody)
-root = Widget([header, smallTitle, body], "#000000")
+        Text(train.route, {size: 11, weight: "bold", lines: 1, color: train.textColor, background: train.color, minWidth: badgeSize, minHeight: badgeSize, radius: badgeSize / 2, paddingX: train.route.length <= 2 ? 0 : 9}),
+        Text(train.destination == "" ? group.direction : train.destination, destinationText),
+        Spacer(0),
+        train.at - $now <= 30 ? Text("Now", eta) : Stack([Text("" + @Ceil((train.at - $now) / 60), eta), Text("m", etaUnit)], "horizontal", 1, "baseline")
+    ], "horizontal", 6, "center", fillRow))
+], "vertical", 8, "leading", fillRow)), "vertical", 16, "leading", fillRow))
+
+header = Stack([small ? badges : stationTitle, Spacer(0), small ? null : updatedLabel, refresh], "horizontal", 8, "center", fillRow)
+smallTitle = small ? stationTitle : null
+mediumBody = Stack(mediumRows, "horizontal", 10, "leading", fillRow)
+largeBody = Stack(largeColumnViews, "horizontal", 12, "leading", fillRow)
+arrivals = small ? smallRows : $family == "medium" ? mediumBody : largeBody
+content = $vacation ? vacationText : $failed ? failureText : $station == "" ? emptyText : arrivals
+
+// The black background needs the dark scheme so that inherited primary text is white
+root = Widget([header, smallTitle, content], large ? 16 : small ? 8 : 6, "leading", {background: "#000000", scheme: "dark"})

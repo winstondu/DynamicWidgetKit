@@ -1,15 +1,42 @@
 $passport = false
 $charger = false
 $wallet = false
+
+// Design tokens
+small = $family == "small"
+large = $family == "large"
+fillRow = {width: "fill", align: "leading"}
+headline = {size: 16, weight: "regular", design: "rounded", lines: 1, minScale: 0.7}
+caption = {size: 12, weight: "regular", design: "rounded", lines: 2, minScale: 0.7}
+buttonSize = large ? 17 : 14
+buttonHeight = large ? 54 : null
+secondaryButton = {size: buttonSize, weight: "semibold", lines: 1, minScale: 0.7, paddingX: 10, width: "fill", minHeight: 36, height: buttonHeight, radius: 13, color: "primary", background: "quaternary"}
+toggleOn = {size: buttonSize, weight: "semibold", lines: 1, minScale: 0.7, paddingX: 6, paddingY: 4, width: "fill", minHeight: 36, height: buttonHeight, radius: 13, color: "black", background: "tint"}
+toggleOff = {size: buttonSize, weight: "semibold", lines: 1, minScale: 0.7, paddingX: 6, paddingY: 4, width: "fill", minHeight: 36, height: buttonHeight, radius: 13, color: "primary", background: "quaternary"}
+roundOn = {size: 12, weight: "semibold", width: 29, height: 29, radius: 14.5, color: "white", background: "tint"}
+roundOff = {size: 12, weight: "semibold", width: 29, height: 29, radius: 14.5, color: "primary", background: "quaternary"}
+toggleDirection = large ? "horizontal" : "vertical"
+toggleSpacing = large ? 6 : 2
+
 packed = ($passport ? 1 : 0) + ($charger ? 1 : 0) + ($wallet ? 1 : 0)
 summary = packed + " of 3 packed"
-progress = Progress(packed / 3)
-clear = Button("Clear list", @Execute("clear"), $family == "small" ? "icon" : "secondary", "arrow.counterclockwise")
-title = Text($family == "small" ? "Trip prep" : "Ready to fly?", "headline")
-header = Stack([title, clear], "horizontal", 8, "center")
-summaryRow = Stack([progress, Text(summary, "caption")], "horizontal", 8, "center")
-passport = Button("Passport", @Set($passport, !$passport), $family == "small" ? "icon" : "toggle", $passport ? "checkmark" : "person.text.rectangle", $passport)
-charger = Button("Charger", @Set($charger, !$charger), $family == "small" ? "icon" : "toggle", $charger ? "checkmark" : "battery.100percent", $charger)
-wallet = Button("Wallet", @Set($wallet, !$wallet), $family == "small" ? "icon" : "toggle", $wallet ? "checkmark" : "creditcard", $wallet)
-checklist = Stack([passport, charger, wallet], $family == "large" ? "vertical" : "horizontal", $family == "small" ? 4 : 8)
-root = Widget([header, summaryRow, checklist])
+
+clearFace = small ? Icon("arrow.counterclockwise", roundOff) : Stack([Icon("arrow.counterclockwise"), Text("Clear list")], "horizontal", 6, "center", secondaryButton)
+clear = Button(clearFace, @Execute("clear"), {}, "Clear list")
+title = Text(small ? "Trip prep" : "Ready to fly?", headline)
+header = Stack([title, clear], "horizontal", 8, "center", fillRow)
+summaryRow = Stack([Progress(packed / 3), Text(summary, caption)], "horizontal", 8, "center", fillRow)
+
+// Each toggle is a round icon in small and an icon with its name otherwise; checked items are filled
+passportIcon = $passport ? "checkmark" : "person.text.rectangle"
+passportFace = small ? Icon(passportIcon, $passport ? roundOn : roundOff) : Stack([Icon(passportIcon), Text("Passport")], toggleDirection, toggleSpacing, "center", $passport ? toggleOn : toggleOff)
+passport = Button(passportFace, @Set($passport, !$passport), {}, "Passport")
+chargerIcon = $charger ? "checkmark" : "battery.100percent"
+chargerFace = small ? Icon(chargerIcon, $charger ? roundOn : roundOff) : Stack([Icon(chargerIcon), Text("Charger")], toggleDirection, toggleSpacing, "center", $charger ? toggleOn : toggleOff)
+charger = Button(chargerFace, @Set($charger, !$charger), {}, "Charger")
+walletIcon = $wallet ? "checkmark" : "creditcard"
+walletFace = small ? Icon(walletIcon, $wallet ? roundOn : roundOff) : Stack([Icon(walletIcon), Text("Wallet")], toggleDirection, toggleSpacing, "center", $wallet ? toggleOn : toggleOff)
+wallet = Button(walletFace, @Set($wallet, !$wallet), {}, "Wallet")
+checklist = Stack([passport, charger, wallet], large ? "vertical" : "horizontal", small ? 4 : 8, "leading", fillRow)
+
+root = Widget([header, summaryRow, checklist], large ? 16 : small ? 8 : 6)

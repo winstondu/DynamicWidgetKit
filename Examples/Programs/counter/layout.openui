@@ -1,6 +1,26 @@
 $count = 0
-metric = Metric("Count", $count)
-add = Button("Add one", @Set($count, $count + 1), $family == "small" ? "icon" : "primary", "plus")
-reset = Button("Reset", @Reset($count), $family == "small" ? "icon" : "secondary", "arrow.counterclockwise")
-buttons = Stack([add, reset], "horizontal", $family == "small" ? 4 : 8)
-root = Widget([metric, buttons])
+
+// Design tokens
+small = $family == "small"
+large = $family == "large"
+fillRow = {width: "fill", align: "leading"}
+metricLabel = {size: large ? 17 : 11, weight: "semibold", tracking: 1.1, opacity: 0.85, lines: 1}
+metricValue = {size: large ? 96 : small ? 37 : 46, weight: "bold", design: "rounded", monoDigits: true, lines: 1, minScale: 0.55}
+metricBox = large ? {width: "fill", height: "fill", align: "center"} : {}
+buttonSize = large ? 17 : 14
+buttonHeight = large ? 54 : null
+primaryButton = {size: buttonSize, weight: "semibold", lines: 1, minScale: 0.7, paddingX: 10, width: "fill", minHeight: 36, height: buttonHeight, radius: 13, color: "black", background: "tint"}
+secondaryButton = {size: buttonSize, weight: "semibold", lines: 1, minScale: 0.7, paddingX: 10, width: "fill", minHeight: 36, height: buttonHeight, radius: 13, color: "primary", background: "quaternary"}
+roundIcon = {size: 12, weight: "semibold", width: 29, height: 29, color: "primary", background: "quaternary", radius: 14.5}
+
+// A caption over a large number
+metric = Stack([Text("Count", metricLabel), Text(@FormatNumber($count, 2), metricValue)], "vertical", 2, large ? "center" : "leading", metricBox)
+
+// Round icon buttons in small, labelled buttons otherwise
+addFace = small ? Icon("plus", roundIcon) : Stack([Icon("plus"), Text("Add one")], "horizontal", 6, "center", primaryButton)
+resetFace = small ? Icon("arrow.counterclockwise", roundIcon) : Stack([Icon("arrow.counterclockwise"), Text("Reset")], "horizontal", 6, "center", secondaryButton)
+add = Button(addFace, @Set($count, $count + 1), {}, "Add one")
+reset = Button(resetFace, @Reset($count), {}, "Reset")
+buttons = Stack([add, reset], "horizontal", small ? 4 : 8, "leading", fillRow)
+
+root = Widget([metric, buttons], large ? 16 : small ? 8 : 6)

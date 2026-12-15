@@ -1,6 +1,6 @@
 {
   "programKey": "subway",
-  "revision": 4,
+  "revision": 5,
   "title": "NYC subway",
   "summary": "Find the closest station and its train lines.",
   "permissions": [
@@ -15,6 +15,6 @@
     "large"
   ],
   "refresh": "refresh",
-  "libraryVersion": 2,
+  "libraryVersion": 3,
   "languageVersion": "1.3"
 }
