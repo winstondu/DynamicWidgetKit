@@ -284,8 +284,7 @@ private struct WidgetGallery: View {
                 ForEach(sizes, id: \.1) { family, title, width, height in
                     VStack(spacing: 10) {
                         DynamicWidgetView(widget: DynamicWidget(document: document), date: .now, family: family)
-                            .frame(width: width, height: height)
-                            .background(.white, in: RoundedRectangle(cornerRadius: 22))
+                            .frame(width: width, height: height, alignment: .topLeading)
                             .clipShape(RoundedRectangle(cornerRadius: 22))
                             .shadow(color: .black.opacity(0.12), radius: 14, y: 7)
                         Text(title).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
