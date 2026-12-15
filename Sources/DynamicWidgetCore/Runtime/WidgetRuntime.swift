@@ -1,5 +1,5 @@
 import Foundation
-import OpenUILang
+@_spi(OpenUIApp) import OpenUILang
 import Synchronization
 
 public struct WidgetRuntime: Sendable {
@@ -8,17 +8,16 @@ public struct WidgetRuntime: Sendable {
     public let defaults: WidgetState
     /// `program.refresh` plus every `@Execute` function seen when rendering `defaults` in each family.
     public let scriptFunctions: Set<String>
-    private let layout: Layout
+    let layout: Layout
 
     /// Validates the manifest and limits, parses the layout, and renders `defaults` in every family.
-    public init(program: WidgetProgram) throws {
+    public init(program: WidgetProgram, language: WidgetLanguage) throws {
         try Self.validate(program)
-        let layout = try Layout(program.files.layout)
-        guard Set(program.files.state.keys).isSubset(of: layout.declared.keys) else { throw WidgetError.invalidState }
-        let defaults = layout.declared.merging(program.files.state) { _, saved in saved }
+        let layout = try Layout(program.files.layout, library: language.library)
+        let defaults = try Self.complete(program.files.state, over: layout.declared)
         var functions = Set(program.refresh.map { [$0] } ?? [])
         for family in program.families {
-            functions.formUnion(try layout.resolve(defaults, family: family, now: .now).resolver.scriptFunctions)
+            functions.formUnion(try layout.resolve(defaults, family: family, now: .now).scriptFunctions)
         }
         self.program = program
         self.layout = layout
@@ -26,56 +25,35 @@ public struct WidgetRuntime: Sendable {
         self.scriptFunctions = functions
     }
 
-    public func render(state: WidgetState, family: WidgetProgram.Family, now: Date = .now) throws -> WidgetNode {
-        try resolve(state, family: family, now: now).node
+    /// Validate a snapshot at the timeline entry's date.
+    public func check(state: WidgetState, family: WidgetProgram.Family, now: Date = .now) throws {
+        _ = try evaluate(state: state, family: family, now: now)
     }
 
-    /// `defaults` overlaid with `saved`, checked to render in every family. Throws `invalidState` for
-    /// undeclared keys or a state over the limit. Used for installs, migrations and script results.
-    public func state(adopting saved: WidgetState) throws -> WidgetState {
+    public func evaluate(state: WidgetState, family: WidgetProgram.Family, now: Date = .now) throws -> ElementNode {
+        guard program.families.contains(family) else { throw WidgetError.unsupportedProgram("family \(family.rawValue)") }
+        return try layout.resolve(Self.complete(state, over: defaults), family: family, now: now).root
+    }
+
+    /// Raw initial state for the renderer. Its store unwraps field values for evaluation.
+    public func openUIState(_ state: WidgetState, family: WidgetProgram.Family, now: Date = .now) -> JSONValue {
+        let values = defaults.merging(state) { _, saved in saved }
+        return .object(EvaluationState(values, family: family, now: now).raw)
+    }
+
+    private static func complete(_ saved: WidgetState, over defaults: WidgetState) throws -> WidgetState {
         let state = defaults.merging(saved) { _, saved in saved }
         guard state.count == defaults.count, JSONValue.object(state).encodedSize <= WidgetProgram.Limit.state else {
             throw WidgetError.invalidState
         }
-        for family in program.families { _ = try layout.resolve(state, family: family, now: .now) }
         return state
     }
 
-    /// Runs the button's steps in order. `execute` receives each `@Execute` step and the state so far
-    /// and returns the complete next state (the runtime passes it through `state(adopting:)`).
-    public func perform(_ actionID: String, state: WidgetState, family: WidgetProgram.Family, now: Date = .now,
-                        execute: (ScriptCall, WidgetState) async throws -> WidgetState)
-        async throws -> (state: WidgetState, ranScript: Bool) {
-        guard let action = try resolve(state, family: family, now: now).resolver.actions[actionID],
-              action.isEnabled else { throw WidgetError.unknownAction }
-        var state = defaults.merging(state) { _, saved in saved }
-        var ranScript = false
-        for step in action.plan.steps {
-            switch step {
-            case .set(let target, let expression):
-                let value = try layout.evaluate(state, family: family, now: now) {
-                    try JSONValue(layout.parsed.evaluate(expression, $0))
-                }
-                state[String(target.dropFirst())] = value
-            case .reset(let targets):
-                for target in targets.map({ String($0.dropFirst()) }) { state[target] = layout.declared[target] }
-            case .custom("Execute", let params):
-                ranScript = true
-                guard case .string(let function)? = params["function"]?.kind else { throw WidgetError.unknownAction }
-                let arguments = try params["args"].map(JSONValue.init) ?? .object([:])
-                state = try self.state(adopting: await execute(ScriptCall(function: function.string, arguments: arguments), state))
-            default:
-                throw WidgetError.unknownAction
-            }
-        }
-        return (try self.state(adopting: state), ranScript)
-    }
-
-    private func resolve(_ state: WidgetState, family: WidgetProgram.Family,
-                         now: Date) throws -> (node: WidgetNode, resolver: NodeResolver) {
-        guard program.families.contains(family) else { throw WidgetError.unsupportedProgram("family \(family.rawValue)") }
-        guard Set(state.keys).isSubset(of: defaults.keys) else { throw WidgetError.invalidState }
-        return try layout.resolve(defaults.merging(state) { _, saved in saved }, family: family, now: now)
+    /// Check installs, migrations and script results against every supported family.
+    public func state(adopting saved: WidgetState) throws -> WidgetState {
+        let state = try Self.complete(saved, over: defaults)
+        for family in program.families { _ = try layout.resolve(state, family: family, now: .now) }
+        return state
     }
 
     private static func validate(_ program: WidgetProgram) throws {
@@ -108,15 +86,16 @@ public struct WidgetRuntime: Sendable {
 }
 
 /// A parsed layout and its declared state.
-private struct Layout: Sendable {
-    let parsed: ParseResult
+final class Layout: Sendable {
+    // The parser shares a mutable evaluation budget across expressions in a pass.
+    private let parsed: Mutex<ParseResult>
     /// Declared defaults, without the `$` and without the injected `$family` and `$now`.
     let declared: WidgetState
 
     private static let injected: Set<String> = ["$family", "$now"]
 
-    init(_ source: String) throws {
-        let parsed = ComponentLibrary.library.parse(LangText(source))
+    init(_ source: String, library: Library) throws {
+        let parsed = library.parse(LangText(source))
         let meta = parsed.meta
         guard !meta.incomplete, meta.errors.isEmpty, meta.unresolved.isEmpty, meta.orphaned.isEmpty,
               parsed.queryStatements.isEmpty, parsed.mutationStatements.isEmpty,
@@ -129,31 +108,29 @@ private struct Layout: Sendable {
         for (name, value) in parsed.stateDeclarations.entries {
             if Self.injected.contains(name) {
                 guard case .null = value.kind else { throw WidgetError.invalidState }
-            } else {
+            } else if parsed.explicitStateKeys.contains(name) {
                 declared[String(name.dropFirst())] = try JSONValue(value)
             }
         }
-        self.parsed = parsed
+        self.parsed = Mutex(parsed)
         self.declared = declared
     }
 
-    /// `state` is complete (defaults included).
     func resolve(_ state: WidgetState, family: WidgetProgram.Family,
-                 now: Date) throws -> (node: WidgetNode, resolver: NodeResolver) {
-        let root = try evaluate(state, family: family, now: now) { parsed.evaluateRoot($0) }
+                 now: Date) throws -> (root: ElementNode, scriptFunctions: Set<String>) {
+        let root = try evaluate(state, family: family, now: now) { $0.evaluateRoot($1) }
         guard let root else { throw WidgetError.invalidLayout("no root") }
-        var resolver = NodeResolver(writableState: Set(declared.keys.map { "$" + $0 }))
-        return (try resolver.resolveRoot(root), resolver)
+        var validation = Validation(layout: self)
+        try validation.validate(root)
+        return (root, validation.scriptFunctions)
     }
 
-    /// Runs `body` with `state`, `$family` and `$now` (Unix milliseconds); any reported diagnostic is
-    /// `invalidLayout`.
     func evaluate<T>(_ state: WidgetState, family: WidgetProgram.Family, now: Date,
-                     _ body: (EvaluationContext) throws -> T) throws -> T {
+                     _ body: (ParseResult, EvaluationContext) -> T) throws -> T {
         let firstError = Diagnostics()
-        let values = state.map { ("$" + $0.key, $0.value.propValue) }
-            + [("$family", .string(family.rawValue)), ("$now", .number(now.timeIntervalSince1970 * 1000))]
-        let result = try body(EvaluationContext(state: PropObject(values), reportError: { firstError.record($0) }))
+        let values = EvaluationState(state, family: family, now: now)
+        let context = EvaluationContext(state: values.unwrapped, reportError: { firstError.record($0) })
+        let result = parsed.withLock { body($0, context) }
         if let message = firstError.message { throw WidgetError.invalidLayout(message) }
         return result
     }
@@ -164,32 +141,4 @@ private final class Diagnostics: Sendable {
     private let first = Mutex<String?>(nil)
     var message: String? { first.withLock { $0 } }
     func record(_ error: OpenUIError) { first.withLock { $0 = $0 ?? error.message } }
-}
-
-extension JSONValue {
-    /// State data; an element, action or binding is `invalidState`.
-    init(_ value: PropValue) throws {
-        switch value.kind {
-        case .null: self = .null
-        case .bool(let flag): self = .bool(flag)
-        case .number(let number): self = .number(number)
-        case .string(let text): self = .string(text.string)
-        case .array(let items): self = .array(try items.items.map(JSONValue.init))
-        case .object(let object):
-            self = .object(try Dictionary(uniqueKeysWithValues: object.entries.filter { !$0.value.isAbsent }
-                .map { ($0.key, try JSONValue($0.value)) }))
-        case .element, .action, .binding: throw WidgetError.invalidState
-        }
-    }
-
-    var propValue: PropValue {
-        switch self {
-        case .null: .null
-        case .bool(let flag): .bool(flag)
-        case .number(let number): .number(number)
-        case .string(let text): .string(text)
-        case .array(let items): .list(items.map(\.propValue))
-        case .object(let object): .record(object.map { ($0.key, $0.value.propValue) })
-        }
-    }
 }

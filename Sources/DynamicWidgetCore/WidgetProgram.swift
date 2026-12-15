@@ -2,10 +2,10 @@ import Foundation
 
 /// An immutable downloaded program: a manifest and its three files.
 public struct WidgetProgram: Codable, Hashable, Sendable {
-    /// The kit version this build runs: one number for its component library (`ComponentLibrary`), its
+    /// The kit version this build runs: one number for its component library, its
     /// OpenUILang version, its JavaScript context and its bundle format. A program runs only when its
     /// `kitVersion` equals this. It continues the numbering of the former `libraryVersion` field.
-    public static let kitVersion = 4
+    public static let kitVersion = 5
 
     public enum Family: String, Codable, Hashable, Sendable, CaseIterable {
         case small, medium, large
