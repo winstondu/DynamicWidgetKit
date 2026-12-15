@@ -155,8 +155,7 @@ final class DemoTests: XCTestCase {
 
     @MainActor
     func testIntentReplayUsesTheInstalledProgram() async throws {
-        let group = try XCTUnwrap(FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: Demo.group))
-        let database = group.appending(path: UUID().uuidString + ".sqlite")
+        let database = try Demo.folder().appending(path: UUID().uuidString + ".sqlite")
         defer { try? FileManager.default.removeItem(at: database) }
         func connection() throws -> WidgetStore { try WidgetStore(url: database, account: "tests") }
         WidgetHost.register { WidgetHost(store: try connection(), displayKind: Demo.display) }

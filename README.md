@@ -13,15 +13,41 @@ action extension. Example programs and the demo app live outside the package.
 
 Use Xcode 27 with Swift 6.4 and an iOS 18+ simulator. Open
 `Examples/WidgetDemo/WidgetDemo.xcodeproj`, select the **WidgetDemo** scheme,
-and run. The project references the package in this checkout. For a device,
-select your development team and provision both bundle identifiers with the
-same App Group; update `Examples/WidgetDemo/Group.entitlements` and the
-`Demo.group` value together if needed.
+and run. The project references the package in this checkout.
 
-The app keeps the permissions checklist on its first screen. Download Counter,
-Travel, or Subway from the catalog, then browse the installed widget gallery at
-small, medium, and large widget sizes. Add **Display** to the Home Screen and
-select an installed program in its configuration.
+The demo builds and signs without an App Group. In that mode the app shows
+setup directions instead of its library, and the widget extension keeps its
+own storage. Add **Console** to the Home Screen to download widgets, then add
+**Display** and choose one. To share installed widgets between the app and the
+extension:
+
+1. Under **Signing & Capabilities**, add the **App Groups** capability with the
+   same group to both the **WidgetDemo** and **WidgetExtension** targets.
+2. Set the project's `DEMO_APP_GROUP` build setting to that group identifier.
+   The value reaches both targets through the `DemoAppGroup` Info.plist key.
+   If you regenerate the project, set it in `project.yml` as well.
+
+With the group in place, the app keeps the permissions checklist on its first
+screen. Download Counter, Travel, or Subway from the catalog, then browse the
+installed widget gallery at small, medium, and large widget sizes. Add
+**Display** to the Home Screen and select an installed program in its
+configuration.
+
+## Where the example widgets come from
+
+The demo doesn't bundle its example widgets. The app and the Console widget
+load them at runtime from the catalog server at
+`https://dynamicwidgetkit.winstondu.com`, set as `Demo.origin` in
+`Examples/WidgetDemo/Shared/Services.swift`. The server is the Cloudflare
+Worker in [Server](Server). It lists programs at `GET /v1/programs` and serves
+each immutable bundle at `/v1/programs/{programKey}/revisions/{revision}`.
+`WidgetCatalog` checks each download's digest before installing it.
+
+The bundles are built from the sources in [Examples/Programs](Examples/Programs)
+when the catalog is published, so a change to a program shows up in the demo
+only after the catalog is republished with a new revision. `WidgetCatalog`
+accepts only HTTPS origins. To test against your own catalog, deploy the Worker
+(see [Server](Server)) and point `Demo.origin` at its HTTPS URL.
 
 ## Use the package
 

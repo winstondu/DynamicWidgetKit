@@ -25,6 +25,8 @@
 		<key>NSExtensionPointIdentifier</key>
 		<string>com.apple.widgetkit-extension</string>
 	</dict>
+	<key>DemoAppGroup</key>
+	<string>$(DEMO_APP_GROUP)</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Some downloaded widgets may use your location. Programs receive coordinates only on this device.</string>
 	<key>NSWidgetWantsLocation</key>

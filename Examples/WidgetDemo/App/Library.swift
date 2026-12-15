@@ -228,6 +228,36 @@ struct Library: View {
     }
 }
 
+/// Shown instead of the library when the build has no App Group, so the app cannot read the widgets' storage.
+struct AppGroupDirections: View {
+    @State private var permissions = false
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    Label("App Group not configured", systemImage: "externaldrive.badge.xmark")
+                        .font(.headline)
+                    Text(Demo.setupDirections)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                        .accessibilityIdentifier("app-group-directions")
+                }
+                Section("Download Widgets to use") {
+                    Text("Add Console type widget to your Home Screen and download a widget from it. Then add Display widget and choose the downloaded widget.")
+                        .font(.subheadline)
+                }
+            }
+            .navigationTitle("Widgets")
+            .toolbar {
+                Button("Permissions", systemImage: "checklist") { permissions = true }
+            }
+            .sheet(isPresented: $permissions) {
+                Permissions { permissions = false }
+            }
+        }
+    }
+}
+
 private struct PreviewScreen: View {
     @State var document: WidgetDocument
 

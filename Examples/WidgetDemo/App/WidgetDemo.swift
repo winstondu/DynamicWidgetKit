@@ -30,7 +30,7 @@ struct WidgetDemo: App {
         WindowGroup {
             Group {
                 if finishedSetup {
-                    Library()
+                    if Demo.group == nil { AppGroupDirections() } else { Library() }
                 } else {
                     Permissions { finishedSetup = true }
                 }

@@ -14,6 +14,9 @@ settings:
     GENERATE_INFOPLIST_FILE: YES
     CODE_SIGN_STYLE: Automatic
     SWIFT_EMIT_LOC_STRINGS: YES
+    # Set to your App Group identifier after adding the App Groups capability
+    # to WidgetDemo and WidgetExtension. Empty keeps the demo signable without it.
+    DEMO_APP_GROUP: ""
 targets:
   WidgetDemo:
     type: application
@@ -23,11 +26,11 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.winstondu.DynamicWidgetKit
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        CODE_SIGN_ENTITLEMENTS: Group.entitlements
     info:
       path: App-Info.plist
       properties:
         CFBundleDisplayName: Dynamic Widgets
+        DemoAppGroup: $(DEMO_APP_GROUP)
         NSLocationWhenInUseUsageDescription: Some downloaded widgets may use your location. Programs receive coordinates only on this device.
         UILaunchScreen: {}
         UIApplicationSceneManifest:
@@ -44,11 +47,11 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.winstondu.DynamicWidgetKit.Widgets
         APPLICATION_EXTENSION_API_ONLY: YES
-        CODE_SIGN_ENTITLEMENTS: Group.entitlements
     info:
       path: Widgets-Info.plist
       properties:
         CFBundleDisplayName: Dynamic Widgets
+        DemoAppGroup: $(DEMO_APP_GROUP)
         NSWidgetWantsLocation: true
         NSLocationWhenInUseUsageDescription: Some downloaded widgets may use your location. Programs receive coordinates only on this device.
         NSExtension:

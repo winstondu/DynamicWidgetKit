@@ -2,7 +2,8 @@ import AppIntents
 import DynamicWidgetKit
 import WidgetKit
 
-// iOS resolves widget actions and selection against the containing app as well as the extension.
+// Compiled only into the widget extension, so widget buttons and the Display picker
+// run there and read the store the widgets use, with or without an App Group.
 struct BrowseIntent: AppIntent {
     static let title: LocalizedStringResource = "Browse catalog"
     static let isDiscoverable = false

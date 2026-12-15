@@ -3,16 +3,41 @@ import Foundation
 import WidgetKit
 
 enum Demo {
-    static let group = "group.com.winstondu.DynamicWidgetKit"
     static let console = "WidgetConsole"
     static let display = "WidgetDisplay"
     static let sessionID = (Bundle.main.bundleIdentifier ?? "WidgetDemo") + ".downloads"
     static let origin = URL(string: "https://dynamicwidgetkit.winstondu.com")!
 
+    static let setupDirections = """
+        If you want to see downloaded widgets here, add an App Group capability to both the \
+        WidgetDemo and WidgetExtension targets under Signing & Capabilities, then set the \
+        DEMO_APP_GROUP build setting to that group. In the meantime, use the Console widget \
+        to download dynamic widgets.
+        """
+
+    /// The App Group named by the `DEMO_APP_GROUP` build setting, when this process is entitled to it.
+    static let group: String? = {
+        guard let identifier = Bundle.main.object(forInfoDictionaryKey: "DemoAppGroup") as? String,
+              !identifier.isEmpty,
+              FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: identifier) != nil
+        else { return nil }
+        return identifier
+    }()
+
+    /// The shared App Group container, or this process's own Application Support folder without one.
+    /// Without a group, the widget extension keeps its own library: Console downloads reach Display,
+    /// but the app cannot see them.
+    static func folder() throws -> URL {
+        if let group, let shared = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) {
+            return shared
+        }
+        let local = URL.applicationSupportDirectory
+        try FileManager.default.createDirectory(at: local, withIntermediateDirectories: true)
+        return local
+    }
+
     static func store() throws -> WidgetStore {
-        guard let folder = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)
-        else { throw WidgetFailure.unavailable }
-        return try WidgetStore(url: folder.appending(path: "Widgets-v2.sqlite"), account: "local")
+        try WidgetStore(url: folder().appending(path: "Widgets-v2.sqlite"), account: "local")
     }
 
     static func host() throws -> WidgetHost {
@@ -29,7 +54,7 @@ enum Demo {
     }
 
     static let transfers: WidgetTransfers? = {
-        guard let catalog = try? catalog() else { return nil }
+        guard let group, let catalog = try? catalog() else { return nil }
         return WidgetTransfers(identifier: sessionID, group: group, catalog: catalog) { reload() }
     }()
 
