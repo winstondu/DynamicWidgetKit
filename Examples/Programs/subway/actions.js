@@ -95,7 +95,9 @@ async function refresh(ctx) {
     const largeColumns = [
       [largeGroups[0], largeGroups[2]].filter(Boolean),
       [largeGroups[1], largeGroups[3]].filter(Boolean)
-    ].filter(column => column.length);
+    ].filter(column => column.length).map(column => column.length === 2
+      ? column.map(group => ({ ...group, trains: group.trains.slice(0, 2) }))
+      : column);
     return Object.assign(previous, {
       station: feed.name || station.name,
       lines: station.lines.split(" ").map(route => ({

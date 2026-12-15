@@ -92,7 +92,7 @@ final class DemoTests: XCTestCase {
                 from: Data(contentsOf: directory.appending(path: "program.json"))
             )
             if key == "counter" { XCTAssertEqual(manifest.revision, 3) }
-            if key == "subway" { XCTAssertEqual(manifest.revision, 4) }
+            if key == "subway" { XCTAssertEqual(manifest.revision, 5) }
             let program = WidgetProgram(
                 programKey: manifest.programKey, revision: manifest.revision, title: manifest.title,
                 summary: manifest.summary, permissions: manifest.permissions, network: manifest.network,
@@ -127,7 +127,7 @@ final class DemoTests: XCTestCase {
             ProgramManifest.self,
             from: Data(contentsOf: directory.appending(path: "program.json"))
         )
-        XCTAssertEqual(manifest.revision, 4)
+        XCTAssertEqual(manifest.revision, 5)
         let program = WidgetProgram(
             programKey: manifest.programKey, revision: manifest.revision, title: manifest.title,
             summary: manifest.summary, permissions: manifest.permissions, network: manifest.network,
@@ -161,7 +161,13 @@ final class DemoTests: XCTestCase {
             if index == 1 { mediumGroup["divider"] = true }
             return mediumGroup
         }
-        let largeColumns = [[groups[0], groups[2]], [groups[1], groups[3]]]
+        let largeColumns: [[[String: Any]]] = [[groups[0], groups[2]], [groups[1], groups[3]]].map { column in
+            column.map { group in
+                var cappedGroup = group
+                cappedGroup["trains"] = Array((group["trains"] as? [[String: Any]] ?? []).prefix(2))
+                return cappedGroup
+            }
+        }
         let stateData = try JSONSerialization.data(withJSONObject: [
             "station": "Kingston-Throop Avs",
             "lines": [["route": "A", "color": "#0039A6", "textColor": "#FFFFFF"]],
@@ -189,7 +195,7 @@ final class DemoTests: XCTestCase {
             switch family {
             case "small": XCTAssertEqual(countdowns, 2)
             case "medium": XCTAssertEqual(countdowns, 6)
-            case "large": XCTAssertEqual(countdowns, 16)
+            case "large": XCTAssertEqual(countdowns, 8)
             default: XCTFail("Unexpected family: \(family)")
             }
             XCTAssertEqual(dividers, family == "medium" ? 1 : 0)
@@ -296,7 +302,7 @@ final class DemoTests: XCTestCase {
             ProgramManifest.self,
             from: Data(contentsOf: directory.appending(path: "program.json"))
         )
-        XCTAssertEqual(actionManifest.revision, 4)
+        XCTAssertEqual(actionManifest.revision, 5)
         XCTAssertEqual(station, "Kingston-Throop Avs")
         XCTAssertFalse(groups.isEmpty)
         XCTAssertLessThanOrEqual(groups.count, 4)
@@ -314,6 +320,23 @@ final class DemoTests: XCTestCase {
                 return XCTFail("The large columns did not contain group lists.")
             }
             XCTAssertLessThanOrEqual(column.count, 2)
+            for groupValue in column {
+                guard case .object(let group) = groupValue,
+                      case .string(let direction)? = group["direction"],
+                      case .array(let trains)? = group["trains"] else {
+                    return XCTFail("The large groups did not contain train lists.")
+                }
+                guard let sourceValue = groups.first(where: { value in
+                    guard case .object(let source) = value,
+                          case .string(let sourceDirection)? = source["direction"] else { return false }
+                    return sourceDirection == direction
+                }),
+                case .object(let source) = sourceValue,
+                case .array(let sourceTrains)? = source["trains"] else {
+                    return XCTFail("The large group was missing from the source groups.")
+                }
+                XCTAssertEqual(trains.count, column.count == 2 ? min(sourceTrains.count, 2) : sourceTrains.count)
+            }
             largeColumnDirections.append(column.compactMap { value in
                 guard case .object(let group) = value,
                       case .string(let direction)? = group["direction"] else { return nil }
@@ -488,6 +511,7 @@ final class DemoTests: XCTestCase {
             height: CGFloat,
             name: String,
             at date: Date? = nil,
+            version: Int = 5,
             assertLeadingAtX: Int? = nil
         ) throws {
             let date = date ?? defaultSnapshotDate
@@ -519,7 +543,7 @@ final class DemoTests: XCTestCase {
                     )
                 }
                 let data = try XCTUnwrap(image.pngData())
-                let filename = name.replacingOccurrences(of: ".png", with: "-\(appearance)-v5.png")
+                let filename = name.replacingOccurrences(of: ".png", with: "-\(appearance)-v\(version).png")
                 let path = snapshots.appending(path: filename)
                 try data.write(to: path, options: .atomic)
                 print("WIDGET_SNAPSHOT_PATH=\(path.path)")
@@ -541,8 +565,12 @@ final class DemoTests: XCTestCase {
             host: SubwayFixtureHost(response: fixture)
         )
         let refreshedState = try JSONDecoder().decode(WidgetState.self, from: refreshResult.encoded())
-        func richState(from base: WidgetState, at date: Date) throws -> WidgetState {
-            let directions = ["Manhattan", "Outbound"]
+        func richState(
+            from base: WidgetState,
+            directions: [String] = ["Manhattan", "Outbound"],
+            longDestinationIndex: Int = 3,
+            at date: Date
+        ) throws -> WidgetState {
             let minutes = [16.0, 29.0, 42.0, 57.0]
             let groups: [[String: Any]] = directions.enumerated().map { directionIndex, direction in
                 let trains: [[String: Any]] = minutes.enumerated().map { trainIndex, arrival in
@@ -550,20 +578,31 @@ final class DemoTests: XCTestCase {
                         "route": "4",
                         "color": "#00933C",
                         "textColor": "#FFFFFF",
-                        "destination": directionIndex == 1 && trainIndex == 3
+                        "destination": directionIndex == directions.count - 1 && trainIndex == longDestinationIndex
                             ? "Broadway–Lafayette Street" : direction,
                         "at": date.timeIntervalSince1970 + arrival * 60
                     ]
                 }
                 return ["direction": direction, "trains": trains]
             }
-            let mediumGroups: [[String: Any]] = groups.enumerated().map { index, group in
+            let mediumGroups: [[String: Any]] = groups.prefix(2).enumerated().map { index, group in
                 var mediumGroup: [String: Any] = [
                     "direction": group["direction"] ?? "",
                     "trains": Array((group["trains"] as? [[String: Any]] ?? []).prefix(3))
                 ]
                 if index == 1 { mediumGroup["divider"] = true }
                 return mediumGroup
+            }
+            let largeColumns: [[[String: Any]]] = [
+                [0, 2].compactMap { groups.indices.contains($0) ? groups[$0] : nil },
+                [1, 3].compactMap { groups.indices.contains($0) ? groups[$0] : nil }
+            ].filter { !$0.isEmpty }.map { column in
+                guard column.count == 2 else { return column }
+                return column.map { group in
+                    var largeGroup = group
+                    largeGroup["trains"] = Array((group["trains"] as? [[String: Any]] ?? []).prefix(2))
+                    return largeGroup
+                }
             }
             let allTrains = groups
                 .flatMap { $0["trains"] as? [[String: Any]] ?? [] }
@@ -579,15 +618,36 @@ final class DemoTests: XCTestCase {
             object["groups"] = groups
             object["mediumGroups"] = mediumGroups
             object["soon"] = Array(allTrains.prefix(2))
-            object["largeColumns"] = [[groups[0]], [groups[1]]]
+            object["largeColumns"] = largeColumns
             return try JSONDecoder().decode(
                 WidgetState.self, from: JSONSerialization.data(withJSONObject: object)
             )
         }
         let richSubwayState = try richState(from: refreshedState, at: subwaySnapshotDate)
+        let fourDirectionState = try richState(
+            from: refreshedState,
+            directions: ["Manhattan", "Outbound", "Brooklyn", "Queens"],
+            longDestinationIndex: 1,
+            at: subwaySnapshotDate
+        )
         XCTAssertEqual(Set(richSubwayState.keys), Set(subway.initialState.keys))
+        XCTAssertEqual(Set(fourDirectionState.keys), Set(subway.initialState.keys))
+        guard case .array(let twoDirectionColumns)? = richSubwayState["largeColumns"] else {
+            return XCTFail("The two-direction snapshot fixture was incomplete.")
+        }
+        XCTAssertEqual(twoDirectionColumns.count, 2)
+        for value in twoDirectionColumns {
+            guard case .array(let column) = value,
+                  case .object(let group)? = column.first,
+                  case .array(let trains)? = group["trains"] else {
+                return XCTFail("The two-direction large fixture did not contain train lists.")
+            }
+            XCTAssertEqual(column.count, 1)
+            XCTAssertEqual(trains.count, 4)
+        }
         let fixtureSubway = try install(subway, state: refreshedState)
         let refreshedSubway = try install(subway, state: richSubwayState)
+        let fourDirectionSubway = try install(subway, state: fourDirectionState)
         let emptySubway = try install(subway, state: subway.initialState)
 
         var revision3State = richSubwayState
@@ -628,6 +688,7 @@ final class DemoTests: XCTestCase {
         assertRefreshButtonIDs(emptySubway, stateName: "Empty")
         assertRefreshButtonIDs(fixtureSubway, stateName: "Transiter fixture")
         assertRefreshButtonIDs(refreshedSubway, stateName: "Rich fixture")
+        assertRefreshButtonIDs(fourDirectionSubway, stateName: "Four-direction fixture")
         assertRefreshButtonIDs(revision3Subway, stateName: "Revision 3 saved state")
         let richWidget = DynamicWidget(document: refreshedSubway, now: subwaySnapshotDate)
         XCTAssertNil(richWidget.failureReason)
@@ -642,6 +703,34 @@ final class DemoTests: XCTestCase {
         }
         XCTAssertEqual(richCountdownCount, 7)
         XCTAssertEqual(richDividerCount, 1)
+        let fourDirectionWidget = DynamicWidget(document: fourDirectionSubway, now: subwaySnapshotDate)
+        XCTAssertNil(fourDirectionWidget.failureReason)
+        guard case .array(let fourDirectionGroups)? = fourDirectionState["groups"],
+              case .array(let fourDirectionColumns)? = fourDirectionState["largeColumns"] else {
+            return XCTFail("The four-direction snapshot fixture was incomplete.")
+        }
+        XCTAssertEqual(fourDirectionGroups.count, 4)
+        XCTAssertEqual(fourDirectionColumns.count, 2)
+        for value in fourDirectionGroups {
+            guard case .object(let group) = value,
+                  case .array(let trains)? = group["trains"] else {
+                return XCTFail("The four-direction snapshot fixture did not contain train lists.")
+            }
+            XCTAssertEqual(trains.count, 4)
+        }
+        for value in fourDirectionColumns {
+            guard case .array(let column) = value else {
+                return XCTFail("The four-direction large fixture did not contain group lists.")
+            }
+            XCTAssertEqual(column.count, 2)
+            for value in column {
+                guard case .object(let group) = value,
+                      case .array(let trains)? = group["trains"] else {
+                    return XCTFail("The four-direction large fixture did not contain train lists.")
+                }
+                XCTAssertEqual(trains.count, 2)
+            }
+        }
         let revision3Widget = DynamicWidget(document: revision3Subway, now: subwaySnapshotDate)
         XCTAssertNil(revision3Widget.failureReason)
         let revision3Medium = try XCTUnwrap(revision3Widget.trees["medium"])
@@ -666,6 +755,10 @@ final class DemoTests: XCTestCase {
             try render(refreshedSubway, family: family, width: width, height: height,
                        name: "subway-brooklyn-\(name).png", at: subwaySnapshotDate)
         }
+        try render(refreshedSubway, family: .systemLarge, width: 338, height: 354,
+                   name: "subway-brooklyn-large.png", at: subwaySnapshotDate, version: 6)
+        try render(fourDirectionSubway, family: .systemLarge, width: 338, height: 354,
+                   name: "subway-four-directions-large.png", at: subwaySnapshotDate, version: 6)
         try render(revision3Subway, family: .systemMedium, width: 338, height: 158,
                    name: "subway-rev3-state-medium.png", at: subwaySnapshotDate)
         try render(emptySubway, family: .systemMedium, width: 338, height: 158,
