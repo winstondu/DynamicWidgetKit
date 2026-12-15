@@ -46,10 +46,9 @@ public struct WidgetRuntime: Sendable {
     public func perform(_ actionID: String, state: WidgetState, family: WidgetProgram.Family, now: Date = .now,
                         execute: (ScriptCall, WidgetState) async throws -> WidgetState)
         async throws -> (state: WidgetState, ranScript: Bool) {
-        var state = state
         guard let action = try resolve(state, family: family, now: now).resolver.actions[actionID],
               action.isEnabled else { throw WidgetError.unknownAction }
-        state = defaults.merging(state) { _, saved in saved }
+        var state = defaults.merging(state) { _, saved in saved }
         var ranScript = false
         for step in action.plan.steps {
             switch step {
@@ -59,8 +58,8 @@ public struct WidgetRuntime: Sendable {
                 }
                 state[String(target.dropFirst())] = value
             case .reset(let targets):
-                for target in targets { state[String(target.dropFirst())] = layout.declared[String(target.dropFirst())] }
-            case .custom(_, let params):
+                for target in targets.map({ String($0.dropFirst()) }) { state[target] = layout.declared[target] }
+            case .custom("Execute", let params):
                 ranScript = true
                 guard case .string(let function)? = params["function"]?.kind else { throw WidgetError.unknownAction }
                 let arguments = try params["args"].map(JSONValue.init) ?? .object([:])
