@@ -379,8 +379,8 @@ final class DemoTests: XCTestCase {
         }
 
         let subway = try loadSnapshotProgram("subway")
-        let fixture = try fixture()
-        let feed = try XCTUnwrap(JSONSerialization.jsonObject(with: fixture) as? [String: Any])
+        let fixtureData = try fixture()
+        let feed = try XCTUnwrap(JSONSerialization.jsonObject(with: fixtureData) as? [String: Any])
         let stopTimes = try XCTUnwrap(feed["stopTimes"] as? [[String: Any]])
         let fixtureArrivalTimes = stopTimes.compactMap { stop -> Double? in
             let arrival = (stop["arrival"] as? [String: Any])?["time"] as? String
@@ -388,7 +388,7 @@ final class DemoTests: XCTestCase {
             return Double(arrival ?? departure ?? "")
         }.filter { $0 > 0 }
         let subwaySnapshotDate = Date(timeIntervalSince1970: try XCTUnwrap(fixtureArrivalTimes.min()) - 120)
-        let refreshedState = try await runSubwayRefresh(subway, network: FixtureNetwork(response: fixture))
+        let refreshedState = try await runSubwayRefresh(subway, network: FixtureNetwork(response: fixtureData))
         func richState(from base: WidgetState, at date: Date) throws -> WidgetState {
             let directions = ["Manhattan", "Outbound"]
             let minutes = [16.0, 29.0, 42.0, 57.0]
@@ -576,7 +576,7 @@ private actor FixtureNetwork {
     init(response: Data) { body = String(decoding: response, as: UTF8.self) }
 
     func respond(to request: JSONValue) -> JSONValue {
-        if let url = request["url"]?.stringValue.flatMap(URL.init(string:)) { urls.append(url) }
+        if let text = request["url"]?.stringValue, let url = URL(string: text) { urls.append(url) }
         return ["status": 200, "headers": ["content-type": "application/json"], "body": .string(body)]
     }
 
