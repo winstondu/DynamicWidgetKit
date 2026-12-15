@@ -1,8 +1,9 @@
 import Foundation
 import OpenUILang
 
-/// The component library of kit version 3 (`WidgetProgram.kitVersion`), its `@Execute` action and its
-/// host formatting functions.
+/// The component library of kit version 4 (`WidgetProgram.kitVersion`), its `@Execute` action and its
+/// formatting functions. Names, parameters and units follow OpenUI's library: `gap` and the padding
+/// style keys count 4-point steps, other lengths are points, and times are Unix milliseconds.
 enum ComponentLibrary {
     struct Param: Sendable {
         let name: String
@@ -20,27 +21,20 @@ enum ComponentLibrary {
     }
 
     static let components: [Entry] = [
-        Entry(name: "Widget",
-              signature: "Widget(children: any[], spacing?: number, align?: StackAlign, style?: Style)",
-              description: "The widget root, a vertical stack.",
+        container("Widget", "The widget root, a column filling the widget."),
+        container("Col", "A vertical layout."),
+        container("Row", "A horizontal layout; items are vertically centered."),
+        Entry(name: "Layers", signature: "Layers(children: any[], align?: Align, style?: Style)",
+              description: "Children layered front to back, the last in front.",
               params: [Param(name: "children", schema: children, required: true),
-                       Param(name: "spacing", schema: type("number")),
-                       Param(name: "align", schema: stackAlign),
-                       Param(name: "style", schema: style)]),
-        Entry(name: "Stack",
-              signature: #"Stack(children: any[], direction?: "vertical" | "horizontal" | "layered", spacing?: number, align?: StackAlign, style?: Style)"#,
-              description: "A vertical, horizontal or layered stack.",
-              params: [Param(name: "children", schema: children, required: true),
-                       Param(name: "direction", schema: choice(["vertical", "horizontal", "layered"])),
-                       Param(name: "spacing", schema: type("number")),
-                       Param(name: "align", schema: stackAlign),
+                       Param(name: "align", schema: align),
                        Param(name: "style", schema: style)]),
         Entry(name: "Text", signature: "Text(text: string, style?: Style)", description: "Text.",
               params: [Param(name: "text", schema: type("string"), required: true),
                        Param(name: "style", schema: style)]),
         Entry(name: "Time",
               signature: #"Time(at: number, format?: "relative" | "timer" | "offset" | "time" | "date", style?: Style)"#,
-              description: "A date in Unix seconds that keeps updating.",
+              description: "A date in Unix milliseconds that keeps updating.",
               params: [Param(name: "at", schema: type("number"), required: true),
                        Param(name: "format", schema: choice(["relative", "timer", "offset", "time", "date"])),
                        Param(name: "style", schema: style)]),
@@ -52,49 +46,53 @@ enum ComponentLibrary {
               params: [Param(name: "value", schema: type("number"), required: true),
                        Param(name: "style", schema: style)]),
         Entry(name: "Button",
-              signature: "Button(content: any, action: ActionExpression, style?: Style, label?: string, enabled?: boolean)",
+              signature: "Button(content: any, action: ActionExpression, style?: Style, label?: string, disabled?: boolean)",
               description: "A button showing one element or a string.",
               params: [Param(name: "content", schema: .record([]), required: true),
                        Param(name: "action", schema: .record([("$ref", .string("#/$defs/ActionExpression"))]), required: true),
                        Param(name: "style", schema: style),
                        Param(name: "label", schema: type("string")),
-                       Param(name: "enabled", schema: type("boolean"))]),
-        Entry(name: "Spacer", signature: "Spacer(minLength?: number)", description: "Flexible empty space.",
+                       Param(name: "disabled", schema: type("boolean"))]),
+        Entry(name: "Spacer", signature: "Spacer(minLength?: number)", description: "Flexible empty space, at least minLength points.",
               params: [Param(name: "minLength", schema: type("number"))]),
         Entry(name: "Divider", signature: "Divider(style?: Style)", description: "A divider.",
               params: [Param(name: "style", schema: style)])
     ]
 
+    /// OpenUI's own signatures and descriptions; the text is in the device's locale instead of en-US.
     static let functions: [Entry] = [
-        Entry(name: "FormatNumber", signature: "FormatNumber(value: number, decimals?: number) → string",
-              description: "The number with grouping and at most `decimals` fraction digits (default 0).",
+        Entry(name: "Format",
+              signature: #"Format(value: number, kind?: "number" | "currency" | "percent" | "compact", decimals?: number, currency?: string) → string"#,
+              description: #"Number as text: "number" 12,345.6, "currency" $12,345.68 (currency is a code like "EUR"), "percent" 45 -> 45%, "compact" 1.2M ($1.2M with a currency)"#,
               params: [Param(name: "value", schema: type("number"), required: true),
-                       Param(name: "decimals", schema: type("number"))],
+                       Param(name: "kind", schema: choice(["number", "currency", "percent", "compact"])),
+                       Param(name: "decimals", schema: type("number")),
+                       Param(name: "currency", schema: type("string"))],
               implementation: LibraryFunction { args in
-                  guard case .number(let value)? = args["value"]?.kind else { throw WidgetError.invalidLayout("@FormatNumber: value") }
-                  var decimals = 0.0
-                  if case .number(let n)? = args["decimals"]?.kind, n.isFinite { decimals = min(max(n, 0), 20) }
-                  let formatter = NumberFormatter()
-                  formatter.locale = .current
-                  formatter.numberStyle = .decimal
-                  formatter.usesGroupingSeparator = true
-                  formatter.maximumFractionDigits = Int(decimals)
-                  return .string(formatter.string(from: NSNumber(value: value)) ?? "")
+                  guard case .number(let value)? = args["value"]?.kind else { throw WidgetError.invalidLayout("value is not a number") }
+                  var kind: Formatting.Kind?
+                  if case .string(let text)? = args["kind"]?.kind { kind = Formatting.Kind(rawValue: text.string) }
+                  var decimals: Double?
+                  if case .number(let number)? = args["decimals"]?.kind { decimals = number }
+                  var currency: String?
+                  if case .string(let text)? = args["currency"]?.kind { currency = text.string }
+                  return .string(try Formatting.format(value, kind: kind, decimals: decimals, currency: currency, locale: .current))
               }),
-        Entry(name: "FormatDate", signature: "FormatDate(at: number, pattern: string) → string",
-              description: "The Unix time `at` formatted with a date format pattern.",
-              params: [Param(name: "at", schema: type("number"), required: true),
-                       Param(name: "pattern", schema: type("string"), required: true)],
+        Entry(name: "FormatDate",
+              signature: #"FormatDate(date: string | number, style?: "date" | "short" | "long" | "weekday" | "month" | "time" | "datetime" | "iso") → string"#,
+              description: #"A date as text: "date" Oct 9, 2026 (default), "short" Oct 9, "long" Friday, October 9, 2026, "weekday" Fri, "month" Oct 2026, "time" 9:30 PM, "datetime", "iso" 2026-10-09. Dates are "YYYY-MM-DD", ISO or a timestamp; "time" and "datetime" need a timestamp or an ISO date-time, as a plain date has no time"#,
+              params: [Param(name: "date", schema: .record([("anyOf", .list([type("string"), type("number")]))]), required: true),
+                       Param(name: "style", schema: choice(["date", "short", "long", "weekday", "month", "time", "datetime", "iso"]))],
               implementation: LibraryFunction { args in
-                  guard case .number(let at)? = args["at"]?.kind, let date = widgetDate(at),
-                        case .string(let pattern)? = args["pattern"]?.kind else {
-                      throw WidgetError.invalidLayout("@FormatDate: at")
+                  let date: Formatting.DateInput
+                  switch args["date"]?.kind {
+                  case .string(let text)?: date = .text(text.string)
+                  case .number(let number)?: date = .number(number)
+                  default: throw WidgetError.invalidLayout("date is not a string or a number")
                   }
-                  let formatter = DateFormatter()
-                  formatter.locale = .current
-                  formatter.timeZone = .current
-                  formatter.dateFormat = pattern.string
-                  return .string(formatter.string(from: date))
+                  var style: Formatting.DateStyle?
+                  if case .string(let text)? = args["style"]?.kind { style = Formatting.DateStyle(rawValue: text.string) }
+                  return .string(try Formatting.formatDate(date, style: style, locale: .current, timeZone: .current))
               })
     ]
 
@@ -143,7 +141,17 @@ enum ComponentLibrary {
         .record([("type", .string("string")), ("enum", .list(values.map { .string($0) }))])
     }
     private static let children = PropValue.record([("type", .string("array")), ("items", .record([]))])
-    private static let stackAlign = choice(["leading", "center", "trailing", "baseline"])
+    private static let align = choice(["start", "center", "end", "baseline"])
+
+    /// `Widget`, `Col` or `Row`.
+    private static func container(_ name: String, _ description: String) -> Entry {
+        Entry(name: name, signature: "\(name)(children: any[], gap?: number, align?: Align, style?: Style)",
+              description: description,
+              params: [Param(name: "children", schema: children, required: true),
+                       Param(name: "gap", schema: type("number")),
+                       Param(name: "align", schema: align),
+                       Param(name: "style", schema: style)])
+    }
     /// `NodeResolver` validates style keys and values.
     private static let style = type("object")
 

@@ -104,13 +104,13 @@ private struct NodeView: View {
     @ViewBuilder
     private var content: some View {
         switch node.kind {
-        case let .stack(axis, spacing: spacing, alignment: alignment, children: children):
+        case let .stack(axis, gap: gap, alignment: alignment, children: children):
             switch axis {
-            case .vertical:
-                VStack(alignment: alignment.horizontal, spacing: points(spacing)) { items(children) }
-            case .horizontal:
-                HStack(alignment: alignment.vertical, spacing: points(spacing)) { items(children) }
-            case .layered:
+            case .col:
+                VStack(alignment: alignment.horizontal, spacing: points(gap)) { items(children) }
+            case .row:
+                HStack(alignment: alignment.vertical, spacing: points(gap)) { items(children) }
+            case .layers:
                 ZStack(alignment: alignment.layered) { items(children) }
             }
         case .text(let text):
@@ -180,9 +180,9 @@ private struct StyleModifier: ViewModifier {
             .with(style.design) { $0.fontDesign($1.swiftUI) }
             .with(style.color) { $0.foregroundStyle($1.shapeStyle) }
         let text = font
-            .with(style.lines) { $0.lineLimit($1) }
+            .with(style.maxLines) { $0.lineLimit($1) }
             .with(style.minScale) { $0.minimumScaleFactor(CGFloat($1)) }
-            .when(style.monoDigits == true) { $0.monospacedDigit() }
+            .when(style.tabularNums == true) { $0.monospacedDigit() }
             .with(style.tracking) { $0.tracking(CGFloat($1)) }
             .with(style.textAlign) { $0.multilineTextAlignment($1.swiftUI) }
         let padded = text
@@ -206,7 +206,7 @@ private struct StyleModifier: ViewModifier {
                          alignment: alignment)
             }
 
-        let shape = RoundedRectangle(cornerRadius: CGFloat(style.radius ?? 0), style: .continuous)
+        let shape = (style.radius ?? .points(0)).shape
         let boxed = framed
             .with(style.background) { $0.background($1.shapeStyle, in: shape) }
             .when(style.background == nil && style.radius != nil) { $0.clipShape(shape) }
@@ -245,26 +245,26 @@ private func points(_ value: Double?) -> CGFloat? {
 private extension WidgetNode.StackAlignment {
     var horizontal: HorizontalAlignment {
         switch self {
-        case .leading: .leading
+        case .start: .leading
         case .center, .baseline: .center
-        case .trailing: .trailing
+        case .end: .trailing
         }
     }
 
     var vertical: VerticalAlignment {
         switch self {
-        case .leading: .top
+        case .start: .top
         case .center: .center
-        case .trailing: .bottom
+        case .end: .bottom
         case .baseline: .firstTextBaseline
         }
     }
 
     var layered: SwiftUI.Alignment {
         switch self {
-        case .leading: .leading
+        case .start: .leading
         case .center, .baseline: .center
-        case .trailing: .trailing
+        case .end: .trailing
         }
     }
 }
@@ -285,7 +285,7 @@ private extension WidgetStyle.Weight {
     var swiftUI: Font.Weight {
         switch self {
         case .light: .light
-        case .regular: .regular
+        case .normal: .regular
         case .medium: .medium
         case .semibold: .semibold
         case .bold: .bold
@@ -308,9 +308,9 @@ private extension WidgetStyle.Design {
 private extension WidgetStyle.TextAlignment {
     var swiftUI: SwiftUI.TextAlignment {
         switch self {
-        case .leading: .leading
+        case .start: .leading
         case .center: .center
-        case .trailing: .trailing
+        case .end: .trailing
         }
     }
 }
@@ -327,15 +327,15 @@ private extension WidgetStyle.Scheme {
 private extension WidgetStyle.Alignment {
     var swiftUI: SwiftUI.Alignment {
         switch self {
-        case .topLeading: .topLeading
+        case .topStart: .topLeading
         case .top: .top
-        case .topTrailing: .topTrailing
-        case .leading: .leading
+        case .topEnd: .topTrailing
+        case .start: .leading
         case .center: .center
-        case .trailing: .trailing
-        case .bottomLeading: .bottomLeading
+        case .end: .trailing
+        case .bottomStart: .bottomLeading
         case .bottom: .bottom
-        case .bottomTrailing: .bottomTrailing
+        case .bottomEnd: .bottomTrailing
         }
     }
 }
@@ -346,26 +346,35 @@ private extension WidgetStyle.Length {
     }
 }
 
+private extension WidgetStyle.Radius {
+    var shape: AnyShape {
+        switch self {
+        case .points(let value): AnyShape(RoundedRectangle(cornerRadius: CGFloat(value), style: .continuous))
+        case .full: AnyShape(Capsule(style: .continuous))
+        }
+    }
+}
+
 private extension WidgetColor {
     var shapeStyle: AnyShapeStyle {
         switch self {
-        case .primary: AnyShapeStyle(.primary)
-        case .secondary: AnyShapeStyle(.secondary)
-        case .tertiary: AnyShapeStyle(.tertiary)
-        case .quaternary: AnyShapeStyle(.quaternary)
+        case .ink: AnyShapeStyle(.primary)
+        case .muted: AnyShapeStyle(.secondary)
+        case .faint: AnyShapeStyle(.tertiary)
+        case .surface: AnyShapeStyle(.quaternary)
         case .tint: AnyShapeStyle(.tint)
-        case .clear, .rgba: AnyShapeStyle(color)
+        case .transparent, .rgba: AnyShapeStyle(color)
         }
     }
 
-    /// For `tint`, which takes a `Color`: `tertiary` and `quaternary` have none and fall back to the
+    /// For `tint`, which takes a `Color`: `faint` and `surface` have none and fall back to the
     /// accent color, like `tint` itself.
     var color: Color {
         switch self {
-        case .primary: .primary
-        case .secondary: .secondary
-        case .tertiary, .quaternary, .tint: .accentColor
-        case .clear: .clear
+        case .ink: .primary
+        case .muted: .secondary
+        case .faint, .surface, .tint: .accentColor
+        case .transparent: .clear
         case let .rgba(red: red, green: green, blue: blue, alpha: alpha):
             Color(.sRGB, red: red, green: green, blue: blue, opacity: alpha)
         }
