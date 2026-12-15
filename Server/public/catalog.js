@@ -69,7 +69,7 @@ function previewSubway(scene) {
 function previewCounter(scene) {
   const count = scene.querySelector("output");
   scene.querySelector(".add").onclick = () => count.value = Number(count.value) + 1;
-  scene.querySelector(".reset").onclick = () => count.value = "41";
+  scene.querySelector(".reset").onclick = () => count.value = "0";
 }
 
 // Native controls are simulated locally. Downloaded programs are displayed as text.

@@ -162,14 +162,14 @@ final class DemoTests: XCTestCase {
         defer { WidgetHost.register(Demo.host) }
 
         let counterProgram = WidgetProgram(
-            programKey: "counter", revision: 2, title: "Counter", summary: "",
+            programKey: "counter", revision: 3, title: "Counter", summary: "",
             permissions: [], families: ["small", "medium", "large"],
             layout: """
-                $count = 41
+                $count = 0
                 add = Button("Add one", @Set($count, $count + 1))
                 root = Widget([Metric("Count", $count), add])
                 """,
-            actions: "", initialState: ["count": .number(41)]
+            actions: "", initialState: ["count": .number(0)]
         )
         let travelProgram = WidgetProgram(
             programKey: "travel", revision: 2, title: "Travel", summary: "",
@@ -202,9 +202,9 @@ final class DemoTests: XCTestCase {
         let travel = try install(travelProgram)
         let family = try install(familyProgram)
         _ = try await ExecuteWidgetAction(
-            documentKey: counter.id, revision: 2, actionKey: "add"
+            documentKey: counter.id, revision: 3, actionKey: "add"
         ).perform()
-        XCTAssertEqual(try connection().document(id: counter.id)?.state["count"], .number(42))
+        XCTAssertEqual(try connection().document(id: counter.id)?.state["count"], .number(1))
 
         _ = try await ExecuteWidgetAction(
             documentKey: travel.id, revision: 2, actionKey: "toggle"

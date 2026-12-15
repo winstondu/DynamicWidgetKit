@@ -99,7 +99,7 @@ struct DisplayWidget<Selection: DisplaySelection>: Widget {
                 } else if entry.sample {
                     VStack(alignment: .leading) {
                         Label("Counter", systemImage: "number").font(.headline)
-                        Text("41").font(.system(size: 44, weight: .bold, design: .rounded))
+                        Text("0").font(.system(size: 44, weight: .bold, design: .rounded))
                         Text("Add one").font(.caption.bold()).frame(maxWidth: .infinity)
                             .padding(6).background(.white.opacity(0.18), in: Capsule())
                     }

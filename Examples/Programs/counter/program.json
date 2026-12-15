@@ -1,8 +1,8 @@
 {
   "programKey": "counter",
-  "revision": 2,
+  "revision": 3,
   "title": "Counter",
-  "summary": "Count from 41, even offline.",
+  "summary": "Count from 0, even offline.",
   "permissions": [],
   "families": [
     "small",
