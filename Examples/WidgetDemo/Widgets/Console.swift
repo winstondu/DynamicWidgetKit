@@ -72,25 +72,29 @@ private struct ConsoleView: View {
                 sample("travel", "Travel checklist", "No permissions")
                 sample("subway", "NYC subway", "Location")
             } else if let catalog = entry.catalog, let page = catalog.page {
-                ForEach(Array(page.items.prefix(large ? 4 : 2))) { item in
-                    HStack(spacing: small ? 6 : 9) {
-                        icon(item.id)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(item.title).font(small ? .caption.bold() : .subheadline.bold())
-                                .lineLimit(small ? 2 : 1)
-                            if !small {
-                                Text(item.permissionText).font(.caption2.bold()).foregroundStyle(lime)
-                                Text(item.summary).font(.caption2).foregroundStyle(.white.opacity(0.9)).lineLimit(large ? 2 : 1)
-                            }
-                        }.frame(maxWidth: .infinity, alignment: .leading)
-                        download(item, status: catalog.status(item))
-                    }.frame(maxHeight: large ? 95 : small ? 42 : 56)
+                ForEach(page.items) { item in
+                    if large {
+                        largeCard(item, status: catalog.status(item), single: page.items.count == 1)
+                    } else {
+                        HStack(spacing: small ? 6 : 9) {
+                            icon(item.id)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(item.title).font(small ? .caption.bold() : .subheadline.bold())
+                                    .lineLimit(small ? 2 : 1)
+                                if !small {
+                                    Text(item.permissionText).font(.caption2.bold()).foregroundStyle(lime)
+                                    Text(item.summary).font(.caption2).foregroundStyle(.white.opacity(0.9))
+                                }
+                            }.frame(maxWidth: .infinity, alignment: .leading)
+                            download(item, status: catalog.status(item))
+                        }.frame(maxHeight: small ? 42 : 56)
+                    }
                 }
                 if page.items.isEmpty { Text("No widgets available") }
                 if let error = catalog.error {
                     Button(error, intent: BrowseIntent(.reload)).font(.caption2).buttonStyle(.plain)
                 }
-                Spacer(minLength: 0)
+                if !large { Spacer(minLength: 0) }
             } else {
                 Spacer()
                 Button(entry.catalog?.error ?? "Load catalog", intent: BrowseIntent(.reload))
@@ -98,6 +102,31 @@ private struct ConsoleView: View {
                 Spacer()
             }
         }.lineLimit(1).minimumScaleFactor(0.75).foregroundStyle(.white)
+    }
+
+    private func largeCard(_ item: CatalogItem, status: String, single: Bool) -> some View {
+        let layout = single ? AnyLayout(VStackLayout(spacing: 14)) : AnyLayout(HStackLayout(spacing: 10))
+        return VStack(alignment: single ? .center : .leading, spacing: 12) {
+            layout {
+                icon(item.id, size: single ? 74 : 44)
+                VStack(alignment: single ? .center : .leading, spacing: 4) {
+                    Text(item.title).font(single ? .title2.bold() : .headline)
+                    Text(item.permissionText).font(.caption.bold()).foregroundStyle(lime)
+                        .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                }
+                if !single {
+                    Spacer(minLength: 0)
+                    download(item, status: status)
+                }
+            }
+            Text(item.summary).font(single ? .body : .subheadline)
+                .foregroundStyle(.white.opacity(0.9)).lineLimit(2)
+            if single { download(item, status: status) }
+        }
+        .multilineTextAlignment(single ? .center : .leading)
+        .padding(14)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 
     @ViewBuilder
@@ -141,9 +170,10 @@ private struct ConsoleView: View {
         }.buttonStyle(.plain).accessibilityLabel(label)
     }
 
-    private func icon(_ id: String) -> some View {
-        Image(["subway", "travel", "counter"].contains(id) ? id : "Mark")
-            .resizable().frame(width: large ? 48 : small ? 24 : 32, height: large ? 48 : small ? 24 : 32)
+    private func icon(_ id: String, size: CGFloat? = nil) -> some View {
+        let side = size ?? (large ? 48 : small ? 24 : 32)
+        return Image(["subway", "travel", "counter"].contains(id) ? id : "Mark")
+            .resizable().frame(width: side, height: side)
     }
 
     private func sample(_ id: String, _ name: String, _ permission: String) -> some View {

@@ -117,7 +117,7 @@ public struct DynamicWidgetView: View {
     private func element(_ element: ElementNode) -> AnyView {
         switch element.typeName {
         case "Widget":
-            return AnyView(stack(children(element), direction: "vertical", spacing: 8, alignment: "leading")
+            return AnyView(stack(children(element), direction: "vertical", spacing: large ? 16 : 8, alignment: "leading")
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading))
         case "Stack":
             return AnyView(stack(children(element), direction: element.string("direction") ?? "vertical",
@@ -129,13 +129,13 @@ public struct DynamicWidgetView: View {
                 .foregroundStyle(color(element.string("color")) ?? Color.primary))
         case "Metric":
             let value = element.number("value") ?? 0
-            return AnyView(VStack(alignment: .leading, spacing: 2) {
-                Text(element.string("label") ?? "").font(.caption2.weight(.semibold)).tracking(1.1)
-                    .foregroundStyle(.secondary).lineLimit(1)
+            return AnyView(VStack(alignment: large ? .center : .leading, spacing: 2) {
+                Text(element.string("label") ?? "").font(large ? .headline : .caption2.weight(.semibold)).tracking(1.1)
+                    .foregroundStyle(.primary.opacity(0.85)).lineLimit(1)
                 Text(value.formatted(.number.precision(.fractionLength(0...2))))
-                    .font(.system(size: large ? 58 : small ? 37 : 46, weight: .bold, design: .rounded))
+                    .font(.system(size: large ? 96 : small ? 37 : 46, weight: .bold, design: .rounded))
                     .monospacedDigit().lineLimit(1).minimumScaleFactor(0.55).contentTransition(.numericText())
-            })
+            }.frame(maxWidth: large ? .infinity : nil, maxHeight: large ? .infinity : nil))
         case "Progress":
             return AnyView(ProgressView(value: min(1, max(0, element.number("value") ?? 0))))
         case "Badge":
@@ -230,15 +230,16 @@ public struct DynamicWidgetView: View {
         } else {
             let isToggle = style == "toggle"
             let prominent = style == "primary" || selected
-            let layout = isToggle ? AnyLayout(VStackLayout(spacing: 2)) : AnyLayout(HStackLayout(spacing: 6))
+            let layout = isToggle && !large ? AnyLayout(VStackLayout(spacing: 2)) : AnyLayout(HStackLayout(spacing: 6))
             Button(intent: intent) {
                 layout {
                     if let icon = item.string("icon") { Image(systemName: icon) }
                     Text(label).lineLimit(1).minimumScaleFactor(0.7)
                 }
-                .font(.system(size: small ? 12 : 14, weight: .semibold))
+                .font(.system(size: small ? 12 : large ? 17 : 14, weight: .semibold))
                 .padding(.vertical, isToggle ? 4 : 0)
-                .frame(maxWidth: .infinity, minHeight: small ? 29 : 36)
+                .frame(maxWidth: .infinity, minHeight: small ? 29 : 36, idealHeight: large ? 54 : nil,
+                       maxHeight: large ? 54 : nil)
                 .padding(.horizontal, isToggle ? 6 : 10)
                 .foregroundStyle(prominent ? AnyShapeStyle(Color.black) : AnyShapeStyle(.primary))
                 .background(prominent ? AnyShapeStyle(Color.accentColor.opacity(0.9)) : AnyShapeStyle(.primary.opacity(0.1)),
