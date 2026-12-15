@@ -1,0 +1,64 @@
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Functions/FunctionSupport.swift: @_spi(OpenUIIntelligentUIParts) public enum OIUFn {
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/AppComponentNames.swift: @_spi(OpenUIIntelligentUIParts) public enum OIUAppComponentName {
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/Button.swift: @_spi(OpenUIIntelligentUIParts) public enum OIUButtonColor: String, OpenUIChoice {
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/Button.swift: @_spi(OpenUIIntelligentUIParts) public enum OIUButtonSize: String, OpenUIChoice {
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/Button.swift: @_spi(OpenUIIntelligentUIParts) public enum OIUButtonVariant: String, OpenUIChoice {
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/Button.swift: @_spi(OpenUIIntelligentUIParts) public struct ButtonLook: Equatable {
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/Button.swift: @_spi(OpenUIIntelligentUIParts) public struct OIUButtonView: View {
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/Controls.swift: @_spi(OpenUIIntelligentUIParts) extension Optional where Wrapped == OIURules {
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/Controls.swift: @_spi(OpenUIIntelligentUIParts) public enum OIUFieldName {
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/Controls.swift: @_spi(OpenUIIntelligentUIParts) public enum OIUInputValue: Equatable {
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/Controls.swift: @_spi(OpenUIIntelligentUIParts) public enum OIUOption: Equatable, Sendable {
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/Controls.swift: @_spi(OpenUIIntelligentUIParts) public struct OIUOptionItem: Equatable, Sendable {
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/Controls.swift: @_spi(OpenUIIntelligentUIParts) public struct OIUOptionObject: Equatable, Sendable {
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/Field.swift: @_spi(OpenUIIntelligentUIParts) public func oiuFieldBox(_ state: OIUFieldState, theme: IntelligentTheme, height: CGFloat? = 40) -> some View {
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/Field.swift: @_spi(OpenUIIntelligentUIParts) public func oiuLineHeight(_ points: CGFloat, size: CGFloat) -> some View {
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/Field.swift: @_spi(OpenUIIntelligentUIParts) public struct OIUField<Content: View>: View {
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/Field.swift: @_spi(OpenUIIntelligentUIParts) public struct OIUFieldBox: ViewModifier {
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/Field.swift: @_spi(OpenUIIntelligentUIParts) public struct OIUFieldState: Equatable {
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/IntelligentUI.swift: @_spi(OpenUIIntelligentUIParts) public static func _library(_ app: AppComponents) -> OpenUILibrary {
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/IntelligentUI.swift: @_spi(OpenUIIntelligentUIParts) public struct AppComponents {
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Layout/FlexLayout.swift: @_spi(OpenUIIntelligentUIParts) public func layoutPoints(_ n: CGFloat) -> CGFloat { min(layoutMax, max(0, n)) }
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Layout/LayoutChildren.swift: @_spi(OpenUIIntelligentUIParts) public func clipControl<S: Shape>(to bounds: S = Rectangle()) -> some View {
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Layout/LayoutChildren.swift: @_spi(OpenUIIntelligentUIParts) public func layoutFont(size: CGFloat, weight: CGFloat) -> Font {
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Layout/LayoutChildren.swift: @_spi(OpenUIIntelligentUIParts) public func layoutLineHeight(_ points: CGFloat, size: CGFloat) -> some View {
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Layout/LayoutChildren.swift: @_spi(OpenUIIntelligentUIParts) public struct LayoutChild: Identifiable {
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Layout/LayoutPanel.swift: @_spi(OpenUIIntelligentUIParts) public struct LayoutContainer: View {
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Layout/LayoutPanel.swift: @_spi(OpenUIIntelligentUIParts) public struct PanelProps {
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Layout/Popover.swift: @ViewBuilder @_spi(OpenUIIntelligentUIParts) public func panelBackground(_ scheme: ColorScheme) -> some View {
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Layout/Popover.swift: @_spi(OpenUIIntelligentUIParts) public enum OIUPanelEdge {
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Layout/ScrollStart.swift: @_spi(OpenUIIntelligentUIParts) public struct OIUScrollView<Content: View>: View {
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Media/LucideGlyph.swift: @_spi(OpenUIIntelligentUIParts) public struct LucideDrawing: View {
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Play/Celebration/CelebrationHost.swift: @Entry @_spi(OpenUIIntelligentUIParts) public var celebrationActivity: CelebrationActivity? = nil
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Play/Celebration/CelebrationHost.swift: @Entry @_spi(OpenUIIntelligentUIParts) public var celebrationClock: any Clock<Duration> = ContinuousClock()
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Play/Celebration/CelebrationHost.swift: @MainActor @Observable @_spi(OpenUIIntelligentUIParts) public final class CelebrationActivity {
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Play/Celebration/CelebrationHost.swift: @_spi(OpenUIIntelligentUIParts) public enum Confetti {
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Text/InlineText.swift: @_spi(OpenUIIntelligentUIParts) public enum InlineText {
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Text/TextStyle.swift: @_spi(OpenUIIntelligentUIParts) public struct StyledWords: View {
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Text/TextStyle.swift: @_spi(OpenUIIntelligentUIParts) public struct TextMetrics: Equatable, Sendable {
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Text/TextStyle.swift: @_spi(OpenUIIntelligentUIParts) public struct WordStyle: Equatable, Sendable {
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Theme/ForegroundStyle.swift: @_spi(OpenUIIntelligentUIParts) public func intelligentForegroundStyle(_ color: ThemeColor?) -> some View {
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Theme/OnColor.swift: @_spi(OpenUIIntelligentUIParts) public func onColor(_ background: String) -> ThemeColor? {
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Theme/ReduceMotion.swift: @_spi(OpenUIIntelligentUIParts) public var reducesMotion: Bool {
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Theme/Theme.swift: @_spi(OpenUIIntelligentUIParts) public static func forScheme(_ scheme: ColorScheme, ink: ThemeColor?) -> IntelligentTheme {
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Theme/ThemeColor.swift: @_spi(OpenUIIntelligentUIParts) public enum ASCII {
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Theme/ThemeColor.swift: @_spi(OpenUIIntelligentUIParts) public func mixedWithTransparent(_ fraction: Double) -> ThemeColor {
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Theme/ThemeLookup.swift: @_spi(OpenUIIntelligentUIParts) public func color(_ value: OIUColor) -> ThemeColor? {
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Types.swift: @_spi(OpenUIIntelligentUIParts) public enum OIUAlign: String, OpenUIChoice, Sendable {
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Types.swift: @_spi(OpenUIIntelligentUIParts) public enum OIUColor {
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Types.swift: @_spi(OpenUIIntelligentUIParts) public enum OIUNode {
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Types.swift: @_spi(OpenUIIntelligentUIParts) public enum OIUSlot {
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Types.swift: @_spi(OpenUIIntelligentUIParts) public struct OIURules {
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Values/Values.swift: @_spi(OpenUIIntelligentUIParts) public enum JSWhitespace {
+packages/swift-lang/Sources/OpenUI/API/OpenUISession.swift: @_spi(OpenUIApp) public final class OpenUISession {
+packages/swift-lang/Sources/OpenUI/API/OpenUISession.swift: @_spi(OpenUIApp) public func deactivate() {
+packages/swift-lang/Sources/OpenUI/API/OpenUISession.swift: @_spi(OpenUIApp) public func setInputs(provider: (any OpenUIToolProvider)?, onAction: @escaping @MainActor (OpenUIActionEvent) -> Void,
+packages/swift-lang/Sources/OpenUI/API/OpenUISession.swift: @_spi(OpenUIApp) public func setPollingPaused(_ paused: Bool) { queries.pollingPaused = paused }
+packages/swift-lang/Sources/OpenUI/API/OpenUISession.swift: @_spi(OpenUIApp) public func update(source: String, isStreaming streaming: Bool) {
+packages/swift-lang/Sources/OpenUI/API/OpenUISession.swift: @_spi(OpenUIApp) public init(library: OpenUILibrary, toolProvider: (any OpenUIToolProvider)? = nil, initialState: OpenUIState? = nil,
+packages/swift-lang/Sources/OpenUI/API/OpenUISession.swift: @_spi(OpenUIApp) public var state: OpenUIState { OpenUIState(values.snapshot) }
+packages/swift-lang/Sources/OpenUI/API/OpenUISession.swift: @_spi(OpenUIApp) public var toolProvider: (any OpenUIToolProvider)? {
+packages/swift-lang/Sources/OpenUI/API/OpenUIToolProvider.swift: @_spi(OpenUIApp) public protocol MainActorToolProvider: OpenUIToolProvider {
+packages/swift-lang/Sources/OpenUI/Runtime/Session+Refresh.swift: @_spi(OpenUIApp) public func restoreState(_ initial: OpenUIState) {
+packages/swift-lang/Sources/OpenUI/Views/SessionView.swift: @_spi(OpenUIApp) public struct SessionView<Content: View>: View {
+packages/swift-lang/Sources/OpenUILang/Types.swift: @_spi(OpenUIApp) public let explicitStateKeys: Set<String>

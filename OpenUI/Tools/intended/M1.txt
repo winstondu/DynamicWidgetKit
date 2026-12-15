@@ -4,3 +4,4 @@ Package.swift Shared Swift targets and tests, replacing root manifest parity tes
 packages/Package.swift Local app package
 packages/swift-lang/Package.swift Delete former engine manifest
 packages/libraries/intelligent-ui-swift/Package.swift Delete former library manifest
+Tools/spi-list.txt	Audit the SPI surface across both packages

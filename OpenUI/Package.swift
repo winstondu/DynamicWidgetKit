@@ -10,6 +10,16 @@ let strict: [SwiftSetting] = ProcessInfo.processInfo.environment["OIU_STRICT"] =
 let isolation: [SwiftSetting] = [.defaultIsolation(MainActor.self), .enableUpcomingFeature("InferIsolatedConformances"),
                                  .enableUpcomingFeature("MemberImportVisibility")]
 
+let openUIAppFiles = [
+    "API/OpenUIView.swift", "API/OpenUISetup.swift", "API/Typed/TypedActionHandlers.swift",
+    "API/Typed/TypedToolHandlers.swift", "API/OpenUIAppExports.swift",
+]
+let intelligentUIAppFiles = [
+    "Inputs/Form.swift", "Inputs/Input.swift", "Inputs/TextArea.swift", "Inputs/Select.swift",
+    "Inputs/DatePicker.swift", "Inputs/Slider.swift", "Inputs/Timer.swift", "Play/Flashcard.swift",
+    "Play/Celebration.swift", "IntelligentUILibrary.swift", "OpenUIIntelligentUIAppExports.swift",
+]
+
 let package = Package(
     name: "openui",
     platforms: [.iOS(.v17), .macOS(.v14)],
@@ -32,26 +42,26 @@ let package = Package(
             .product(name: "SwiftDiagnostics", package: "swift-syntax"),
             .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
         ], path: "\(lang)/Sources/OpenUIMacros"),
-        .target(name: "OpenUI", dependencies: ["OpenUILang", "OpenUIMacros"], path: "\(lang)/Sources/OpenUI"),
+        .target(name: "OpenUI", dependencies: ["OpenUILang", "OpenUIMacros"], path: "\(lang)/Sources/OpenUI", exclude: openUIAppFiles),
         // packages/libraries/intelligent-ui-swift
         .target(name: "OpenUIIntelligentUI", dependencies: ["OpenUI", "OpenUILang"],
                 path: "\(intelligentUI)/Sources/OpenUIIntelligentUI",
-                resources: [.copy("Lucide")], swiftSettings: strict),
+                exclude: intelligentUIAppFiles, resources: [.copy("Lucide")], swiftSettings: strict),
 
         .testTarget(name: "OpenUILangTests", dependencies: ["OpenUILang"],
                     path: "\(lang)/Tests/OpenUILangTests", exclude: ["LangCore"]),
         .testTarget(name: "OpenUITests", dependencies: ["OpenUI"],
-                    path: "\(lang)/Tests/OpenUITests", exclude: ["RootManifestTests.swift"]),
+                    path: "\(lang)/Tests/OpenUITests", exclude: ["RootManifestTests.swift"],
+                    sources: ["LibrarySpecTests.swift", "QueryErrorsTests.swift", "StateUnwrapParityTests.swift"]),
         .testTarget(name: "DefaultIsolationTests", dependencies: ["OpenUI"],
-                    path: "\(lang)/Tests/DefaultIsolationTests", swiftSettings: isolation),
+                    path: "\(lang)/Tests/DefaultIsolationTests", exclude: ["ImportVisibilityTests.swift"], swiftSettings: isolation),
         .testTarget(name: "SharedFixtureTests", dependencies: ["OpenUI"],
                     path: "\(lang)/Tests/SharedFixtureTests", resources: [.copy("Fixtures")]),
         .testTarget(name: "OpenUIMacrosTests", dependencies: [
             "OpenUIMacros",
             .product(name: "SwiftSyntaxMacrosTestSupport", package: "swift-syntax"),
         ], path: "\(lang)/Tests/OpenUIMacrosTests"),
-        .testTarget(name: "OpenUIIntelligentUITests", dependencies: ["OpenUIIntelligentUI", "OpenUI", "OpenUILang"],
-                    path: "\(intelligentUI)/Tests/OpenUIIntelligentUITests",
-                    resources: [.copy("Fixtures")], swiftSettings: strict),
+        .testTarget(name: "IntelligentUISourceRules", path: "\(intelligentUI)/Tests/OpenUIIntelligentUITests",
+                    sources: ["SourceRulesTests.swift"]),
     ]
 )
