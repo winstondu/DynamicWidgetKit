@@ -71,21 +71,19 @@ struct DisplayProvider: AppIntentTimelineProvider {
             guard var document = try host.store.document(id: key) else {
                 return DisplayEntry(guidance: "Widget removed. Choose another in Edit Widget.")
             }
-            if refresh, document.program.permissions.contains("location"),
+            var face = try WidgetFace(document: document)
+            var guidance: String?
+            if refresh, let action = face.locationActions.sorted().first,
                case .string(let value) = document.state["station"], needsUpdate(value) {
-                let runtime = try WidgetRuntime(program: document.program)
-                if case .stack(let children) = try runtime.render(state: document.state) {
-                    for case .button(_, let action, true) in children {
-                        guard try runtime.requiresLocation(actionKey: action, state: document.state) else { continue }
-                        if let updated = try? await host.execute(documentKey: key,
-                            revision: document.program.revision, actionKey: action) {
-                            document = updated
-                        }
-                        break
-                    }
+                do {
+                    document = try await host.execute(documentKey: key,
+                        revision: document.program.revision, actionKey: action)
+                    face = try WidgetFace(document: document)
+                } catch {
+                    guidance = error.localizedDescription
                 }
             }
-            return DisplayEntry(face: try WidgetFace(document: document))
+            return DisplayEntry(face: face, guidance: guidance)
         } catch {
             return DisplayEntry(guidance: "Unlock iPhone and open the app to check this widget.")
         }
@@ -103,6 +101,12 @@ struct DisplayWidget: Widget {
             Group {
                 if let face = entry.face {
                     WidgetFaceView(face: face, date: entry.date)
+                        .overlay(alignment: .bottom) {
+                            if let message = entry.guidance {
+                                Text(message).font(.caption.bold()).multilineTextAlignment(.center)
+                                    .padding(6).background(.black, in: RoundedRectangle(cornerRadius: 8))
+                            }
+                        }
                         .overlay(alignment: .topTrailing) {
                             if ["travel", "counter"].contains(face.programKey) {
                                 Image(face.programKey).resizable().frame(width: 25, height: 25)

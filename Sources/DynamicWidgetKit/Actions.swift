@@ -36,6 +36,9 @@ public struct WidgetHost: Sendable {
         let result = needsLocation ? try await station() : nil
         return try store.mutate(id: documentKey, revision: revision) { current in
             guard current.program == document.program else { throw WidgetFailure.changed }
+            if needsLocation, current.stateVersion != document.stateVersion {
+                throw WidgetFailure.changed
+            }
             return try runtime.apply(actionKey: actionKey, state: current.state, station: result)
         }
     }
