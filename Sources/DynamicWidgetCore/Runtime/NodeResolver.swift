@@ -27,15 +27,25 @@ struct NodeResolver {
         let style = try props.style()
         let kind: WidgetNode.Kind
         switch element.typeName {
-        case "Widget" where isRoot, "Stack":
-            let axis: WidgetNode.Axis = element.typeName == "Stack" ? try props.choice("direction") ?? .vertical : .vertical
-            kind = .stack(axis, spacing: try props.number("spacing"), alignment: try props.choice("align") ?? .leading,
+        case "Widget" where isRoot:
+            kind = .stack(.col, gap: try props.steps("gap"), alignment: try props.choice("align") ?? .start,
+                          children: try children(of: props))
+        case "Col":
+            // OpenUI's Col defaults to "stretch", which `Align` does not have; "start" is its look.
+            kind = .stack(.col, gap: try props.steps("gap"), alignment: try props.choice("align") ?? .start,
+                          children: try children(of: props))
+        case "Row":
+            // OpenUI's Row centres its items vertically by default.
+            kind = .stack(.row, gap: try props.steps("gap"), alignment: try props.choice("align") ?? .center,
+                          children: try children(of: props))
+        case "Layers":
+            kind = .stack(.layers, gap: nil, alignment: try props.choice("align") ?? .start,
                           children: try children(of: props))
         case "Text":
             kind = .text(try props.required(props.string("text"), "text"))
         case "Time":
             let at = try props.required(props.number("at"), "at")
-            guard let date = widgetDate(at) else { throw props.invalid("at") }
+            guard let date = widgetDate(milliseconds: at) else { throw props.invalid("at") }
             kind = .time(date, try props.choice("format") ?? .relative)
         case "Icon":
             kind = .icon(try props.required(props.string("name"), "name"))
@@ -75,7 +85,7 @@ struct NodeResolver {
         let occurrence = occurrences[key, default: 0]
         occurrences[key] = occurrence + 1
         let actionID = occurrence == 0 ? key : "\(key)#\(occurrence)"
-        let isEnabled = try props.bool("enabled") ?? true
+        let isEnabled = !(try props.bool("disabled") ?? false)
         actions[actionID] = (plan, isEnabled)
         let content: WidgetNode
         switch props.value("content")?.kind {
@@ -152,8 +162,21 @@ private struct Props {
         return color
     }
 
+    /// OpenUI's spacing: a number of 4-point steps, negatives clamped to 0, as points.
+    func steps(_ key: String) throws -> Double? {
+        guard let steps = try number(key) else { return nil }
+        let points = max(0, steps) * 4
+        guard points.isFinite else { throw invalid(key) }
+        return points
+    }
+
     func length(_ key: String) throws -> WidgetStyle.Length? {
-        if case .string(let text)? = value(key)?.kind, text.string == "fill" { return .fill }
+        if case .string(let text)? = value(key)?.kind, text.string == "100%" { return .fill }
+        return try number(key).map { .points($0) }
+    }
+
+    func radius(_ key: String) throws -> WidgetStyle.Radius? {
+        if case .string(let text)? = value(key)?.kind, text.string == "full" { return .full }
         return try number(key).map { .points($0) }
     }
 
@@ -169,23 +192,23 @@ private struct Props {
             case "weight": style.weight = try props.choice(key)
             case "design": style.design = try props.choice(key)
             case "color": style.color = try props.color(key)
-            case "lines":
+            case "maxLines":
                 guard let lines = try props.number(key), let count = Int(exactly: lines) else { throw props.invalid(key) }
-                style.lines = count
+                style.maxLines = count
             case "minScale": style.minScale = try props.number(key)
-            case "monoDigits": style.monoDigits = try props.bool(key)
+            case "tabularNums": style.tabularNums = try props.bool(key)
             case "tracking": style.tracking = try props.number(key)
             case "textAlign": style.textAlign = try props.choice(key)
-            case "padding": style.padding = try props.number(key)
-            case "paddingX": style.paddingX = try props.number(key)
-            case "paddingY": style.paddingY = try props.number(key)
+            case "padding": style.padding = try props.steps(key)
+            case "paddingX": style.paddingX = try props.steps(key)
+            case "paddingY": style.paddingY = try props.steps(key)
             case "width": style.width = try props.length(key)
             case "height": style.height = try props.length(key)
             case "minWidth": style.minWidth = try props.number(key)
             case "minHeight": style.minHeight = try props.number(key)
             case "align": style.align = try props.choice(key)
             case "background": style.background = try props.color(key)
-            case "radius": style.radius = try props.number(key)
+            case "radius": style.radius = try props.radius(key)
             case "opacity": style.opacity = try props.number(key)
             case "tint": style.tint = try props.color(key)
             case "scheme": style.scheme = try props.choice(key)
@@ -196,9 +219,10 @@ private struct Props {
     }
 }
 
-/// Unix seconds as a date, or nil when not finite or outside `Date.distantPast...Date.distantFuture`.
-func widgetDate(_ seconds: Double) -> Date? {
+/// Unix milliseconds as a date, or nil when not finite or outside `Date.distantPast...Date.distantFuture`.
+func widgetDate(milliseconds: Double) -> Date? {
     let bounds = Date.distantPast.timeIntervalSince1970 ... Date.distantFuture.timeIntervalSince1970
+    let seconds = milliseconds / 1000
     return bounds.contains(seconds) ? Date(timeIntervalSince1970: seconds) : nil
 }
 

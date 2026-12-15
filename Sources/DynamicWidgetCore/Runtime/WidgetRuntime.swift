@@ -146,12 +146,13 @@ private struct Layout: Sendable {
         return (try resolver.resolveRoot(root), resolver)
     }
 
-    /// Runs `body` with `state`, `$family` and `$now`; any reported diagnostic is `invalidLayout`.
+    /// Runs `body` with `state`, `$family` and `$now` (Unix milliseconds); any reported diagnostic is
+    /// `invalidLayout`.
     func evaluate<T>(_ state: WidgetState, family: WidgetProgram.Family, now: Date,
                      _ body: (EvaluationContext) throws -> T) throws -> T {
         let firstError = Diagnostics()
         let values = state.map { ("$" + $0.key, $0.value.propValue) }
-            + [("$family", .string(family.rawValue)), ("$now", .number(now.timeIntervalSince1970))]
+            + [("$family", .string(family.rawValue)), ("$now", .number(now.timeIntervalSince1970 * 1000))]
         let result = try body(EvaluationContext(state: PropObject(values), reportError: { firstError.record($0) }))
         if let message = firstError.message { throw WidgetError.invalidLayout(message) }
         return result

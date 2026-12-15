@@ -5,7 +5,7 @@ public struct WidgetProgram: Codable, Hashable, Sendable {
     /// The kit version this build runs: one number for its component library (`ComponentLibrary`), its
     /// OpenUILang version, its JavaScript context and its bundle format. A program runs only when its
     /// `kitVersion` equals this. It continues the numbering of the former `libraryVersion` field.
-    public static let kitVersion = 3
+    public static let kitVersion = 4
 
     public enum Family: String, Codable, Hashable, Sendable, CaseIterable {
         case small, medium, large
@@ -73,7 +73,7 @@ public struct WidgetProgram: Codable, Hashable, Sendable {
 
     /// Programs stored by builds before the kit version carry `libraryVersion` instead, which the kit
     /// version continues. They still decode with that number as their kit version, so stored documents
-    /// list: `libraryVersion` 3 runs as kit version 3, and the runtime rejects older ones.
+    /// list; the runtime rejects them, as the last `libraryVersion` was 3.
     private enum LegacyCodingKeys: String, CodingKey {
         case libraryVersion
     }
