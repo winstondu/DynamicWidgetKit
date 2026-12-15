@@ -4,6 +4,24 @@ import XCTest
 @testable import DynamicWidgetKit
 
 final class WidgetRuntimeTests: XCTestCase {
+    func testNestedEachChildrenFlattenInOrderAndValidateColors() throws {
+        let runtime = try WidgetRuntime(program: testProgram("""
+            $items = [{"t":"a"},{"t":"b"}]
+            root = Widget([Text("h"), @Each($items, "i", Text(i.t)), Stack([Text("x"), @Each($items, "i", Badge(i.t, "#FF0000"))])])
+            """))
+        let tree = try runtime.render(state: [:], family: "small")
+        let elements = descendants(of: tree)
+        XCTAssertEqual(elements.filter { $0.typeName == "Text" }.compactMap { stringValue($0, "text") },
+                       ["h", "a", "b", "x"])
+        XCTAssertEqual(elements.filter { $0.typeName == "Badge" }.compactMap { stringValue($0, "text") },
+                       ["a", "b"])
+
+        XCTAssertThrowsError(try WidgetRuntime(program: testProgram("""
+            $items = [{"t":"a"}]
+            root = Widget([Stack([Text("x"), @Each($items, "i", Badge(i.t, "#FFF"))])])
+            """)))
+    }
+
     func testCommentOnlyActionsAllowProgramsWithoutExecuteButtons() throws {
         let runtime = try WidgetRuntime(program: testProgram("""
             $count = 41

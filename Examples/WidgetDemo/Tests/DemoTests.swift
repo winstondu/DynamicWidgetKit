@@ -1,8 +1,8 @@
 import CoreLocation
-import DynamicWidgetKit
 import Foundation
 import OpenUIExecute
 import XCTest
+@testable import DynamicWidgetKit
 @testable import WidgetDemo
 
 final class DemoTests: XCTestCase {
@@ -294,6 +294,38 @@ final class DemoTests: XCTestCase {
         let encoded = String(decoding: try result.encoded(), as: UTF8.self)
         XCTAssertFalse(encoded.contains("40.6782"))
         XCTAssertFalse(encoded.contains("-73.9442"))
+
+        let manifest = try JSONDecoder().decode(
+            ProgramManifest.self,
+            from: Data(contentsOf: directory.appending(path: "program.json"))
+        )
+        let program = WidgetProgram(
+            programKey: manifest.programKey, revision: manifest.revision, title: manifest.title,
+            summary: manifest.summary, permissions: manifest.permissions, network: manifest.network,
+            families: manifest.families, refresh: manifest.refresh,
+            libraryVersion: manifest.libraryVersion, languageVersion: manifest.languageVersion,
+            layout: try String(contentsOf: directory.appending(path: "layout.openui"), encoding: .utf8),
+            actions: script,
+            initialState: try JSONDecoder().decode(
+                WidgetState.self, from: Data(contentsOf: directory.appending(path: "state.json"))
+            )
+        )
+        let runtime = try WidgetRuntime(program: program)
+        let refreshedState = try JSONDecoder().decode(WidgetState.self, from: result.encoded())
+        for family in ["small", "medium", "large"] {
+            let tree = try runtime.render(state: refreshedState, family: family)
+            var pending = [tree]
+            var countdowns = 0
+            while let element = pending.popLast() {
+                if element.typeName == "Countdown" { countdowns += 1 }
+                pending.append(contentsOf: element.childElements)
+            }
+            if family == "small" {
+                XCTAssertEqual(countdowns, 2)
+            } else {
+                XCTAssertGreaterThan(countdowns, 0)
+            }
+        }
     }
 }
 

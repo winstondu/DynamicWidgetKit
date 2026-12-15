@@ -19,20 +19,7 @@ func testProgram(
 }
 
 func descendants(of root: ElementNode) -> [ElementNode] {
-    var nodes = [root]
-    for (_, value) in root.props.entries {
-        switch value.kind {
-        case .element(let child):
-            nodes += descendants(of: child)
-        case .array(let array):
-            for item in array.items {
-                if case .element(let child) = item.kind { nodes += descendants(of: child) }
-            }
-        default:
-            break
-        }
-    }
-    return nodes
+    [root] + root.childElements.flatMap { descendants(of: $0) }
 }
 
 func stringValue(_ element: ElementNode, _ key: String) -> String? {

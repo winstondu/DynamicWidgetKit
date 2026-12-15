@@ -237,11 +237,7 @@ public struct DynamicWidgetView: View {
     }
 
     private func children(_ element: ElementNode) -> [ElementNode] {
-        guard case .array(let values)? = element.props["children"]?.kind else { return [] }
-        return values.items.compactMap { value in
-            guard case .element(let child) = value.kind else { return nil }
-            return child
-        }
+        element.childElements
     }
 
     private func text(_ value: String, style: String, weight: String) -> some View {

@@ -266,18 +266,7 @@ public struct WidgetRuntime: Sendable {
     }
 
     private static func elements(in root: ElementNode) -> [ElementNode] {
-        var output = [root]
-        for (_, value) in root.props.entries {
-            switch value.kind {
-            case .element(let child): output += elements(in: child)
-            case .array(let array):
-                for item in array.items {
-                    if case .element(let child) = item.kind { output += elements(in: child) }
-                }
-            default: break
-            }
-        }
-        return output
+        [root] + root.childElements.flatMap { elements(in: $0) }
     }
 
     private static func buttons(in root: ElementNode) -> [ElementNode] {
