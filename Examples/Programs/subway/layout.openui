@@ -16,7 +16,8 @@ badges = Row(@Each(@Take($lines, 3), "line",
     Box([Text(line.route, "xs", line.textColor, "semibold")], "row", 0, 0, line.color, "full", false, 22, 22, null, "center", "center")
 ), 1)
 stationTitle = Text($station == "" ? "Nearby subway" : @Slice($station, 0, small ? 16 : 22), small ? "xs" : "sm", "ink", "semibold", null, null, null, 1)
-updatedLabel = $updated == 0 ? null : Time($updated * 1000, "relative", "xs", "#B7C0D2")
+// WidgetKit's live relative label can expand to fill the entire header.
+updatedLabel = $updated == 0 ? null : Box([Time($updated * 1000, "relative", "xs", "#B7C0D2")], "col", 0, 0, null, null, false, 64, null, null, "end")
 refresh = IconButton("refresh-cw", @Execute("refresh"), "Refresh")
 header = Row([small ? badges : stationTitle, Spacer(), small ? null : updatedLabel, refresh], small ? 1 : 2)
 smallTitle = small ? stationTitle : null

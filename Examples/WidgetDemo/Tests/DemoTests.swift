@@ -78,7 +78,7 @@ final class DemoTests: XCTestCase {
             switch key {
             case "counter": XCTAssertEqual(program.revision, 5)
             case "travel": XCTAssertEqual(program.revision, 4)
-            default: XCTAssertEqual(program.revision, 6)
+            default: XCTAssertEqual(program.revision, 7)
             }
             if key == "subway" {
                 let functions = try await ProgramScript.functionNames(in: program.files.actions)
@@ -99,7 +99,7 @@ final class DemoTests: XCTestCase {
 
     func testSubwayRevision4PreservesSavedColumnsUntilRefresh() throws {
         let program = try loadProgram("subway")
-        XCTAssertEqual(program.revision, 6)
+        XCTAssertEqual(program.revision, 7)
         let runtime = try WidgetRuntime(program: program, language: .kit())
         let now = Date.now
         let trains: [[String: Any]] = (0..<16).map { index in
@@ -238,7 +238,7 @@ final class DemoTests: XCTestCase {
               let largeColumns = result["largeColumns"]?.arrayValue else {
             return XCTFail("The example action did not return subway state.")
         }
-        XCTAssertEqual(program.revision, 6)
+        XCTAssertEqual(program.revision, 7)
         XCTAssertEqual(station, "Nostrand Av")
         XCTAssertEqual(lines.compactMap { $0["route"]?.stringValue }, ["A", "C"])
         XCTAssertEqual(groups.compactMap { $0["directionId"] }, [false, true])
@@ -386,7 +386,7 @@ final class DemoTests: XCTestCase {
                         )
                     }
                     let data = try XCTUnwrap(image.pngData())
-                    let filename = name.replacingOccurrences(of: ".png", with: "-\(appearance)\(suffix)-v6.png")
+                    let filename = name.replacingOccurrences(of: ".png", with: "-\(appearance)\(suffix)-v\(document.program.revision).png")
                     let path = snapshots.appending(path: filename)
                     try data.write(to: path, options: .atomic)
                     print("WIDGET_SNAPSHOT_PATH=\(path.path)")
