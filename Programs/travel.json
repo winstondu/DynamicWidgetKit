@@ -1,0 +1,19 @@
+{
+  "programKey": "travel",
+  "revision": 1,
+  "title": "Travel checklist",
+  "summary": "Pack your essentials and clear the list for your next trip.",
+  "permissions": [],
+  "families": [
+    "medium",
+    "large"
+  ],
+  "libraryVersion": 1,
+  "languageVersion": "1.3",
+  "stateSchema": {
+    "passport": "boolean",
+    "charger": "boolean",
+    "wallet": "boolean"
+  },
+  "source": "$passport = false\n$charger = false\n$wallet = false\nheading = Text(\"Ready to fly?\")\npapers = Button($passport ? \"✓ Passport\" : \"○ Passport\", @Set($passport, !$passport))\npower = Button($charger ? \"✓ Charger\" : \"○ Charger\", @Set($charger, !$charger))\ncash = Button($wallet ? \"✓ Wallet\" : \"○ Wallet\", @Set($wallet, !$wallet))\nclear = Button(\"Clear\", Action([@Set($passport, false), @Set($charger, false), @Set($wallet, false)]))\nroot = Stack([heading, papers, power, cash, clear])"
+}
