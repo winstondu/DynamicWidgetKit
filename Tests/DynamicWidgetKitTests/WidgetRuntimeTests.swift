@@ -4,6 +4,18 @@ import XCTest
 @testable import DynamicWidgetKit
 
 final class WidgetRuntimeTests: XCTestCase {
+    func testCommentOnlyActionsAllowProgramsWithoutExecuteButtons() throws {
+        let runtime = try WidgetRuntime(program: testProgram("""
+            $count = 41
+            add = Button("Add", @Set($count, $count + 1))
+            reset = Button("Reset", @Reset($count))
+            root = Widget([add, reset])
+            """, actions: "// Counter uses OpenUI's built-in @Set and @Reset."))
+        let tree = try runtime.render(state: [:], family: "small")
+        XCTAssertEqual(runtime.defaults["count"], .number(41))
+        XCTAssertEqual(descendants(of: tree).filter { $0.typeName == "Button" }.count, 2)
+    }
+
     func testEveryNativeComponentRendersAndFamilyValuesAreInjected() throws {
         let runtime = try WidgetRuntime(program: testProgram("""
             $count = 7

@@ -1,3 +1,1 @@
-function unused(ctx) {
-  return ctx.state;
-}
+// Counter uses OpenUI's built-in @Set and @Reset.
