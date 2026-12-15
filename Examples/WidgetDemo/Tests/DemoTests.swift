@@ -35,6 +35,62 @@ final class DemoTests: XCTestCase {
         }
     }
 
+    func testSubwayFamilyLayoutsUseCappedTrainLists() throws {
+        let resources = try XCTUnwrap(Bundle(for: DemoTests.self).resourceURL)
+        let directory = resources.appending(path: "Programs/subway")
+        let manifest = try JSONDecoder().decode(
+            ProgramManifest.self,
+            from: Data(contentsOf: directory.appending(path: "program.json"))
+        )
+        let program = WidgetProgram(
+            programKey: manifest.programKey, revision: manifest.revision, title: manifest.title,
+            summary: manifest.summary, permissions: manifest.permissions, network: manifest.network,
+            families: manifest.families, refresh: manifest.refresh,
+            libraryVersion: manifest.libraryVersion, languageVersion: manifest.languageVersion,
+            layout: try String(contentsOf: directory.appending(path: "layout.openui"), encoding: .utf8),
+            actions: try String(contentsOf: directory.appending(path: "actions.js"), encoding: .utf8),
+            initialState: try JSONDecoder().decode(
+                WidgetState.self, from: Data(contentsOf: directory.appending(path: "state.json"))
+            )
+        )
+        let runtime = try WidgetRuntime(program: program)
+        let trains: [[String: Any]] = (0..<12).map { index in
+            [
+                "route": "A", "color": "#0039A6", "textColor": "#FFFFFF",
+                "destination": "Fulton St", "at": Date.now.timeIntervalSince1970 + Double(index * 60)
+            ]
+        }
+        let groups: [[String: Any]] = (0..<4).map { index in
+            [
+                "direction": "Direction \(index)",
+                "trains": Array(trains[(index * 3)..<(index * 3 + 3)])
+            ]
+        }
+        let mediumGroups: [[String: Any]] = groups.prefix(2).map { group in
+            let groupTrains = group["trains"] as? [[String: Any]] ?? []
+            return [
+                "direction": group["direction"] ?? "",
+                "trains": Array(groupTrains.prefix(2))
+            ]
+        }
+        let stateData = try JSONSerialization.data(withJSONObject: [
+            "station": "Kingston-Throop Avs",
+            "lines": [["route": "A", "color": "#0039A6", "textColor": "#FFFFFF"]],
+            "updated": 0,
+            "vacation": false,
+            "failed": false,
+            "groups": groups,
+            "mediumGroups": mediumGroups,
+            "soon": Array(trains.prefix(2))
+        ] as [String: Any])
+        let state = try JSONDecoder().decode(WidgetState.self, from: stateData)
+
+        for (family, expectedCount) in [("small", 2), ("medium", 4), ("large", 12)] {
+            let tree = try runtime.render(state: state, family: family)
+            XCTAssertEqual(descendants(of: tree).filter { $0.typeName == "Countdown" }.count, expectedCount)
+        }
+    }
+
     @MainActor
     func testIntentReplayUsesTheInstalledProgram() async throws {
         let group = try XCTUnwrap(FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: Demo.group))
@@ -124,11 +180,49 @@ final class DemoTests: XCTestCase {
         )
         guard case .object(let state) = result,
               case .string(let station)? = state["station"],
-              case .array(let groups)? = state["groups"] else {
+              case .array(let lines)? = state["lines"],
+              case .array(let groups)? = state["groups"],
+              case .array(let mediumGroups)? = state["mediumGroups"],
+              case .array(let soon)? = state["soon"] else {
             return XCTFail("The example action did not return subway state.")
         }
         XCTAssertEqual(station, "Kingston-Throop Avs")
         XCTAssertFalse(groups.isEmpty)
+        XCTAssertLessThanOrEqual(groups.count, 4)
+        XCTAssertLessThanOrEqual(mediumGroups.count, 2)
+        XCTAssertLessThanOrEqual(soon.count, 2)
+        let soonTimes = soon.compactMap { value -> Double? in
+            guard case .object(let train) = value,
+                  case .number(let at)? = train["at"] else { return nil }
+            return at
+        }
+        XCTAssertEqual(soonTimes, soonTimes.sorted())
+        guard case .object(let line)? = lines.first,
+              case .string(let color)? = line["color"],
+              case .string(let textColor)? = line["textColor"],
+              case .object(let group)? = groups.first,
+              case .array(let trains)? = group["trains"],
+              case .object(let train)? = trains.first,
+              case .string(let trainTextColor)? = train["textColor"] else {
+            return XCTFail("Route color data was not returned for the layout.")
+        }
+        XCTAssertFalse(color.isEmpty)
+        XCTAssertFalse(textColor.isEmpty)
+        XCTAssertFalse(trainTextColor.isEmpty)
+        for groupValue in mediumGroups {
+            guard case .object(let group) = groupValue,
+                  case .array(let trains)? = group["trains"] else {
+                return XCTFail("The medium groups did not contain train lists.")
+            }
+            XCTAssertLessThanOrEqual(trains.count, 2)
+        }
+        for groupValue in groups {
+            guard case .object(let group) = groupValue,
+                  case .array(let trains)? = group["trains"] else {
+                return XCTFail("The groups did not contain train lists.")
+            }
+            XCTAssertLessThanOrEqual(trains.count, 3)
+        }
         let urls = await host.requestURLs()
         XCTAssertEqual(urls.count, 1)
         XCTAssertEqual(urls.first?.host, "realtimerail.nyc")

@@ -31,6 +31,10 @@ function routeColor(route) {
   return "#808183";
 }
 
+function routeTextColor(route) {
+  return ["N", "Q", "R", "W"].includes(route) ? "#111111" : "#FFFFFF";
+}
+
 function parseTrains(feed, now) {
   const directions = new Map();
   for (const stop of feed.stopTimes || []) {
@@ -42,12 +46,18 @@ function parseTrains(feed, now) {
     const direction = String((headsign || (trip.directionId ? "Uptown" : "Downtown")).split(" & ")[0]).slice(0, 64);
     const route = routeName(trip.route?.id);
     if (!directions.has(direction)) directions.set(direction, []);
-    directions.get(direction).push({ route, color: routeColor(route), destination: headsign || direction, at });
+    directions.get(direction).push({
+      route,
+      color: routeColor(route),
+      textColor: routeTextColor(route),
+      destination: headsign || direction,
+      at
+    });
   }
   return [...directions.entries()].map(([direction, trains]) => ({
     direction,
     trains: trains.filter(train => train.at > now).sort((a, b) => a.at - b.at).slice(0, 3)
-  })).filter(group => group.trains.length);
+  })).filter(group => group.trains.length).slice(0, 4);
 }
 
 async function refresh(ctx) {
@@ -60,7 +70,10 @@ async function refresh(ctx) {
     }, null);
     if (!nearest) throw new Error("Station data unavailable.");
     if (nearest.distance > 40234) {
-      return Object.assign(previous, { station: "", lines: [], updated: Math.floor(ctx.now / 1000), vacation: true, failed: false, groups: [] });
+      return Object.assign(previous, {
+        station: "", lines: [], updated: Math.floor(ctx.now / 1000),
+        vacation: true, failed: false, groups: [], mediumGroups: [], soon: []
+      });
     }
     const station = nearest.station;
     const url = `https://realtimerail.nyc/transiter/v0.6/systems/us-ny-subway/stops/${encodeURIComponent(station.id)}?skip_service_maps=true&skip_alerts=true&skip_transfers=true`;
@@ -68,13 +81,27 @@ async function refresh(ctx) {
     if (!response.ok) throw new Error("Arrivals unavailable.");
     const feed = await response.json();
     const groups = parseTrains(feed, Math.floor(ctx.now / 1000));
+    const mediumGroups = groups.slice(0, 2).map(group => ({
+      direction: group.direction,
+      trains: group.trains.slice(0, 2)
+    }));
+    const soon = groups.flatMap(group => group.trains.map(train => ({
+      ...train,
+      direction: group.direction
+    }))).sort((a, b) => a.at - b.at).slice(0, 2);
     return Object.assign(previous, {
       station: feed.name || station.name,
-      lines: station.lines.split(" "),
+      lines: station.lines.split(" ").map(route => ({
+        route,
+        color: routeColor(route),
+        textColor: routeTextColor(route)
+      })),
       updated: Math.floor(ctx.now / 1000),
       vacation: false,
       failed: false,
-      groups
+      groups,
+      mediumGroups,
+      soon
     });
   } catch {
     if (previous.station) {
