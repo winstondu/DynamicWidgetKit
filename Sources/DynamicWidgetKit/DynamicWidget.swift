@@ -55,6 +55,7 @@ public struct DynamicWidgetView: View {
     private let date: Date
     private let familyOverride: WidgetFamily?
     @Environment(\.widgetFamily) private var family
+    @Environment(\.colorScheme) private var colorScheme
     private var familyKey: String {
         switch familyOverride ?? family {
         case .systemSmall: "small"
@@ -79,11 +80,16 @@ public struct DynamicWidgetView: View {
 
     @ViewBuilder
     public var body: some View {
+        let background = widget.familyBackgrounds[familyKey] ?? widget.background
+        let backgroundScheme = colorScheme(for: background)
         let content = Group {
             if let reason = widget.failureReason {
                 errorCard(reason)
             } else if widget.families.contains(familyKey), let tree = widget.trees[familyKey] {
-                element(tree).privacySensitive(widget.sensitive)
+                element(tree)
+                    .foregroundStyle(backgroundScheme == nil ? AnyShapeStyle(.primary) : AnyShapeStyle(Color.primary))
+                    .environment(\.colorScheme, backgroundScheme ?? colorScheme)
+                    .privacySensitive(widget.sensitive)
             } else {
                 errorCard("This size is not supported.")
             }
@@ -96,6 +102,16 @@ public struct DynamicWidgetView: View {
         } else {
             content.containerBackground(for: .widget) { containerBackgroundColor }
         }
+    }
+
+    private func colorScheme(for background: String) -> ColorScheme? {
+        guard background.first == "#", let rgb = UInt32(background.dropFirst(), radix: 16) else { return nil }
+        func linear(_ channel: UInt32) -> Double {
+            let value = Double(channel & 255) / 255
+            return value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
+        }
+        let luminance = 0.2126 * linear(rgb >> 16) + 0.7152 * linear(rgb >> 8) + 0.0722 * linear(rgb)
+        return luminance < 0.179 ? .dark : .light
     }
 
     private func element(_ element: ElementNode) -> AnyView {
@@ -212,16 +228,20 @@ public struct DynamicWidgetView: View {
             iconButton(item, intent: intent, label: label, diameter: small ? 29 : 36,
                        prominent: selected || style == "primary", enabled: enabled)
         } else {
+            let isToggle = style == "toggle"
+            let prominent = style == "primary" || selected
+            let layout = isToggle ? AnyLayout(VStackLayout(spacing: 2)) : AnyLayout(HStackLayout(spacing: 6))
             Button(intent: intent) {
-                HStack(spacing: 6) {
+                layout {
                     if let icon = item.string("icon") { Image(systemName: icon) }
                     Text(label).lineLimit(1).minimumScaleFactor(0.7)
                 }
                 .font(.system(size: small ? 12 : 14, weight: .semibold))
+                .padding(.vertical, isToggle ? 4 : 0)
                 .frame(maxWidth: .infinity, minHeight: small ? 29 : 36)
-                .padding(.horizontal, 10)
-                .foregroundStyle(style == "primary" || selected ? Color.black : Color.primary)
-                .background(style == "primary" || selected ? Color.accentColor.opacity(0.9) : Color.primary.opacity(0.1),
+                .padding(.horizontal, isToggle ? 6 : 10)
+                .foregroundStyle(prominent ? AnyShapeStyle(Color.black) : AnyShapeStyle(.primary))
+                .background(prominent ? AnyShapeStyle(Color.accentColor.opacity(0.9)) : AnyShapeStyle(.primary.opacity(0.1)),
                             in: RoundedRectangle(cornerRadius: 13, style: .continuous))
             }
             .buttonStyle(.plain)
@@ -240,8 +260,8 @@ public struct DynamicWidgetView: View {
     ) -> some View {
         Button(intent: intent) {
             iconLabel(item, diameter: diameter)
-                .foregroundStyle(prominent ? Color.white : Color.primary)
-                .background(prominent ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.primary.opacity(0.1)),
+                .foregroundStyle(prominent ? AnyShapeStyle(Color.white) : AnyShapeStyle(.primary))
+                .background(prominent ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary.opacity(0.1)),
                             in: Circle())
                 .contentShape(Circle())
                 .opacity(enabled ? 1 : 0.5)
