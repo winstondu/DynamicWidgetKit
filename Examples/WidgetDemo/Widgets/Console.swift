@@ -69,8 +69,8 @@ private struct ConsoleView: View {
                 }
             }
             if entry.sample {
-                sample("travel", "Travel checklist", "No permissions")
-                sample("subway", "NYC subway", "Location")
+                sample("travel", "Travel checklist", permissions: [], network: [])
+                sample("subway", "NYC subway", permissions: ["location"], network: ["realtimerail.nyc"])
             } else if let catalog = entry.catalog, let page = catalog.page {
                 ForEach(page.items) { item in
                     if large {
@@ -80,10 +80,13 @@ private struct ConsoleView: View {
                             icon(item.id)
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(item.title).font(small ? .caption.bold() : .subheadline.bold())
-                                    .lineLimit(small ? 2 : 1)
-                                if !small {
+                                    .lineLimit(1).minimumScaleFactor(small ? 0.8 : 1)
+                                if small {
+                                    permissionIndicators(for: item)
+                                } else {
                                     Text(item.permissionText).font(.caption2.bold()).foregroundStyle(lime)
                                     Text(item.summary).font(.caption2).foregroundStyle(.white.opacity(0.9))
+                                        .lineLimit(2).fixedSize(horizontal: false, vertical: true)
                                 }
                             }.frame(maxWidth: .infinity, alignment: .leading)
                             download(item, status: catalog.status(item))
@@ -176,12 +179,62 @@ private struct ConsoleView: View {
             .resizable().frame(width: side, height: side)
     }
 
-    private func sample(_ id: String, _ name: String, _ permission: String) -> some View {
-        HStack {
+    private func permissionIndicators(for item: CatalogItem) -> some View {
+        permissionIndicators(
+            permissions: item.permissions,
+            network: item.network,
+            accessibilityLabel: item.permissionText
+        )
+    }
+
+    private func permissionIndicators(
+        permissions: [String],
+        network: [String],
+        accessibilityLabel: String
+    ) -> some View {
+        HStack(spacing: 4) {
+            if permissions.contains(where: { $0.caseInsensitiveCompare("location") == .orderedSame }) {
+                Image(systemName: "location.fill")
+            }
+            if !network.isEmpty {
+                Image(systemName: "globe")
+            }
+            if permissions.isEmpty && network.isEmpty {
+                Image(systemName: "checkmark.shield")
+                Text("None")
+            }
+        }
+        .font(.caption2)
+        .foregroundStyle(lime)
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilityLabel)
+    }
+
+    private func sample(
+        _ id: String,
+        _ name: String,
+        permissions: [String],
+        network: [String]
+    ) -> some View {
+        let permissionText = (permissions.map(\.capitalized) + network)
+            .joined(separator: " · ")
+        let accessibilityLabel = permissionText.isEmpty ? "No permissions" : permissionText
+        return HStack {
             icon(id)
-            VStack(alignment: .leading) {
-                Text(name).font(small ? .caption.bold() : .subheadline.bold()).lineLimit(small ? 2 : 1)
-                if !small { Text(permission).font(.caption.bold()).foregroundStyle(lime) }
+            VStack(alignment: .leading, spacing: 1) {
+                Text(name).font(small ? .caption.bold() : .subheadline.bold())
+                    .lineLimit(1).minimumScaleFactor(small ? 0.8 : 1)
+                if small {
+                    permissionIndicators(
+                        permissions: permissions,
+                        network: network,
+                        accessibilityLabel: accessibilityLabel
+                    )
+                } else {
+                    Text(accessibilityLabel).font(.caption.bold()).foregroundStyle(lime)
+                }
             }
             Spacer(minLength: 0)
             if small {
