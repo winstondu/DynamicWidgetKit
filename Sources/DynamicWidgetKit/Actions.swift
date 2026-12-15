@@ -1,10 +1,7 @@
-import AppIntents
 import Foundation
 import OpenUILang
 import OpenUIExecute
 import WidgetKit
-
-public struct DynamicWidgetIntents: AppIntentsPackage {}
 
 public struct WidgetCoordinate: Sendable {
     public let latitude: Double
@@ -66,6 +63,17 @@ public struct WidgetHost: Sendable {
                 ? result.state
                 : try runtime.applyBuiltIn(actionKey: actionKey, state: current.state, family: family)
         }
+    }
+
+    public static func perform(_ request: WidgetActionRequest) async throws {
+        let host = try await resolve()
+        defer { WidgetCenter.shared.reloadTimelines(ofKind: host.displayKind) }
+        _ = try await host.execute(
+            documentKey: request.documentKey,
+            revision: request.revision,
+            actionKey: request.actionKey,
+            family: request.family
+        )
     }
 
     @discardableResult
@@ -163,31 +171,5 @@ private final class NoRedirects: NSObject, URLSessionTaskDelegate {
                     willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
                     completionHandler: @escaping (URLRequest?) -> Void) {
         completionHandler(nil)
-    }
-}
-
-public struct ExecuteWidgetAction: AppIntent {
-    public static let title: LocalizedStringResource = "Run widget action"
-    public static let isDiscoverable = false
-
-    @Parameter(title: "Document") public var documentKey: String
-    @Parameter(title: "Revision") public var revision: Int
-    @Parameter(title: "Action") public var actionKey: String
-    @Parameter(title: "Family") public var family: String
-
-    public init() {}
-    public init(documentKey: String, revision: Int, actionKey: String, family: String = "medium") {
-        self.documentKey = documentKey
-        self.revision = revision
-        self.actionKey = actionKey
-        self.family = family
-    }
-
-    public func perform() async throws -> some IntentResult {
-        let host = try await WidgetHost.resolve()
-        defer { WidgetCenter.shared.reloadTimelines(ofKind: host.displayKind) }
-        try await host.execute(documentKey: documentKey, revision: revision, actionKey: actionKey,
-                               family: family)
-        return .result()
     }
 }

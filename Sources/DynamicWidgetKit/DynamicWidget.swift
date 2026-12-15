@@ -1,3 +1,4 @@
+import AppIntents
 import SwiftUI
 import WidgetKit
 import OpenUILang
@@ -56,6 +57,7 @@ public struct DynamicWidgetView: View {
     private let familyOverride: WidgetFamily?
     @Environment(\.widgetFamily) private var family
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.widgetActionHandler) private var widgetActionHandler
     private var familyKey: String {
         switch familyOverride ?? family {
         case .systemSmall: "small"
@@ -69,6 +71,11 @@ public struct DynamicWidgetView: View {
         let background = widget.familyBackgrounds[familyKey] ?? widget.background
         guard background != "system" else { return .clear }
         return color(background) ?? .black
+    }
+    private var previewBackgroundColor: Color {
+        let background = widget.familyBackgrounds[familyKey] ?? widget.background
+        guard background == "system" else { return containerBackgroundColor }
+        return colorScheme == .dark ? .black : .white
     }
 
     /// A non-nil family marks preview rendering outside WidgetKit.
@@ -98,7 +105,7 @@ public struct DynamicWidgetView: View {
             content
                 .containerBackground(for: .widget) { containerBackgroundColor }
                 .padding(16)
-                .background(containerBackgroundColor)
+                .background(previewBackgroundColor)
         } else {
             content.containerBackground(for: .widget) { containerBackgroundColor }
         }
@@ -117,7 +124,8 @@ public struct DynamicWidgetView: View {
     private func element(_ element: ElementNode) -> AnyView {
         switch element.typeName {
         case "Widget":
-            return AnyView(stack(children(element), direction: "vertical", spacing: large ? 16 : 8, alignment: "leading")
+            let spacing: Double = large ? 16 : familyKey == "medium" ? 6 : 8
+            return AnyView(stack(children(element), direction: "vertical", spacing: spacing, alignment: "leading")
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading))
         case "Stack":
             return AnyView(stack(children(element), direction: element.string("direction") ?? "vertical",
@@ -137,13 +145,20 @@ public struct DynamicWidgetView: View {
                     .monospacedDigit().lineLimit(1).minimumScaleFactor(0.55).contentTransition(.numericText())
             }.frame(maxWidth: large ? .infinity : nil, maxHeight: large ? .infinity : nil))
         case "Progress":
-            return AnyView(ProgressView(value: min(1, max(0, element.number("value") ?? 0))))
+            let value = min(1, max(0, element.number("value") ?? 0))
+            return AnyView(GeometryReader { geometry in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(.quaternary)
+                    Capsule().fill(.tint).frame(width: geometry.size.width * value)
+                }
+            }.frame(height: 4))
         case "Badge":
             let label = element.string("text") ?? ""
             let fill = color(element.string("color")) ?? .secondary
             let foreground = color(element.string("textColor")) ?? .white
+            let diameter: CGFloat = large ? 24 : 18
             return AnyView(Text(label).font(.caption2.weight(.bold)).lineLimit(1)
-                .frame(minWidth: label.count <= 2 ? 24 : nil, minHeight: 24)
+                .frame(minWidth: label.count <= 2 ? diameter : nil, minHeight: diameter)
                 .padding(.horizontal, label.count <= 2 ? 0 : 9)
                 .foregroundStyle(foreground)
                 .background(fill, in: label.count <= 2 ? AnyShape(Circle()) : AnyShape(Capsule())))
@@ -152,16 +167,35 @@ public struct DynamicWidgetView: View {
             let minimumTimestamp = Date.distantPast.timeIntervalSince1970
             let maximumTimestamp = Date.distantFuture.timeIntervalSince1970
             let font = Font.system(.caption, design: .rounded).weight(.semibold)
+            let foreground = color(element.string("color")) ?? Color.primary
             guard timestamp.isFinite,
                   timestamp >= minimumTimestamp,
                   timestamp <= maximumTimestamp else {
-                return AnyView(Text("—").font(font).monospacedDigit())
+                return AnyView(Text("—").font(font).monospacedDigit().foregroundStyle(foreground))
             }
             let target = Date(timeIntervalSince1970: timestamp)
+            let style = element.string("style")
+            if style == "elapsed" {
+                return AnyView(Text(target, style: .relative)
+                    .font(font).monospacedDigit().foregroundStyle(foreground))
+            }
+            if style == "compact" {
+                let remaining = target.timeIntervalSince(date)
+                guard let value = compactCountdownLabel(remaining: remaining) else {
+                    return AnyView(Text("—").font(font).monospacedDigit().foregroundStyle(foreground))
+                }
+                if value == "Now" {
+                    return AnyView(Text(value).font(font).monospacedDigit().foregroundStyle(foreground))
+                }
+                return AnyView(HStack(alignment: .firstTextBaseline, spacing: 1) {
+                    Text(value).font(font)
+                    Text("m").font(.system(.caption2, design: .rounded).weight(.semibold))
+                }.monospacedDigit().foregroundStyle(foreground))
+            }
             if element.string("style") == "minutes" {
                 let remaining = target.timeIntervalSince(date)
                 guard remaining.isFinite else {
-                    return AnyView(Text("—").font(font).monospacedDigit())
+                    return AnyView(Text("—").font(font).monospacedDigit().foregroundStyle(foreground))
                 }
                 let label: String
                 if remaining <= 30 {
@@ -169,23 +203,23 @@ public struct DynamicWidgetView: View {
                 } else {
                     let minutes = (remaining / 60).rounded(.up)
                     guard minutes.isFinite, minutes <= Double(Int.max / 2) else {
-                        return AnyView(Text("—").font(font).monospacedDigit())
+                        return AnyView(Text("—").font(font).monospacedDigit().foregroundStyle(foreground))
                     }
                     label = "\(Int(minutes)) min"
                 }
                 return AnyView(Text(label)
-                    .font(font).monospacedDigit())
+                    .font(font).monospacedDigit().foregroundStyle(foreground))
             }
             if target <= date {
                 return AnyView(Text("Now")
-                    .font(font).monospacedDigit())
+                    .font(font).monospacedDigit().foregroundStyle(foreground))
             }
             if element.string("style") == "timer" {
                 return AnyView(Text(timerInterval: date...target, countsDown: true)
-                    .font(font).monospacedDigit())
+                    .font(font).monospacedDigit().foregroundStyle(foreground))
             }
             return AnyView(Text(target, style: .relative)
-                .font(font).monospacedDigit())
+                .font(font).monospacedDigit().foregroundStyle(foreground))
         case "Icon":
             return AnyView(Image(systemName: element.string("name") ?? "questionmark")
                 .font(.system(size: small ? 16 : 20, weight: .semibold))
@@ -206,9 +240,12 @@ public struct DynamicWidgetView: View {
         let horizontalAlignment: HorizontalAlignment = alignment == "center" ? .center : alignment == "trailing" ? .trailing : .leading
         let verticalAlignment: VerticalAlignment = alignment == "center" ? .center : alignment == "trailing" ? .bottom : .top
         if direction == "horizontal" {
+            let frameAlignment: Alignment = children.contains { $0.typeName == "Spacer" }
+                ? alignment == "center" ? .center : alignment == "trailing" ? .trailing : .leading
+                : .leading
             return AnyView(HStack(alignment: verticalAlignment, spacing: spacing) {
                 ForEach(views.indices, id: \.self) { views[$0] }
-            }.frame(maxWidth: .infinity, alignment: alignment == "center" ? .center : alignment == "trailing" ? .trailing : .leading))
+            }.frame(maxWidth: .infinity, alignment: frameAlignment))
         }
         return AnyView(VStack(alignment: horizontalAlignment, spacing: spacing) {
             ForEach(views.indices, id: \.self) { views[$0] }
@@ -222,16 +259,22 @@ public struct DynamicWidgetView: View {
         let style = item.string("style") ?? "secondary"
         let selected = item.boolean("selected") ?? false
         let enabled = item.boolean("enabled") ?? true
-        let intent = ExecuteWidgetAction(documentKey: widget.documentKey, revision: widget.revision,
-                                         actionKey: key, family: familyKey)
+        let request = WidgetActionRequest(
+            documentKey: widget.documentKey,
+            revision: widget.revision,
+            actionKey: key,
+            family: familyKey
+        )
         if style == "icon" {
-            iconButton(item, intent: intent, label: label, diameter: small ? 29 : 36,
+            iconButton(item, request: request, label: label, diameter: small ? 29 : 36,
                        prominent: selected || style == "primary", enabled: enabled)
+        } else if style == "glyph" {
+            glyphButton(item, request: request, label: label, enabled: enabled)
         } else {
             let isToggle = style == "toggle"
             let prominent = style == "primary" || selected
             let layout = isToggle && !large ? AnyLayout(VStackLayout(spacing: 2)) : AnyLayout(HStackLayout(spacing: 6))
-            Button(intent: intent) {
+            actionButton(request: request) {
                 layout {
                     if let icon = item.string("icon") { Image(systemName: icon) }
                     Text(label).lineLimit(1).minimumScaleFactor(0.7)
@@ -253,13 +296,13 @@ public struct DynamicWidgetView: View {
 
     private func iconButton(
         _ item: ElementNode,
-        intent: ExecuteWidgetAction,
+        request: WidgetActionRequest,
         label: String,
         diameter: CGFloat,
         prominent: Bool,
         enabled: Bool
     ) -> some View {
-        Button(intent: intent) {
+        actionButton(request: request) {
             iconLabel(item, diameter: diameter)
                 .foregroundStyle(prominent ? AnyShapeStyle(Color.white) : AnyShapeStyle(.primary))
                 .background(prominent ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary.opacity(0.1)),
@@ -270,6 +313,52 @@ public struct DynamicWidgetView: View {
         .buttonStyle(.plain)
         .accessibilityLabel(label)
         .disabled(!enabled)
+    }
+
+    private func glyphButton(
+        _ item: ElementNode,
+        request: WidgetActionRequest,
+        label: String,
+        enabled: Bool
+    ) -> some View {
+        actionButton(request: request) {
+            Image(systemName: item.string("icon") ?? "questionmark")
+                .font(.system(size: small ? 14 : 16, weight: .semibold))
+                .frame(width: 32, height: 32)
+                .contentShape(Rectangle())
+                .opacity(enabled ? 1 : 0.5)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .disabled(!enabled)
+    }
+
+    @ViewBuilder
+    private func actionButton<Label: View>(
+        request: WidgetActionRequest,
+        @ViewBuilder label: @escaping () -> Label
+    ) -> some View {
+        if let widgetActionHandler {
+            switch widgetActionHandler {
+            case .intent(let makeIntent):
+                appIntentButton(makeIntent(request), label: label)
+            case .perform(let perform):
+                Button {
+                    Task { await perform(request) }
+                } label: {
+                    label()
+                }
+            }
+        } else {
+            label()
+        }
+    }
+
+    private func appIntentButton<Intent: AppIntent, Label: View>(
+        _ intent: Intent,
+        @ViewBuilder label: @escaping () -> Label
+    ) -> AnyView {
+        AnyView(Button(intent: intent, label: label))
     }
 
     private func iconLabel(_ item: ElementNode, diameter: CGFloat) -> some View {
@@ -286,7 +375,7 @@ public struct DynamicWidgetView: View {
 
     private func text(_ value: String, style: String, weight: String) -> some View {
         let size: CGFloat = switch style {
-        case "title": small ? 19 : 23
+        case "title": small ? 19 : large ? 23 : 18
         case "headline": 16
         case "caption": 12
         case "footnote": 11
@@ -325,6 +414,14 @@ public struct DynamicWidgetView: View {
         .padding(16)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
+}
+
+func compactCountdownLabel(remaining: TimeInterval) -> String? {
+    guard remaining.isFinite else { return nil }
+    if remaining <= 30 { return "Now" }
+    let minutes = (remaining / 60).rounded(.up)
+    guard minutes.isFinite, minutes <= Double(Int.max / 2) else { return nil }
+    return String(Int(minutes))
 }
 
 private extension ElementNode {

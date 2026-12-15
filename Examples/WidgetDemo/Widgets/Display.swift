@@ -1,5 +1,6 @@
 import AppIntents
 import DynamicWidgetKit
+import DynamicWidgetKitIntents
 import SwiftUI
 import WidgetKit
 
@@ -86,6 +87,7 @@ struct DisplayWidget<Selection: DisplaySelection>: Widget {
             Group {
                 if let widget = entry.widget {
                     DynamicWidgetView(widget: widget, date: entry.date)
+                        .executesWidgetActionsInExtension()
                         .overlay(alignment: .bottom) {
                             if let message = entry.guidance {
                                 Text(message).font(.caption.bold()).multilineTextAlignment(.center)
