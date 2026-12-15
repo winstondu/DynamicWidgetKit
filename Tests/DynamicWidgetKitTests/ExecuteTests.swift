@@ -54,6 +54,14 @@ final class ExecuteTests: XCTestCase {
         XCTAssertEqual(second, first)
     }
 
+    func testFunctionNamesIncludesOnlyAddedGlobalFunctions() throws {
+        let names = try JavaScriptActions.functionNames(
+            script: "function refresh(ctx) {} async function clear(ctx) {}"
+        )
+        XCTAssertEqual(names, ["refresh", "clear"])
+        XCTAssertTrue(try JavaScriptActions.functionNames(script: "// no functions").isEmpty)
+    }
+
     func testRunReleasesItsJavaScriptContext() async throws {
         let probe = ContextReleaseProbe()
         _ = try await JavaScriptActions.run(

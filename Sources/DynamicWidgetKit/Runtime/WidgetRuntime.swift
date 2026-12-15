@@ -27,6 +27,7 @@ public struct WidgetRuntime: Sendable {
     public let program: WidgetProgram
     private let parsed: ParseResult
     private let declaredDefaults: WidgetState
+    private let actionFunctions: Set<String>
 
     private static let library = try! Library(json: LangText(librarySource))
 
@@ -78,15 +79,15 @@ public struct WidgetRuntime: Sendable {
         self.declaredDefaults = declaredDefaults
         self.defaults = declaredDefaults.merging(program.initialState) { _, state in state }
 
-        _ = try JavaScriptActions.containsFunction(script: program.actions, function: "__widget_validation_probe")
+        let actionFunctions = try JavaScriptActions.functionNames(script: program.actions)
+        self.actionFunctions = actionFunctions
         for family in program.families {
             let tree = try Self.evaluate(parsed, defaults: self.defaults,
                                          family: family, now: .now)
-            try Self.validateTree(tree, source: program.actions, declaredDefaults: declaredDefaults)
+            try Self.validateTree(tree, functionNames: actionFunctions, declaredDefaults: declaredDefaults)
         }
         if let refresh = program.refresh {
-            guard Self.validFunctionName(refresh),
-                  try JavaScriptActions.containsFunction(script: program.actions, function: refresh) else {
+            guard Self.validFunctionName(refresh), actionFunctions.contains(refresh) else {
                 throw RuntimeError.action
             }
         }
@@ -97,7 +98,7 @@ public struct WidgetRuntime: Sendable {
         let merged = defaults.merging(state) { _, saved in saved }
         guard Set(merged.keys).isSubset(of: Set(defaults.keys)) else { throw RuntimeError.state }
         let tree = try Self.evaluate(parsed, defaults: merged, family: family, now: now)
-        try Self.validateTree(tree, source: program.actions, declaredDefaults: declaredDefaults)
+        try Self.validateTree(tree, functionNames: actionFunctions, declaredDefaults: declaredDefaults)
         return tree
     }
 
@@ -222,7 +223,7 @@ public struct WidgetRuntime: Sendable {
         return root
     }
 
-    private static func validateTree(_ root: ElementNode, source: String,
+    private static func validateTree(_ root: ElementNode, functionNames: Set<String>,
                                      declaredDefaults: WidgetState) throws {
         let buttons = buttons(in: root)
         var ids = Set<String>()
@@ -245,7 +246,7 @@ public struct WidgetRuntime: Sendable {
                 case .custom(let name, let params) where name == "Execute":
                     guard let function = params["function"]?.widgetString,
                           validFunctionName(function),
-                          try JavaScriptActions.containsFunction(script: source, function: function) else {
+                          functionNames.contains(function) else {
                         throw RuntimeError.action
                     }
                 default: throw RuntimeError.action

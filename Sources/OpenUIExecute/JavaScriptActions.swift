@@ -157,23 +157,37 @@ public enum JavaScriptActions {
     }
     """
 
-    public static func containsFunction(script: String, function: String) throws -> Bool {
+    public static func functionNames(script: String) throws -> Set<String> {
         let queue = DispatchQueue(label: "com.dynamicwidgetkit.execute.validation.\(UUID().uuidString)")
         let semaphore = DispatchSemaphore(value: 0)
         let lock = NSLock()
-        var result: Result<Bool, Error>?
+        var result: Result<Set<String>, Error>?
         queue.async {
-            let validation: Result<Bool, Error>
+            let validation: Result<Set<String>, Error>
             if let context = JSContext() {
                 context.evaluateScript("globalThis.eval = undefined; globalThis.Function = undefined;")
-                context.evaluateScript(script)
                 if let exception = context.exception {
                     validation = .failure(ExecuteError.script(exception.toString() ?? "Invalid actions.js."))
+                } else if let global = context.globalObject,
+                          let getNames = context.evaluateScript("Object.getOwnPropertyNames"),
+                          let isFunction = context.evaluateScript("(value) => typeof value === 'function'"),
+                          let originalNames = getNames.call(withArguments: [global])?.toArray() as? [String] {
+                    context.evaluateScript(script)
+                    if let exception = context.exception {
+                        validation = .failure(ExecuteError.script(exception.toString() ?? "Invalid actions.js."))
+                    } else if let currentNames = getNames.call(withArguments: [global])?.toArray() as? [String] {
+                        let original = Set(originalNames)
+                        let functions = currentNames.filter { name in
+                            guard !original.contains(name),
+                                  let value = global.objectForKeyedSubscript(name) else { return false }
+                            return isFunction.call(withArguments: [value])?.toBool == true
+                        }
+                        validation = .success(Set(functions))
+                    } else {
+                        validation = .failure(ExecuteError.invalidResult)
+                    }
                 } else {
-                    let name = String(reflecting: function)
-                    validation = .success(
-                        context.evaluateScript("typeof globalThis[\(name)] === 'function'")?.toBool() == true
-                    )
+                    validation = .failure(ExecuteError.invalidResult)
                 }
             } else {
                 validation = .failure(ExecuteError.invalidResult)
