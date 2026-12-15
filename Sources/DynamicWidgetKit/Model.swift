@@ -53,6 +53,7 @@ public struct WidgetDocument: Codable, Equatable, Sendable, Identifiable {
 public indirect enum WidgetNode: Equatable, Sendable {
     case stack([WidgetNode])
     case text(String)
+    case subway(String)
     case metric(String, String)
     case progress(Double)
     case button(label: String, key: String, enabled: Bool)
