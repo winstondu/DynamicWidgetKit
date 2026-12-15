@@ -57,7 +57,7 @@ function parseTrains(feed, now) {
   }
   return [...directions.entries()].map(([direction, trains]) => ({
     direction,
-    trains: trains.filter(train => train.at > now).sort((a, b) => a.at - b.at).slice(0, 3)
+    trains: trains.filter(train => train.at > now).sort((a, b) => a.at - b.at).slice(0, 4)
   })).filter(group => group.trains.length).slice(0, 4);
 }
 
@@ -82,9 +82,10 @@ async function refresh(ctx) {
     if (!response.ok) throw new Error("Arrivals unavailable.");
     const feed = await response.json();
     const groups = parseTrains(feed, Math.floor(ctx.now / 1000));
-    const mediumGroups = groups.slice(0, 2).map(group => ({
+    const mediumGroups = groups.slice(0, 2).map((group, index) => ({
       direction: group.direction,
-      trains: group.trains.slice(0, 2)
+      ...(index === 1 ? { divider: true } : {}),
+      trains: group.trains.slice(0, 3)
     }));
     const soon = groups.flatMap(group => group.trains.map(train => ({
       ...train,
