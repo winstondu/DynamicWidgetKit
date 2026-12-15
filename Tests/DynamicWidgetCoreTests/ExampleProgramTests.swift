@@ -72,6 +72,7 @@ import Testing
 
     // MARK: Subway
 
+    /// The layout sees this as `$now` in Unix milliseconds; subway state keeps times in Unix seconds.
     static let now = Date(timeIntervalSince1970: 1_800_000_000)
 
     @Test func subwayRefreshRunsTheScript() async throws {
@@ -104,6 +105,7 @@ import Testing
         for family in [WidgetProgram.Family.medium, .large] {
             let node = try runtime.render(state: state, family: family, now: Self.now)
             #expect(node.texts == ["Jay St-MetroTech"] + rows)
+            // `updated` is stored in seconds; the layout passes it to Time in milliseconds.
             #expect(node.times == [Date(timeIntervalSince1970: Self.now.timeIntervalSince1970 - 60)])
             #expect(node.buttons.map(\.id) == ["refresh"])
         }
@@ -124,7 +126,7 @@ import Testing
             #expect(badge.style.background == WidgetColor("#FCCC0A"))
             #expect(badge.style.color == WidgetColor("#111111"))
             #expect(badge.style.minWidth == diameter && badge.style.minHeight == diameter)
-            #expect(badge.style.radius == diameter / 2 && badge.style.paddingX == 0)
+            #expect(badge.style.radius == .points(diameter / 2) && badge.style.paddingX == 0)
         }
     }
 
@@ -148,7 +150,8 @@ import Testing
         }
     }
 
-    /// The state `refresh` in actions.js returns for a station with two directions.
+    /// The state `refresh` in actions.js returns for a station with two directions, with `updated` and
+    /// each train's `at` in Unix seconds.
     static let filledSubway: WidgetState = {
         let at = now.timeIntervalSince1970
         func train(_ route: String, _ destination: String, in seconds: Double) -> JSONValue {

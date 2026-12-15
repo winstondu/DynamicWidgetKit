@@ -17,7 +17,7 @@ final class IconButtonSnapshotTests: XCTestCase {
             files: .init(
                 layout: """
                     $count = 0
-                    roundIcon = {size: 12, weight: "semibold", width: 29, height: 29, radius: 14.5, color: "primary", background: "quaternary"}
+                    roundIcon = {size: 12, weight: "semibold", width: 29, height: 29, radius: "full", color: "ink", background: "surface"}
                     refreshButton = Button(Icon("arrow.clockwise", roundIcon), @Set($count, $count + 1), {}, "Refresh")
                     root = Widget([refreshButton])
                     """,

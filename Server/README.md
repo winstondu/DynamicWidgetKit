@@ -15,9 +15,9 @@ npm run dev
 
 Tests use isolated local D1 and R2 instances. The local seed and development
 server share Wrangler's local state. Open the URL printed by Wrangler to browse.
-`GET /v1/programs?kit=3` lists, for each program, the newest revision
-published for exactly kit version 3; programs without one are absent and
-`total` counts only the matching programs. Apps send the kit version of their
+`GET /v1/programs?kit=4` lists, for each program, the newest revision
+published for exactly kit version 4 (the current examples' version); programs
+without one are absent and `total` counts only the matching programs. Apps send the kit version of their
 build (`WidgetProgram.kitVersion`). `kit` must be a positive integer; anything
 else is a 400. Without `kit` the listing has the newest revision of every
 program, whatever its kit version; the website uses that. Every item states its

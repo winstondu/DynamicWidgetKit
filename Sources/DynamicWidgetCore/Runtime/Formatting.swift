@@ -82,7 +82,7 @@ enum Formatting {
     private static func instant(_ input: DateInput, zone: TimeZone) throws -> (Int, TimeZone) {
         switch input {
         case .number(let number):
-            guard let milliseconds = clip(number) else { throw WidgetError.invalidLayout("invalid date \"\(number)\"") }
+            guard let milliseconds = clip(number) else { throw WidgetError.invalidLayout("invalid date \"\(text(number))\"") }
             return (milliseconds, zone)
         case .text(let text):
             if let (y, m, d) = plainDate(text) {
@@ -96,6 +96,13 @@ enum Formatting {
             }
             return (milliseconds, zone)
         }
+    }
+
+    /// The number as JavaScript's `String(n)` writes the common cases.
+    private static func text(_ number: Double) -> String {
+        if number.isNaN { return "NaN" }
+        if number.isInfinite { return number < 0 ? "-Infinity" : "Infinity" }
+        return number.rounded(.towardZero) == number && abs(number) < 1e18 ? String(Int(number)) : String(number)
     }
 
     /// ECMAScript's TimeClip.

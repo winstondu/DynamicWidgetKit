@@ -2,41 +2,43 @@ $passport = false
 $charger = false
 $wallet = false
 
-// Design tokens
+// Design tokens. Gaps and padding are 4-point steps; other lengths are points.
 small = $family == "small"
 large = $family == "large"
-fillRow = {width: "fill", align: "leading"}
-headline = {size: 16, weight: "regular", design: "rounded", lines: 1, minScale: 0.7}
-caption = {size: 12, weight: "regular", design: "rounded", lines: 2, minScale: 0.7}
+fillRow = {width: "100%", align: "start"}
+headline = {size: 16, weight: "normal", design: "rounded", maxLines: 1, minScale: 0.7}
+caption = {size: 12, weight: "normal", design: "rounded", maxLines: 2, minScale: 0.7}
 buttonSize = large ? 17 : 14
 buttonHeight = large ? 54 : null
-secondaryButton = {size: buttonSize, weight: "semibold", lines: 1, minScale: 0.7, paddingX: 10, width: "fill", minHeight: 36, height: buttonHeight, radius: 13, color: "primary", background: "quaternary"}
-toggleOn = {size: buttonSize, weight: "semibold", lines: 1, minScale: 0.7, paddingX: 6, paddingY: 4, width: "fill", minHeight: 36, height: buttonHeight, radius: 13, color: "black", background: "tint"}
-toggleOff = {size: buttonSize, weight: "semibold", lines: 1, minScale: 0.7, paddingX: 6, paddingY: 4, width: "fill", minHeight: 36, height: buttonHeight, radius: 13, color: "primary", background: "quaternary"}
+secondaryButton = {size: buttonSize, weight: "semibold", maxLines: 1, minScale: 0.7, paddingX: 2.5, width: "100%", minHeight: 36, height: buttonHeight, radius: 13, color: "ink", background: "surface"}
+toggleOn = {size: buttonSize, weight: "semibold", maxLines: 1, minScale: 0.7, paddingX: 1.5, paddingY: 1, width: "100%", minHeight: 36, height: buttonHeight, radius: 13, color: "black", background: "tint"}
+toggleOff = {size: buttonSize, weight: "semibold", maxLines: 1, minScale: 0.7, paddingX: 1.5, paddingY: 1, width: "100%", minHeight: 36, height: buttonHeight, radius: 13, color: "ink", background: "surface"}
 roundOn = {size: 12, weight: "semibold", width: 29, height: 29, radius: 14.5, color: "white", background: "tint"}
-roundOff = {size: 12, weight: "semibold", width: 29, height: 29, radius: 14.5, color: "primary", background: "quaternary"}
-toggleDirection = large ? "horizontal" : "vertical"
-toggleSpacing = large ? 6 : 2
+roundOff = {size: 12, weight: "semibold", width: 29, height: 29, radius: 14.5, color: "ink", background: "surface"}
 
 packed = ($passport ? 1 : 0) + ($charger ? 1 : 0) + ($wallet ? 1 : 0)
 summary = packed + " of 3 packed"
 
-clearFace = small ? Icon("arrow.counterclockwise", roundOff) : Stack([Icon("arrow.counterclockwise"), Text("Clear list")], "horizontal", 6, "center", secondaryButton)
+clearFace = small ? Icon("arrow.counterclockwise", roundOff) : Row([Icon("arrow.counterclockwise"), Text("Clear list")], 1.5, "center", secondaryButton)
 clear = Button(clearFace, @Execute("clear"), {}, "Clear list")
 title = Text(small ? "Trip prep" : "Ready to fly?", headline)
-header = Stack([title, clear], "horizontal", 8, "center", fillRow)
-summaryRow = Stack([Progress(packed / 3), Text(summary, caption)], "horizontal", 8, "center", fillRow)
+header = Row([title, clear], 2, "center", fillRow)
+summaryRow = Row([Progress(packed / 3), Text(summary, caption)], 2, "center", fillRow)
 
-// Each toggle is a round icon in small and an icon with its name otherwise; checked items are filled
+// Each toggle is a round icon in small, an icon beside its name in large and an icon over its name in
+// medium; checked items are filled
 passportIcon = $passport ? "checkmark" : "person.text.rectangle"
-passportFace = small ? Icon(passportIcon, $passport ? roundOn : roundOff) : Stack([Icon(passportIcon), Text("Passport")], toggleDirection, toggleSpacing, "center", $passport ? toggleOn : toggleOff)
+passportStyle = $passport ? toggleOn : toggleOff
+passportFace = small ? Icon(passportIcon, $passport ? roundOn : roundOff) : large ? Row([Icon(passportIcon), Text("Passport")], 1.5, "center", passportStyle) : Col([Icon(passportIcon), Text("Passport")], 0.5, "center", passportStyle)
 passport = Button(passportFace, @Set($passport, !$passport), {}, "Passport")
 chargerIcon = $charger ? "checkmark" : "battery.100percent"
-chargerFace = small ? Icon(chargerIcon, $charger ? roundOn : roundOff) : Stack([Icon(chargerIcon), Text("Charger")], toggleDirection, toggleSpacing, "center", $charger ? toggleOn : toggleOff)
+chargerStyle = $charger ? toggleOn : toggleOff
+chargerFace = small ? Icon(chargerIcon, $charger ? roundOn : roundOff) : large ? Row([Icon(chargerIcon), Text("Charger")], 1.5, "center", chargerStyle) : Col([Icon(chargerIcon), Text("Charger")], 0.5, "center", chargerStyle)
 charger = Button(chargerFace, @Set($charger, !$charger), {}, "Charger")
 walletIcon = $wallet ? "checkmark" : "creditcard"
-walletFace = small ? Icon(walletIcon, $wallet ? roundOn : roundOff) : Stack([Icon(walletIcon), Text("Wallet")], toggleDirection, toggleSpacing, "center", $wallet ? toggleOn : toggleOff)
+walletStyle = $wallet ? toggleOn : toggleOff
+walletFace = small ? Icon(walletIcon, $wallet ? roundOn : roundOff) : large ? Row([Icon(walletIcon), Text("Wallet")], 1.5, "center", walletStyle) : Col([Icon(walletIcon), Text("Wallet")], 0.5, "center", walletStyle)
 wallet = Button(walletFace, @Set($wallet, !$wallet), {}, "Wallet")
-checklist = Stack([passport, charger, wallet], large ? "vertical" : "horizontal", small ? 4 : 8, "leading", fillRow)
+checklist = large ? Col([passport, charger, wallet], 2, "start", fillRow) : Row([passport, charger, wallet], small ? 1 : 2, "start", fillRow)
 
-root = Widget([header, summaryRow, checklist], large ? 16 : small ? 8 : 6)
+root = Widget([header, summaryRow, checklist], large ? 4 : small ? 2 : 1.5)

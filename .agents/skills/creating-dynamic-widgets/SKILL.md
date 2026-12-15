@@ -13,24 +13,26 @@ Start by copying the closest example in `Examples/Programs/`: `counter` (built-i
 
 `Examples/Programs/<key>/` holds `program.json` and `layout.openui`, `actions.js`, `state.json`.
 
-- **Manifest:** `programKey` (matches the directory, `^[a-z0-9_-]+$`), `revision`, `title`, `summary`, `families`, `permissions` (capability names such as `"location"`; the host must provide each one or install fails), `network` (exact lowercase hosts), `kitVersion: 3` (`WidgetProgram.kitVersion`: the component library, OpenUILang version, JS context and bundle format the program is written for; the runtime rejects any other value), and an optional `refresh` (a JS function name). There is no `libraryVersion` or `languageVersion`.
+- **Manifest:** `programKey` (matches the directory, `^[a-z0-9_-]+$`), `revision`, `title`, `summary`, `families`, `permissions` (capability names such as `"location"`; the host must provide each one or install fails), `network` (exact lowercase hosts), `kitVersion: 4` (`WidgetProgram.kitVersion`: the component library, OpenUILang version, JS context and bundle format the program is written for; the runtime rejects any other value), and an optional `refresh` (a JS function name). There is no `libraryVersion` or `languageVersion`.
 - **State:** declare every persisted key in the layout as `$key = <default>` and in `state.json`; keep both defaults equal (`@Reset` uses the layout's). `state.json` cannot add keys. Never declare `$family` or `$now`.
 - **Limits:** layout 32 KiB UTF-8, JS 128 KiB UTF-8, encoded state 64 KiB, and encoded program/download bundle 256 KiB.
 
 ## 2. Layout
 
-Primitives (kit version 3, positional arguments; signatures in `Sources/DynamicWidgetCore/Runtime/ComponentLibrary.swift`):
+Primitives (kit version 4, positional arguments; names and units follow OpenUI's component library; signatures in `Sources/DynamicWidgetCore/Runtime/ComponentLibrary.swift`):
 
 ```
-Widget(children, spacing?, align?, style?)          root, a vertical stack
-Stack(children, direction?, spacing?, align?, style?)   "vertical" | "horizontal" | "layered"
+Widget(children, gap?, align?, style?)   root, a column filling the widget
+Col(children, gap?, align?, style?)   Row(children, gap?, align?, style?)   Layers(children, align?, style?)
 Text(text, style?)   Time(at, format?, style?)   Icon(name, style?)   Progress(value, style?)
-Button(content, action, style?, label?, enabled?)   Spacer(minLength?)   Divider(style?)
+Button(content, action, style?, label?, disabled?)   Spacer(minLength?)   Divider(style?)
 ```
 
-`align` is `leading` (default), `center`, `trailing` or `baseline`. `Time.at` is Unix seconds; formats `relative` (default), `timer`, `offset`, `time`, `date`. Formatting functions: `@FormatNumber(value, decimals?)`, `@FormatDate(at, pattern)`, both in the device locale.
+`align` is `start`, `center`, `end` or `baseline` (rows only); `Row` defaults to `center`, everything else to `start`. `Icon` takes an SF Symbol name. `Time.at` is Unix **milliseconds**; formats `relative` (default), `timer`, `offset`, `time`, `date`. Formatting functions, with OpenUI's signatures, in the device locale and time zone: `@Format(value, kind?, decimals?, currency?)` (`number` default, `currency`, `percent` (45 is 45%), `compact`) and `@FormatDate(date, style?)` (milliseconds, ISO or `"YYYY-MM-DD"`; `date` default, `short`, `long`, `weekday`, `month`, `time`, `datetime`, `iso`).
 
-**Style objects are the design tokens.** There are no named styles or presets. Define tokens as object literals and pass them as `style`: `title = {size: 16, weight: "semibold", design: "rounded", lines: 1, minScale: 0.7}`. Keys: text `size weight design color lines minScale monoDigits tracking textAlign`; box `padding paddingX paddingY width height minWidth minHeight align background radius opacity`; environment `tint scheme`. Unknown keys and bad values are layout errors. Colors: `primary secondary tertiary quaternary tint clear white black #RRGGBB #RRGGBBAA`. Vary tokens with `$family` ternaries (`size: large ? 96 : 46`). Full reference: `README.md`.
+**Units:** `gap`, `padding`, `paddingX` and `paddingY` count 4-point steps (`gap: 2` is 8 pt, `paddingX: 1.5` is 6 pt). Everything else is points: `size`, `tracking`, `width`, `height`, `minWidth`, `minHeight`, `radius`, `Spacer(minLength)`.
+
+**Style objects are the design tokens.** There are no named styles or presets. Define tokens as object literals and pass them as `style`: `title = {size: 16, weight: "semibold", design: "rounded", maxLines: 1, minScale: 0.7}`. Keys: text `size weight design color maxLines minScale tabularNums tracking textAlign`; box `padding paddingX paddingY width height minWidth minHeight align background radius opacity`; environment `tint scheme`. `weight` is `light normal medium semibold bold heavy`; `textAlign` is `start center end`; `width`/`height` are points or `"100%"`; `radius` is points or `"full"` (capsule); frame `align` is `topStart top topEnd start center end bottomStart bottom bottomEnd`. Unknown keys and bad values are layout errors. Colors: `ink muted faint surface transparent tint white black #RRGGBB #RRGGBBAA` (`ink`…`surface` are SwiftUI's primary…quaternary). Vary tokens with `$family` ternaries (`size: large ? 96 : 46`). Full reference, and how the language relates to OpenUI's: `README.md`.
 
 | Family | Preview frame | Content after 16 pt margin |
 | --- | --- | --- |
@@ -38,16 +40,17 @@ Button(content, action, style?, label?, enabled?)   Spacer(minLength?)   Divider
 | medium | 338 × 158 | 306 × 126 |
 | large | 338 × 354 | 306 × 322 |
 
-Branch per size on `$family` (`$now` is Unix seconds of the entry). Make medium use the width, not more rows, and give large real content rather than empty space.
+Branch per size on `$family` (`$now` is Unix **milliseconds** of the entry). Make medium use the width, not more rows, and give large real content rather than empty space.
 
 **Rules learned the hard way:**
-- A dark background needs `scheme: "dark"` on the same node (usually the root), or inherited `primary` text stays dark. Nothing picks a scheme from the background.
-- Stacks hug their content. Add `width: "fill"` (and `align`) to rows that should span the widget, or `Spacer` and trailing content won't move.
-- Compute labels in the layout: minutes-until is `train.at - $now <= 30 ? Text("Now", eta) : Text("" + @Ceil((train.at - $now) / 60) + " min", eta)`. Use `Time` only for labels that must tick between timeline entries.
+- A dark background needs `scheme: "dark"` on the same node (usually the root), or inherited `ink` text stays dark. Nothing picks a scheme from the background.
+- Rows and columns hug their content. Add `width: "100%"` (and `align`) to rows that should span the widget, or `Spacer` and trailing content won't move.
+- `$now` and `Time` are milliseconds, but state written by `actions.js` may keep seconds; convert in one place. With train times in seconds, minutes-until is `train.at * 1000 - $now <= 30000 ? Text("Now", eta) : Text("" + @Ceil((train.at * 1000 - $now) / 60000) + " min", eta)`, and `Time(train.at * 1000, "relative")`. Use `Time` only for labels that must tick between timeline entries.
+- Writing a padding or gap in points by mistake makes it four times too big: `paddingX: 12` is 48 pt.
 - Every statement must be reachable from `root`; an unused token is `invalidLayout("unused <name>")`.
 - Name each button as a statement (`add = Button(...)`) so its action ID is stable. Buttons may sit in ternaries and inside `@Each`; repeated IDs get `#1`, `#2`. Templates use `item.name`, not `$item.name`.
 - Cap and shape lists in JS (`soon`, `mediumGroups`, `largeColumns` in Subway); don't rely on truncation.
-- Small icon buttons are 29 pt circles: three plus two 4 pt gaps need 95 pt.
+- Small icon buttons are 29 pt circles (`width: 29, height: 29, radius: "full"`): three plus two `gap: 1` (4 pt) gaps need 95 pt.
 - Provide empty, failure and offline states; never show a blank card.
 
 ## 3. Actions

@@ -1,26 +1,26 @@
 $count = 0
 
-// Design tokens
+// Design tokens. Gaps and padding are 4-point steps; other lengths are points.
 small = $family == "small"
 large = $family == "large"
-fillRow = {width: "fill", align: "leading"}
-metricLabel = {size: large ? 17 : 11, weight: "semibold", tracking: 1.1, opacity: 0.85, lines: 1}
-metricValue = {size: large ? 96 : small ? 37 : 46, weight: "bold", design: "rounded", monoDigits: true, lines: 1, minScale: 0.55}
-metricBox = large ? {width: "fill", height: "fill", align: "center"} : {}
+fillRow = {width: "100%", align: "start"}
+metricLabel = {size: large ? 17 : 11, weight: "semibold", tracking: 1.1, opacity: 0.85, maxLines: 1}
+metricValue = {size: large ? 96 : small ? 37 : 46, weight: "bold", design: "rounded", tabularNums: true, maxLines: 1, minScale: 0.55}
+metricBox = large ? {width: "100%", height: "100%", align: "center"} : {}
 buttonSize = large ? 17 : 14
 buttonHeight = large ? 54 : null
-primaryButton = {size: buttonSize, weight: "semibold", lines: 1, minScale: 0.7, paddingX: 10, width: "fill", minHeight: 36, height: buttonHeight, radius: 13, color: "black", background: "tint"}
-secondaryButton = {size: buttonSize, weight: "semibold", lines: 1, minScale: 0.7, paddingX: 10, width: "fill", minHeight: 36, height: buttonHeight, radius: 13, color: "primary", background: "quaternary"}
-roundIcon = {size: 12, weight: "semibold", width: 29, height: 29, color: "primary", background: "quaternary", radius: 14.5}
+primaryButton = {size: buttonSize, weight: "semibold", maxLines: 1, minScale: 0.7, paddingX: 2.5, width: "100%", minHeight: 36, height: buttonHeight, radius: 13, color: "black", background: "tint"}
+secondaryButton = {size: buttonSize, weight: "semibold", maxLines: 1, minScale: 0.7, paddingX: 2.5, width: "100%", minHeight: 36, height: buttonHeight, radius: 13, color: "ink", background: "surface"}
+roundIcon = {size: 12, weight: "semibold", width: 29, height: 29, color: "ink", background: "surface", radius: 14.5}
 
 // A caption over a large number
-metric = Stack([Text("Count", metricLabel), Text(@FormatNumber($count, 2), metricValue)], "vertical", 2, large ? "center" : "leading", metricBox)
+metric = Col([Text("Count", metricLabel), Text(@Format($count, "number", 2), metricValue)], 0.5, large ? "center" : "start", metricBox)
 
 // Round icon buttons in small, labelled buttons otherwise
-addFace = small ? Icon("plus", roundIcon) : Stack([Icon("plus"), Text("Add one")], "horizontal", 6, "center", primaryButton)
-resetFace = small ? Icon("arrow.counterclockwise", roundIcon) : Stack([Icon("arrow.counterclockwise"), Text("Reset")], "horizontal", 6, "center", secondaryButton)
+addFace = small ? Icon("plus", roundIcon) : Row([Icon("plus"), Text("Add one")], 1.5, "center", primaryButton)
+resetFace = small ? Icon("arrow.counterclockwise", roundIcon) : Row([Icon("arrow.counterclockwise"), Text("Reset")], 1.5, "center", secondaryButton)
 add = Button(addFace, @Set($count, $count + 1), {}, "Add one")
 reset = Button(resetFace, @Reset($count), {}, "Reset")
-buttons = Stack([add, reset], "horizontal", small ? 4 : 8, "leading", fillRow)
+buttons = Row([add, reset], small ? 1 : 2, "start", fillRow)
 
-root = Widget([metric, buttons], large ? 16 : small ? 8 : 6)
+root = Widget([metric, buttons], large ? 4 : small ? 2 : 1.5)

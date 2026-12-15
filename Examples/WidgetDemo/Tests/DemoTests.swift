@@ -186,7 +186,7 @@ final class DemoTests: XCTestCase {
             files: .init(
                 layout: """
                     $count = 0
-                    run = Button("Run", @Set($count, $count + 1), {}, "Run", $family != "small")
+                    run = Button("Run", @Set($count, $count + 1), {}, "Run", $family == "small")
                     root = Widget([Text("" + $count), run])
                     """,
                 state: ["count": 0]
