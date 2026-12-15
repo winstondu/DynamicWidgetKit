@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Explore interactive widgets for iPhone, read their OpenUI source, and download versioned JSON bundles.">
+  <title>Widget library · DynamicWidgetKit</title>
+  <link rel="icon" href="/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/catalog.js"></script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+    <symbol id="code" viewBox="0 0 24 24"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></symbol>
+    <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+    <symbol id="copy" viewBox="0 0 24 24">
+      <rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2"/>
+    </symbol>
+    <symbol id="x" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="shield" viewBox="0 0 24 24">
+      <path d="M12 2q4 3 9 3v6q0 7-9 11-9-4-9-11V5q5 0 9-3Zm-4 10 3 3 5-6"/>
+    </symbol>
+    <symbol id="location" viewBox="0 0 24 24"><path d="m3 11 18-8-8 18-2.5-7.5z"/></symbol>
+    <symbol id="size" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="4"/><path d="M9 5v14"/></symbol>
+    <symbol id="refresh" viewBox="0 0 24 24">
+      <path d="M21 11a9 9 0 1 0-2 7M21 4v7h-7"/>
+    </symbol>
+    <symbol id="phone" viewBox="0 0 24 24">
+      <rect x="5" y="1.5" width="14" height="21" rx="4"/><path d="M10 4h4m-3 15h2"/>
+    </symbol>
+    <symbol id="logo-travel" viewBox="0 0 32 32">
+      <rect x="0" y="0" width="32" height="32" rx="10" fill="#d5ecff" stroke="none"/>
+      <path fill="#205ca9" stroke="none" d="M14 12 5 10l2-2 11 1 4-4c4-3 6 0 3 4l-4 4 1 11-2 2-3-9-6 5v4l-2 1-1-4-4-1 1-2h4z"/>
+    </symbol>
+    <symbol id="logo-subway" viewBox="0 0 32 32">
+      <rect width="32" height="32" rx="10" fill="#ffdac6" stroke="none"/>
+      <g stroke="#a23d18">
+        <rect x="8" y="6" width="16" height="17" rx="4"/>
+        <path d="M8 15h16m-8-9v9m-4 4h1m6 0h1m-8 4-3 3m11-3 3 3"/>
+      </g>
+    </symbol>
+    <symbol id="logo-counter" viewBox="0 0 32 32">
+      <rect width="32" height="32" rx="10" fill="#e5e1ff" stroke="none"/>
+      <path stroke="#5744d2" stroke-width="2.6" d="M9 8v16m5-16v16m5-16v16m5-16v16M5 21l22-10"/>
+    </symbol>
+  </svg>
+  <header>
+    <nav class="wrap" aria-label="Main">
+      <a class="brand" href="/"><img src="/mark.svg" width="38" height="38" alt="">DynamicWidgetKit</a>
+      <a class="guide-link" href="#install">Install guide</a>
+      <a class="api-link" href="/v1/programs">Catalog API<svg aria-hidden="true"><use href="#arrow"/></svg></a>
+    </nav>
+  </header>
+
+  <main class="wrap">
+    <h1>Widget library<span>.</span></h1>
+    <p class="intro">Try the widgets, explore their OpenUI source, or download a JSON bundle.</p>
+    <p id="status" role="status">Loading widgets…</p>
+    <button id="retry" hidden>Retry</button>
+    <section id="catalog" aria-label="Widgets"></section>
+    <section id="install" aria-labelledby="install-title">
+      <h2 id="install-title"><svg aria-hidden="true"><use href="#phone"/></svg>On your iPhone</h2>
+      <p>Add <strong>Console</strong> to your Home Screen and tap <strong>Download</strong> on a widget.
+        Add <strong>Display</strong> and choose it. To change your selection, touch and hold Display, then tap <strong>Edit Widget</strong>.</p>
+    </section>
+  </main>
+
+  <template id="card">
+    <article>
+      <div class="scene" role="group"></div>
+      <div class="info">
+        <h2><svg aria-hidden="true"><use/></svg><span></span></h2>
+        <p class="summary"></p>
+        <div class="meta">
+          <span><svg aria-hidden="true"><use href="#size"/></svg><span class="sizes"></span></span>
+          <span><svg aria-hidden="true"><use href="#shield"/></svg><span class="permission"></span></span>
+        </div>
+        <div class="actions">
+          <button class="source"><svg aria-hidden="true"><use href="#code"/></svg>View source</button>
+          <a class="primary"><svg aria-hidden="true"><use href="#download"/></svg>Download</a>
+        </div>
+      </div>
+    </article>
+  </template>
+
+  <template id="travel">
+    <div class="face checklist">
+      <div class="row">
+        <strong>Ready to fly?</strong>
+        <button class="clear">Clear</button>
+      </div>
+      <button aria-pressed="false">Passport</button>
+      <button aria-pressed="false">Charger</button>
+      <button aria-pressed="false">Wallet</button>
+    </div>
+  </template>
+  <template id="subway">
+    <div class="face station">
+      <div class="row">
+        <strong>14 St–Union Sq</strong>
+        <button aria-label="Refresh sample arrivals"><svg aria-hidden="true"><use href="#refresh"/></svg></button>
+      </div>
+      <div class="routes" aria-label="Train lines">
+        <b>4</b><b>5</b><b>6</b><b>N</b><b>Q</b><b>R</b><b>W</b><b>L</b>
+      </div>
+      <div class="arrivals"></div>
+    </div>
+    <small>Sample arrivals</small>
+  </template>
+  <template id="counter">
+    <div class="face counter">
+      <strong>Count</strong>
+      <output aria-label="Count">0</output>
+      <div class="row">
+        <button class="add">Add one</button>
+        <button class="reset">Reset</button>
+      </div>
+    </div>
+  </template>
+
+  <dialog aria-labelledby="dialog-title">
+    <div class="row">
+      <h2 id="dialog-title"></h2>
+      <button id="close" aria-label="Close"><svg aria-hidden="true"><use href="#x"/></svg></button>
+    </div>
+    <p id="revision"></p>
+    <p id="privacy" hidden>On iPhone, the widget finds your nearest station on device. It sends the station ID to realtimerail.nyc for arrivals. Your coordinates stay on your iPhone.</p>
+    <div class="formats" role="group" aria-label="File format">
+      <button aria-pressed="true" data-format="layout.openui">layout.openui</button>
+      <button aria-pressed="false" data-format="actions.js">actions.js</button>
+      <button aria-pressed="false" data-format="state.json">state.json</button>
+      <button aria-pressed="false" data-format="json">Bundle JSON</button>
+    </div>
+    <pre tabindex="0"><code></code></pre>
+    <div class="actions">
+      <button id="copy-file"><svg aria-hidden="true"><use href="#copy"/></svg><span aria-live="polite">Copy</span></button>
+      <a class="primary" id="save"><svg aria-hidden="true"><use href="#download"/></svg><span>Download</span></a>
+    </div>
+  </dialog>
+</body>
+</html>
