@@ -1,0 +1,15 @@
+{
+  "programKey": "travel",
+  "revision": 2,
+  "title": "Travel checklist",
+  "summary": "Pack your essentials and clear the list for your next trip.",
+  "permissions": [],
+  "families": [
+    "small",
+    "medium",
+    "large"
+  ],
+  "network": [],
+  "libraryVersion": 2,
+  "languageVersion": "1.3"
+}
