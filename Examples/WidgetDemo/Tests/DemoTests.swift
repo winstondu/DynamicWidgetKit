@@ -1,6 +1,7 @@
 import CoreFoundation
 import CoreLocation
 import Foundation
+import OpenUILang
 import SwiftUI
 import UIKit
 import WidgetKit
@@ -75,9 +76,9 @@ final class DemoTests: XCTestCase {
         for key in ["counter", "travel", "subway"] {
             let program = try loadProgram(key)
             switch key {
-            case "counter": XCTAssertEqual(program.revision, 4)
-            case "travel": XCTAssertEqual(program.revision, 3)
-            default: XCTAssertEqual(program.revision, 5)
+            case "counter": XCTAssertEqual(program.revision, 5)
+            case "travel": XCTAssertEqual(program.revision, 4)
+            default: XCTAssertEqual(program.revision, 6)
             }
             if key == "subway" {
                 let functions = try await ProgramScript.functionNames(in: program.files.actions)
@@ -85,21 +86,21 @@ final class DemoTests: XCTestCase {
             }
             let runtime: WidgetRuntime
             do {
-                runtime = try WidgetRuntime(program: program)
+                runtime = try WidgetRuntime(program: program, language: .kit())
             } catch {
                 XCTFail("\(key) program failed validation: \(error)")
                 continue
             }
             for family in program.families {
-                _ = try runtime.render(state: runtime.defaults, family: family)
+                _ = try runtime.evaluate(state: runtime.defaults, family: family)
             }
         }
     }
 
     func testSubwayFamilyLayoutsUseCappedTrainLists() throws {
         let program = try loadProgram("subway")
-        XCTAssertEqual(program.revision, 5)
-        let runtime = try WidgetRuntime(program: program)
+        XCTAssertEqual(program.revision, 6)
+        let runtime = try WidgetRuntime(program: program, language: .kit())
         let now = Date.now
         let trains: [[String: Any]] = (0..<16).map { index in
             [
@@ -137,7 +138,7 @@ final class DemoTests: XCTestCase {
         let state = try JSONDecoder().decode(WidgetState.self, from: stateData)
 
         for family in WidgetProgram.Family.allCases {
-            let tree = try runtime.render(state: state, family: family, now: now)
+            let tree = try runtime.evaluate(state: state, family: family, now: now)
             switch family {
             case .small: XCTAssertEqual(tree.arrivalCount, 2)
             case .medium: XCTAssertEqual(tree.arrivalCount, 6)
@@ -186,7 +187,7 @@ final class DemoTests: XCTestCase {
             files: .init(
                 layout: """
                     $count = 0
-                    run = Button("Run", @Set($count, $count + 1), {}, "Run", $family == "small")
+                    run = Button("Run", @Set($count, $count + 1), null, null, null, null, $family == "small")
                     root = Widget([Text("" + $count), run])
                     """,
                 state: ["count": 0]
@@ -197,8 +198,10 @@ final class DemoTests: XCTestCase {
         let travel = try await host.install(travelProgram, digest: UUID().uuidString)
         let family = try await host.install(familyProgram, digest: UUID().uuidString)
         XCTAssertEqual(try connection().document(id: counter.id)?.state["count"], 0)
-        _ = try await intent(counter, "add").perform()
-        XCTAssertEqual(try connection().document(id: counter.id)?.state["count"], 1)
+        let add = try intent(counter, "add")
+        _ = try await add.perform()
+        _ = try await add.perform()
+        XCTAssertEqual(try connection().document(id: counter.id)?.state["count"], 2)
 
         _ = try await intent(travel, "toggle").perform()
         XCTAssertEqual(try connection().document(id: travel.id)?.state["passport"], true)
@@ -225,7 +228,7 @@ final class DemoTests: XCTestCase {
               let largeColumns = result["largeColumns"]?.arrayValue else {
             return XCTFail("The example action did not return subway state.")
         }
-        XCTAssertEqual(program.revision, 5)
+        XCTAssertEqual(program.revision, 6)
         XCTAssertEqual(station, "Kingston-Throop Avs")
         XCTAssertFalse(groups.isEmpty)
         XCTAssertLessThanOrEqual(groups.count, 4)
@@ -289,10 +292,10 @@ final class DemoTests: XCTestCase {
         XCTAssertFalse(encoded.contains("40.6782"))
         XCTAssertFalse(encoded.contains("-73.9442"))
 
-        let runtime = try WidgetRuntime(program: program)
+        let runtime = try WidgetRuntime(program: program, language: .kit())
         let state = try runtime.state(adopting: result)
         for family in WidgetProgram.Family.allCases {
-            let tree = try runtime.render(state: state, family: family)
+            let tree = try runtime.evaluate(state: state, family: family)
             let trainCount: ([JSONValue]) -> Int = { groups in
                 groups.reduce(0) { $0 + ($1["trains"]?.arrayValue?.count ?? 0) }
             }
@@ -323,7 +326,7 @@ final class DemoTests: XCTestCase {
         var digests = [String: String]()
         /// Installs `program` (the same document each time for one program) and saves `state` into it.
         func install(_ program: WidgetProgram, state: WidgetState? = nil) throws -> WidgetDocument {
-            let runtime = try WidgetRuntime(program: program)
+            let runtime = try WidgetRuntime(program: program, language: .kit())
             let digest = digests[program.programKey] ?? UUID().uuidString
             digests[program.programKey] = digest
             let document = try store.install(program, digest: digest, defaults: runtime.defaults) {
@@ -345,36 +348,41 @@ final class DemoTests: XCTestCase {
             let date = date ?? defaultSnapshotDate
             let widget = DynamicWidget(document: document, now: date)
             for (appearance, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
-                let renderer = ImageRenderer(
-                    content: DynamicWidgetView(widget: widget, family: family)
-                        .environment(\.colorScheme, scheme)
-                        .frame(width: width, height: height, alignment: .topLeading)
-                )
-                renderer.scale = 3
-                let image = try XCTUnwrap(renderer.uiImage)
-                if let assertLeadingAtX, appearance == "light" {
-                    let cgImage = try XCTUnwrap(image.cgImage)
-                    let pixelData = try XCTUnwrap(cgImage.dataProvider?.data)
-                    let pixels = try XCTUnwrap(CFDataGetBytePtr(pixelData))
-                    let bytesPerPixel = cgImage.bitsPerPixel / 8
-                    let firstInkX = (0..<min(180, cgImage.width)).first { x in
-                        (50..<min(160, cgImage.height)).contains { y in
-                            let offset = y * cgImage.bytesPerRow + x * bytesPerPixel
-                            return pixels[offset] < 96 && pixels[offset + 1] < 96 && pixels[offset + 2] < 96
-                        }
-                    }
-                    XCTAssertNotNil(firstInkX, "Expected dark title pixels in the Travel header")
-                    XCTAssertLessThanOrEqual(
-                        firstInkX ?? cgImage.width,
-                        assertLeadingAtX,
-                        "The Travel header should start at the leading margin"
+                for (suffix, mode) in [("", WidgetRenderingMode.fullColor), ("-accented", .accented), ("-vibrant", .vibrant)] {
+                    let renderer = ImageRenderer(
+                        content: DynamicWidgetView(widget: widget, family: family, displaySize: CGSize(width: width, height: height))
+                            .executesWidgetActionsInExtension()
+                            .environment(\.colorScheme, scheme)
+                            .environment(\.widgetRenderingMode, mode)
+                            .frame(width: width, height: height, alignment: .topLeading)
                     )
+                    renderer.scale = 3
+                    let image = try XCTUnwrap(renderer.uiImage)
+                    if let assertLeadingAtX, appearance == "light", mode == .fullColor {
+                        let cgImage = try XCTUnwrap(image.cgImage)
+                        let pixelData = try XCTUnwrap(cgImage.dataProvider?.data)
+                        let pixels = try XCTUnwrap(CFDataGetBytePtr(pixelData))
+                        let bytesPerPixel = cgImage.bitsPerPixel / 8
+                        let firstInkX = (0..<min(180, cgImage.width)).first { x in
+                            (50..<min(160, cgImage.height)).contains { y in
+                                let offset = y * cgImage.bytesPerRow + x * bytesPerPixel
+                                // The small Travel header uses the theme’s muted Caption ink.
+                                return pixels[offset] < 160 && pixels[offset + 1] < 160 && pixels[offset + 2] < 160
+                            }
+                        }
+                        XCTAssertNotNil(firstInkX, "Expected dark title pixels in the Travel header")
+                        XCTAssertLessThanOrEqual(
+                            firstInkX ?? cgImage.width,
+                            assertLeadingAtX,
+                            "The Travel header should start at the leading margin"
+                        )
+                    }
+                    let data = try XCTUnwrap(image.pngData())
+                    let filename = name.replacingOccurrences(of: ".png", with: "-\(appearance)\(suffix)-v6.png")
+                    let path = snapshots.appending(path: filename)
+                    try data.write(to: path, options: .atomic)
+                    print("WIDGET_SNAPSHOT_PATH=\(path.path)")
                 }
-                let data = try XCTUnwrap(image.pngData())
-                let filename = name.replacingOccurrences(of: ".png", with: "-\(appearance)-v6.png")
-                let path = snapshots.appending(path: filename)
-                try data.write(to: path, options: .atomic)
-                print("WIDGET_SNAPSHOT_PATH=\(path.path)")
             }
         }
 
@@ -450,31 +458,23 @@ final class DemoTests: XCTestCase {
         }
         let revision3Subway = try install(subway, state: revision3State)
 
-        func assertRefreshButtonIDs(_ document: WidgetDocument, stateName: String) {
-            let widget = DynamicWidget(document: document, now: defaultSnapshotDate)
-            XCTAssertNil(widget.failure, "\(stateName) Subway failed to render")
+        let runtime = try WidgetRuntime(program: subway, language: .kit())
+        for document in [emptySubway, fixtureSubway, refreshedSubway, revision3Subway] {
+            let widget = DynamicWidget(document: document, now: subwaySnapshotDate)
+            XCTAssertNil(widget.failure)
             for family in WidgetProgram.Family.allCases {
-                guard let tree = widget.layouts[family] else {
-                    XCTFail("\(stateName) Subway has no \(family) render")
-                    continue
-                }
-                XCTAssertEqual(tree.buttonActionIDs, ["refresh"],
-                               "\(stateName) Subway \(family) should have one refresh button named by its statement")
+                let tree = try runtime.evaluate(state: document.state, family: family, now: subwaySnapshotDate)
+                let buttons = tree.addressedElements().filter { $0.element.typeName == "IconButton" }
+                XCTAssertEqual(buttons.count, 1)
+                let button = try XCTUnwrap(buttons.first)
+                XCTAssertNotNil(tree.element(at: button.address)?.action(at: [.key("action")]))
             }
         }
-        assertRefreshButtonIDs(emptySubway, stateName: "Empty")
-        assertRefreshButtonIDs(fixtureSubway, stateName: "Transiter fixture")
-        assertRefreshButtonIDs(refreshedSubway, stateName: "Rich fixture")
-        assertRefreshButtonIDs(revision3Subway, stateName: "Revision 3 saved state")
-        let richWidget = DynamicWidget(document: refreshedSubway, now: subwaySnapshotDate)
-        XCTAssertNil(richWidget.failure)
-        let richMedium = try XCTUnwrap(richWidget.layouts[.medium])
+        let richMedium = try runtime.evaluate(state: refreshedSubway.state, family: .medium, now: subwaySnapshotDate)
         XCTAssertEqual(richMedium.arrivalCount, 6)
         XCTAssertEqual(richMedium.timeCount, 1)
         XCTAssertEqual(richMedium.dividerCount, 1)
-        let revision3Widget = DynamicWidget(document: revision3Subway, now: subwaySnapshotDate)
-        XCTAssertNil(revision3Widget.failure)
-        let revision3Medium = try XCTUnwrap(revision3Widget.layouts[.medium])
+        let revision3Medium = try runtime.evaluate(state: revision3Subway.state, family: .medium, now: subwaySnapshotDate)
         XCTAssertEqual(revision3Medium.dividerCount, 0)
 
         var vacationState = subway.files.state
@@ -557,12 +557,20 @@ private func runSubwayRefresh(_ program: WidgetProgram, network: FixtureNetwork)
                                        capabilities: capabilities, prelude: ProgramNetwork.prelude)
 }
 
-private func intent(_ document: WidgetDocument, _ actionID: String,
-                    family: WidgetProgram.Family = .medium) -> ExecuteWidgetAction {
-    var intent = ExecuteWidgetAction()
+private func intent(_ document: WidgetDocument, _ statement: String,
+                    family: WidgetProgram.Family = .medium) throws -> ExecuteWidgetAction {
+    let intent = ExecuteWidgetAction()
     intent.documentID = document.id
     intent.revision = document.program.revision
-    intent.actionID = actionID
+    let runtime = try WidgetRuntime(program: document.program, language: .kit())
+    let now = Date.now
+    let root = try runtime.evaluate(state: document.state, family: family, now: now)
+    let control = try XCTUnwrap(root.addressedElements().first { $0.element.statementId == statement })
+    let press = PressRequest(address: control.address, kind: .action(
+        label: statement, plan: [.key("action")], validateForm: true, itemContext: nil, formName: nil))
+    intent.press = press.encoded
+    intent.now = now.timeIntervalSince1970 * 1_000
+    intent.stateDigest = WidgetRuntime.stateDigest(document.state)
     intent.family = family.rawValue
     return intent
 }
@@ -582,30 +590,15 @@ private actor FixtureNetwork {
     func requestURLs() -> [URL] { urls }
 }
 
-private extension WidgetNode {
-    /// This node and every node below it, in document order.
-    var descendants: [WidgetNode] {
-        switch kind {
-        case .stack(_, _, _, let children): [self] + children.flatMap(\.descendants)
-        case .button(_, _, _, let content): [self] + content.descendants
-        default: [self]
-        }
+private extension ElementNode {
+    /// Each arrival ends with either "Now" or the minute unit.
+    var arrivalCount: Int {
+        addressedElements().filter { entry in
+            guard case .string(let text)? = entry.element.props["text"]?.kind else { return false }
+            return text.string == "Now" || text.string == "m"
+        }.count
     }
 
-    var texts: [String] {
-        descendants.compactMap { if case .text(let text) = $0.kind { text } else { nil } }
-    }
-
-    var buttonActionIDs: [String] {
-        descendants.compactMap { if case .button(let actionID, _, _, _) = $0.kind { actionID } else { nil } }
-    }
-
-    /// Subway arrival rows: each ends in "Now" or in a number of minutes followed by "m".
-    var arrivalCount: Int { texts.filter { $0 == "Now" || $0 == "m" }.count }
-
-    var timeCount: Int {
-        descendants.filter { if case .time = $0.kind { true } else { false } }.count
-    }
-
-    var dividerCount: Int { descendants.filter { $0.kind == .divider }.count }
+    var timeCount: Int { addressedElements().filter { $0.element.typeName == "Time" }.count }
+    var dividerCount: Int { addressedElements().filter { $0.element.typeName == "Divider" }.count }
 }

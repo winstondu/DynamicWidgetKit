@@ -5,21 +5,22 @@ import WidgetKit
 
 struct ConsoleEntry: TimelineEntry {
     let date = Date()
+    let displaySize: CGSize
     var catalog: CatalogBrowser.Snapshot?
     var sample = false
 }
 
 struct ConsoleProvider: TimelineProvider {
-    func placeholder(in context: Context) -> ConsoleEntry { ConsoleEntry(sample: true) }
+    func placeholder(in context: Context) -> ConsoleEntry { ConsoleEntry(displaySize: context.displaySize, sample: true) }
 
     func getSnapshot(in context: Context, completion: @escaping (ConsoleEntry) -> Void) {
-        completion(context.isPreview ? placeholder(in: context) : ConsoleEntry(catalog: try? Demo.browser().snapshot()))
+        completion(context.isPreview ? placeholder(in: context) : ConsoleEntry(displaySize: context.displaySize, catalog: try? Demo.browser().snapshot()))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<ConsoleEntry>) -> Void) {
         let catalog = try? Demo.browser().snapshot()
         let pending = catalog?.statuses.values.contains(.downloading) == true
-        completion(Timeline(entries: [ConsoleEntry(catalog: catalog)],
+        completion(Timeline(entries: [ConsoleEntry(displaySize: context.displaySize, catalog: catalog)],
                             policy: pending ? .after(.now.addingTimeInterval(120)) : .never))
     }
 }
@@ -43,7 +44,7 @@ struct ConsoleWidget: Widget {
 private struct ConsoleView: View {
     let entry: ConsoleEntry
     @Environment(\.widgetFamily) private var family
-    private var small: Bool { family == .systemSmall }
+    private var small: Bool { family == .systemSmall || entry.displaySize.width < 250 }
     private var large: Bool { family == .systemLarge }
     private let lime = Color(red: 0.84, green: 0.98, blue: 0.46)
 

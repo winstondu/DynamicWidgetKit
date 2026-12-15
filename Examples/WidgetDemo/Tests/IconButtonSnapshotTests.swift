@@ -1,4 +1,5 @@
 import DynamicWidgetKit
+import DynamicWidgetKitIntents
 import Foundation
 import SwiftUI
 import WidgetKit
@@ -17,14 +18,13 @@ final class IconButtonSnapshotTests: XCTestCase {
             files: .init(
                 layout: """
                     $count = 0
-                    roundIcon = {size: 12, weight: "semibold", width: 29, height: 29, radius: "full", color: "ink", background: "surface"}
-                    refreshButton = Button(Icon("arrow.clockwise", roundIcon), @Set($count, $count + 1), {}, "Refresh")
+                    refreshButton = IconButton("refresh-cw", @Set($count, $count + 1), "Refresh", "solid")
                     root = Widget([refreshButton])
                     """,
                 state: ["count": 0]
             )
         )
-        let runtime = try WidgetRuntime(program: program)
+        let runtime = try WidgetRuntime(program: program, language: .kit())
         let document = try host.store.install(program, digest: UUID().uuidString, defaults: runtime.defaults) {
             try runtime.state(adopting: $0)
         }
@@ -33,6 +33,7 @@ final class IconButtonSnapshotTests: XCTestCase {
         let widget = DynamicWidget(document: document)
         XCTAssertNil(widget.failure)
         let view = DynamicWidgetView(widget: widget, family: .systemSmall)
+            .executesWidgetActionsInExtension()
             .frame(width: 155, height: 155)
         let renderer = ImageRenderer(content: view)
         renderer.scale = 3

@@ -6,6 +6,7 @@ import WidgetKit
 
 struct DisplayEntry: TimelineEntry {
     var date: Date = .now
+    var displaySize: CGSize?
     var widget: DynamicWidget?
     var guidance: String?
     var sample = false
@@ -19,10 +20,10 @@ extension SelectWidgetIntent: DisplaySelection {}
 extension SelectDocumentIntent: DisplaySelection {}
 
 struct DisplayProvider<Selection: DisplaySelection>: AppIntentTimelineProvider {
-    func placeholder(in context: Context) -> DisplayEntry { DisplayEntry(sample: true) }
+    func placeholder(in context: Context) -> DisplayEntry { DisplayEntry(displaySize: context.displaySize, sample: true) }
 
     func snapshot(for configuration: Selection, in context: Context) async -> DisplayEntry {
-        context.isPreview ? placeholder(in: context) : await entry(configuration, refresh: false)
+        context.isPreview ? placeholder(in: context) : await entry(configuration, size: context.displaySize)
     }
 
     func timeline(for configuration: Selection, in context: Context) async -> Timeline<DisplayEntry> {
@@ -33,18 +34,19 @@ struct DisplayProvider<Selection: DisplaySelection>: AppIntentTimelineProvider {
                 let entryDate = date.addingTimeInterval(TimeInterval(minute * 60))
                 return DisplayEntry(
                     date: entryDate,
+                    displaySize: context.displaySize,
                     widget: DynamicWidget(document: document, now: entryDate),
                     guidance: guidance
                 )
             }
             return Timeline(entries: entries, policy: .after(date.addingTimeInterval(300)))
         }
-        return Timeline(entries: [displayEntry(document: document, date: date, guidance: guidance)], policy: .never)
+        return Timeline(entries: [displayEntry(document: document, date: date, size: context.displaySize, guidance: guidance)], policy: .never)
     }
 
-    private func entry(_ configuration: Selection, refresh: Bool) async -> DisplayEntry {
-        let (document, guidance) = await loadDocument(configuration, refresh: refresh)
-        return displayEntry(document: document, date: .now, guidance: guidance)
+    private func entry(_ configuration: Selection, size: CGSize) async -> DisplayEntry {
+        let (document, guidance) = await loadDocument(configuration, refresh: false)
+        return displayEntry(document: document, date: .now, size: size, guidance: guidance)
     }
 
     private func loadDocument(
@@ -75,8 +77,8 @@ struct DisplayProvider<Selection: DisplaySelection>: AppIntentTimelineProvider {
         }
     }
 
-    private func displayEntry(document: WidgetDocument?, date: Date, guidance: String?) -> DisplayEntry {
-        DisplayEntry(date: date, widget: document.map { DynamicWidget(document: $0, now: date) }, guidance: guidance)
+    private func displayEntry(document: WidgetDocument?, date: Date, size: CGSize, guidance: String?) -> DisplayEntry {
+        DisplayEntry(date: date, displaySize: size, widget: document.map { DynamicWidget(document: $0, now: date) }, guidance: guidance)
     }
 }
 
@@ -85,7 +87,7 @@ struct DisplayWidget<Selection: DisplaySelection>: Widget {
         AppIntentConfiguration(kind: Demo.display, intent: Selection.self, provider: DisplayProvider<Selection>()) { entry in
             Group {
                 if let widget = entry.widget {
-                    DynamicWidgetView(widget: widget)
+                    DynamicWidgetView(widget: widget, displaySize: entry.displaySize)
                         .executesWidgetActionsInExtension()
                         .overlay(alignment: .bottom) {
                             if let message = entry.guidance {
