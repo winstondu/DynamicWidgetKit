@@ -2,7 +2,7 @@ $passport = false
 $charger = false
 $wallet = false
 packed = ($passport ? 1 : 0) + ($charger ? 1 : 0) + ($wallet ? 1 : 0)
-summary = $passport && $charger && $wallet ? "3 of 3 packed" : $passport && $charger ? "2 of 3 packed" : $passport && $wallet ? "2 of 3 packed" : $charger && $wallet ? "2 of 3 packed" : $passport || $charger || $wallet ? "1 of 3 packed" : "0 of 3 packed"
+summary = packed + " of 3 packed"
 progress = Progress(packed / 3)
 clear = Button("Clear list", @Execute("clear"), $family == "small" ? "icon" : "secondary", "arrow.counterclockwise")
 title = Text($family == "small" ? "Trip prep" : "Ready to fly?", "headline")

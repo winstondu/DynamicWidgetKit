@@ -16,6 +16,20 @@ final class WidgetRuntimeTests: XCTestCase {
         XCTAssertEqual(descendants(of: tree).filter { $0.typeName == "Button" }.count, 2)
     }
 
+    func testStringConcatenationCoercesNumbersForTravelSummary() throws {
+        let runtime = try WidgetRuntime(program: testProgram("""
+            $passport = true
+            $charger = true
+            $wallet = false
+            packed = ($passport ? 1 : 0) + ($charger ? 1 : 0) + ($wallet ? 1 : 0)
+            summary = packed + " of 3 packed"
+            root = Widget([Text(summary)])
+            """))
+        let tree = try runtime.render(state: [:], family: "small")
+        let summary = try XCTUnwrap(descendants(of: tree).first { $0.typeName == "Text" })
+        XCTAssertEqual(stringValue(summary, "text"), "2 of 3 packed")
+    }
+
     func testEveryNativeComponentRendersAndFamilyValuesAreInjected() throws {
         let runtime = try WidgetRuntime(program: testProgram("""
             $count = 7
