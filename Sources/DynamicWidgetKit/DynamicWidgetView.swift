@@ -185,7 +185,7 @@ private struct StyleModifier: ViewModifier {
             .when(style.tabularNums == true) { $0.monospacedDigit() }
             .with(style.tracking) { $0.tracking(CGFloat($1)) }
             .with(style.textAlign) { $0.multilineTextAlignment($1.swiftUI) }
-        let padded = text
+        let padded = AnyView(text)
             .with(style.padding) { $0.padding(CGFloat($1)) }
             .with(style.paddingX) { $0.padding(.horizontal, CGFloat($1)) }
             .with(style.paddingY) { $0.padding(.vertical, CGFloat($1)) }
@@ -207,7 +207,7 @@ private struct StyleModifier: ViewModifier {
             }
 
         let shape = (style.radius ?? .points(0)).shape
-        let boxed = framed
+        let boxed = AnyView(framed)
             .with(style.background) { $0.background($1.shapeStyle, in: shape) }
             .when(style.background == nil && style.radius != nil) { $0.clipShape(shape) }
             .with(style.opacity) { $0.opacity($1) }
