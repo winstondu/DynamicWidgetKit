@@ -1,38 +1,36 @@
 import AppIntents
 import SwiftUI
+import DynamicWidgetCore
 
+/// A tap on a layout button, addressed to the document and revision that rendered it.
 public struct WidgetActionRequest: Sendable, Hashable {
-    public let documentKey: String
+    public let documentID: String
     public let revision: Int
-    public let actionKey: String
-    public let family: String
+    public let actionID: String
+    public let family: WidgetProgram.Family
 
-    public init(documentKey: String, revision: Int, actionKey: String, family: String) {
-        self.documentKey = documentKey
+    public init(documentID: String, revision: Int, actionID: String, family: WidgetProgram.Family) {
+        self.documentID = documentID
         self.revision = revision
-        self.actionKey = actionKey
+        self.actionID = actionID
         self.family = family
     }
 }
 
+/// How `DynamicWidgetView` turns layout buttons into controls. Without a handler buttons are inert.
 public enum WidgetActionHandler: Sendable {
+    /// For widget extensions: each button runs the returned intent.
     case intent(@Sendable (WidgetActionRequest) -> any AppIntent)
+    /// For in-app previews: each button calls the closure.
     case perform(@Sendable (WidgetActionRequest) async -> Void)
 }
 
-private struct WidgetActionHandlerKey: EnvironmentKey {
-    static let defaultValue: WidgetActionHandler? = nil
+extension EnvironmentValues {
+    @Entry public var widgetActionHandler: WidgetActionHandler? = nil
 }
 
-public extension EnvironmentValues {
-    var widgetActionHandler: WidgetActionHandler? {
-        get { self[WidgetActionHandlerKey.self] }
-        set { self[WidgetActionHandlerKey.self] = newValue }
-    }
-}
-
-public extension View {
-    func widgetActionHandler(_ handler: WidgetActionHandler?) -> some View {
+extension View {
+    public func widgetActionHandler(_ handler: WidgetActionHandler?) -> some View {
         environment(\.widgetActionHandler, handler)
     }
 }
