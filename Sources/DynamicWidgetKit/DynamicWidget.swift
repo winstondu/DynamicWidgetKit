@@ -167,6 +167,7 @@ public struct DynamicWidgetView: View {
         }.frame(maxWidth: .infinity, alignment: alignment == "center" ? .center : alignment == "trailing" ? .trailing : .leading))
     }
 
+    @ViewBuilder
     private func button(_ item: ElementNode) -> some View {
         let label = item.string("label") ?? ""
         let key = item.statementId ?? "invalid"
@@ -175,21 +176,64 @@ public struct DynamicWidgetView: View {
         let enabled = item.boolean("enabled") ?? true
         let intent = ExecuteWidgetAction(documentKey: widget.documentKey, revision: widget.revision,
                                          actionKey: key, family: familyKey)
-        return Button(intent: intent) {
-            HStack(spacing: 6) {
-                if let icon = item.string("icon") { Image(systemName: icon) }
-                if style != "icon" { Text(label).lineLimit(1).minimumScaleFactor(0.7) }
+        if style == "icon" {
+            iconButton(item, intent: intent, label: label, diameter: small ? 29 : 36,
+                       prominent: selected || style == "primary", enabled: enabled)
+        } else {
+            Button(intent: intent) {
+                HStack(spacing: 6) {
+                    if let icon = item.string("icon") { Image(systemName: icon) }
+                    Text(label).lineLimit(1).minimumScaleFactor(0.7)
+                }
+                .font(.system(size: small ? 12 : 14, weight: .semibold))
+                .frame(maxWidth: .infinity, minHeight: small ? 29 : 36)
+                .padding(.horizontal, 10)
+                .foregroundStyle(style == "primary" || selected ? Color.black : Color.primary)
+                .background(style == "primary" || selected ? Color.accentColor.opacity(0.9) : Color.primary.opacity(0.1),
+                            in: RoundedRectangle(cornerRadius: 13, style: .continuous))
             }
-            .font(.system(size: small ? 12 : 14, weight: .semibold))
-            .frame(maxWidth: style == "icon" ? nil : .infinity, minHeight: small ? 29 : 36)
-            .padding(.horizontal, style == "icon" ? 6 : 10)
-            .foregroundStyle(style == "primary" || selected ? Color.black : Color.primary)
-            .background(style == "primary" || selected ? Color.accentColor.opacity(0.9) : Color.primary.opacity(0.1),
-                        in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+            .buttonStyle(.plain)
+            .accessibilityLabel(label)
+            .disabled(!enabled)
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
-        .disabled(!enabled)
+    }
+
+    @ViewBuilder
+    private func iconButton(
+        _ item: ElementNode,
+        intent: ExecuteWidgetAction,
+        label: String,
+        diameter: CGFloat,
+        prominent: Bool,
+        enabled: Bool
+    ) -> some View {
+        if prominent {
+            Button(intent: intent) {
+                iconLabel(item, diameter: diameter)
+            }
+            .buttonStyle(.borderedProminent)
+            .buttonBorderShape(.circle)
+            .frame(width: diameter, height: diameter)
+            .accessibilityLabel(label)
+            .disabled(!enabled)
+        } else {
+            Button(intent: intent) {
+                iconLabel(item, diameter: diameter)
+            }
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.circle)
+            .frame(width: diameter, height: diameter)
+            .accessibilityLabel(label)
+            .disabled(!enabled)
+        }
+    }
+
+    private func iconLabel(_ item: ElementNode, diameter: CGFloat) -> some View {
+        Group {
+            if let icon = item.string("icon") { Image(systemName: icon) }
+        }
+        .font(.system(size: small ? 12 : 14, weight: .semibold))
+        .frame(width: diameter, height: diameter)
     }
 
     private func children(_ element: ElementNode) -> [ElementNode] {
