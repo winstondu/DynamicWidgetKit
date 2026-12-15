@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import OpenUIExecute
+@testable import DynamicWidgetKit
 
 private final class ContextReleaseProbe: @unchecked Sendable {
     private let lock = NSLock()
@@ -94,5 +95,61 @@ final class ExecuteTests: XCTestCase {
         XCTAssertEqual(fetched, .object(["count": .number(9)]))
         let requests = await host.recordedRequests()
         XCTAssertEqual(requests.compactMap { $0.url?.host }, ["allowed.example"])
+    }
+
+    func testProgramHostDeniesHTTPUnknownHostsAndNonGETRequests() async throws {
+        let program = testProgram(
+            "root = Widget([])", network: ["allowed.example"]
+        )
+        let host = ProgramExecuteHost(program: program, location: {
+            WidgetCoordinate(latitude: 0, longitude: 0, accuracy: 1)
+        })
+        let denied = [
+            URLRequest(url: URL(string: "http://allowed.example/data")!),
+            URLRequest(url: URL(string: "https://other.example/data")!),
+            URLRequest(url: URL(string: "https://allowed.example:8443/data")!),
+            URLRequest(url: URL(string: "https://user:password@allowed.example/data")!)
+        ]
+        for request in denied {
+            do {
+                _ = try await host.fetch(request)
+                XCTFail("Accepted a request outside the HTTPS host allowlist")
+            } catch is ExecuteError {}
+        }
+        var post = URLRequest(url: URL(string: "https://allowed.example/data")!)
+        post.httpMethod = "POST"
+        do {
+            _ = try await host.fetch(post)
+            XCTFail("Accepted a non-GET request")
+        } catch is ExecuteError {}
+        var forgedHost = URLRequest(url: URL(string: "https://allowed.example/data")!)
+        forgedHost.setValue("other.example", forHTTPHeaderField: "Host")
+        do {
+            _ = try await host.fetch(forgedHost)
+            XCTFail("Accepted a mismatched Host header")
+        } catch is ExecuteError {}
+    }
+
+    func testLocationRequiresManifestPermissionAndTimeoutIsBounded() async throws {
+        let program = testProgram("root = Widget([])")
+        let host = ProgramExecuteHost(program: program, location: {
+            XCTFail("Called the location provider without permission")
+            return WidgetCoordinate(latitude: 0, longitude: 0, accuracy: 0)
+        })
+        do {
+            _ = try await host.location()
+            XCTFail("Location permission was not enforced")
+        } catch is ExecuteError {}
+
+        do {
+            _ = try await JavaScriptActions.run(
+                script: "function hang(ctx) { while (true) {} }",
+                function: "hang", state: .object([:]), host: MockExecuteHost(),
+                timeout: .milliseconds(100)
+            )
+            XCTFail("JavaScript timeout was ignored")
+        } catch let error as ExecuteError {
+            XCTAssertEqual(error, .timeout)
+        }
     }
 }
