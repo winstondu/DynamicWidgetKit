@@ -15,8 +15,8 @@ The package knows nothing about any particular program. Example programs and
 the demo app live outside it.
 
 [Browse the catalog](https://dynamicwidgetkit.winstondu.com) ·
-[REST API](https://dynamicwidgetkit.winstondu.com/v1/programs?limit=2) ·
-[Program sources](Examples/Programs)
+[REST API](https://dynamicwidgetkit.winstondu.com/v1/programs?kit=5&limit=2) ·
+[Program sources](Examples/Programs) · [Architecture](#architecture)
 
 ## Home Screen demos
 
@@ -77,27 +77,77 @@ This build runs [kit version 5](#kit-version). The example revisions are Counter
 5, Travel 4 and Subway 7. The demo lists each program once the catalog serves
 a revision for kit version 5.
 
-## Targets
+## Architecture
 
-| Target | Contents | Link it to |
+OpenUI turns source and state into a tree of native views and identifies the
+control behind a tap. DynamicWidgetKit decides which programs can run, supplies
+the state for each timeline entry, and saves the result of each interaction.
+WidgetKit archives the first frame and decides when to display updated entries.
+
+### DynamicWidgetKit package
+
+Link `DynamicWidgetKit` in the app and widget extension. It re-exports Core
+and Script. Link `DynamicWidgetKitIntents` only in the extension.
+
+| Target | Responsibility |
+| --- | --- |
+| [DynamicWidgetCore](Sources/DynamicWidgetCore) | Validates programs for each supported family, evaluates presses without SwiftUI, and stores programs and per-account state in SQLite. |
+| [DynamicWidgetScript](Sources/DynamicWidgetScript) | Runs each JavaScript action or refresh in a fresh JavaScriptCore context with the capabilities supplied by the host. |
+| [DynamicWidgetKit](Sources/DynamicWidgetKit) | Downloads and verifies bundles, defines the kit's component library, prepares and renders entries, and coordinates installation, scripts, network access and saves through `WidgetHost`. |
+| [DynamicWidgetKitIntents](Sources/DynamicWidgetKitIntents) | Turns a widget button tap into an `ExecuteWidgetAction` App Intent that calls the registered host. |
+
+### OpenUI Swift engine package
+
+The [engine](OpenUI/packages/swift-lang/Package.swift) defines how to read a
+layout, evaluate it against state, and render it with a component library.
+It also defines how to describe a tap so another process can handle it.
+
+| Target | Responsibility | Used by |
 | --- | --- | --- |
-| `DynamicWidgetCore` | Programs, layout validation, headless press handling and `WidgetStore` (SQLite) | Comes with `DynamicWidgetKit` |
-| `DynamicWidgetScript` | `ProgramScript`, the JavaScriptCore bridge that runs `actions.js` | Comes with `DynamicWidgetKit` |
-| `DynamicWidgetKit` | OpenUI snapshots and widget components, `WidgetHost` and `WidgetCatalog`. Re-exports Core and Script. | The app and the widget extension |
-| `DynamicWidgetKitIntents` | `ExecuteWidgetAction`, the App Intent that handles presses | The widget extension only |
+| `OpenUILang` | Parses and evaluates layouts, assigns element addresses, and defines serializable `PressRequest` values for actions and bound writes. | App and extension |
+| `OpenUIMacros` | Generates typed component and function definitions at compile time. | Compiler |
+| `OpenUI` | Prepares a synchronous `OpenUISnapshot`, renders it with `OpenUISnapshotView`, and lets the host choose how to deliver presses. | App and extension |
+| `OpenUIApp` | Provides the live `OpenUIView`, streaming updates, setup modifiers and typed action and tool handlers. | App only |
 
-The root package builds six vendored OpenUI targets. The kit uses four of them
-for both apps and widgets. `OpenUILang` parses and evaluates layouts,
-`OpenUIMacros` generates component and function definitions, `OpenUI` prepares
-and draws snapshots, and `OpenUIIntelligentUI` supplies the components,
-functions and theme.
+### Intelligent UI Swift package
 
-For live OpenUI content in the app, link and import one of the other two
-products from **this package**. Use `OpenUIApp` for `OpenUIView` and its setup
-modifiers, or `OpenUIIntelligentUIApp` for `IntelligentUI.library` and the full
-component set. The latter re-exports `OpenUIApp`. Keep these products out of
-the widget extension. Adding a second OpenUI package to the same dependency
-graph creates duplicate Swift targets.
+[Intelligent UI](OpenUI/packages/libraries/intelligent-ui-swift/Package.swift)
+provides the SwiftUI implementations of components such as `Title`, `Row` and
+`Checkbox`. It defines how they look, lay out their children and respond to input.
+
+| Target | Responsibility | Used by |
+| --- | --- | --- |
+| `OpenUIIntelligentUI` | Supplies the components, functions and theme shared by widgets and the main iOS app, including `IntelligentUI.sharedLibrary`. | App and extension |
+| `OpenUIIntelligentUIApp` | Assembles the full `IntelligentUI.library` with nine additional components, including forms, text inputs, sliders and date pickers. | App only |
+
+### Linking the packages
+
+Each Swift OpenUI package defines its shared and app-only targets together.
+DynamicWidgetKit's [root manifest](Package.swift) builds those same sources
+directly so the app and extension use one copy of OpenUI.
+For live content, add `OpenUIApp` or `OpenUIIntelligentUIApp` from **this
+package** to your app target. The latter re-exports the former. Adding a
+second OpenUI package to the same graph creates duplicate Swift targets.
+
+### From download to Home Screen
+
+1. **Install.** Console or the app asks `WidgetCatalog` for compatible revisions
+   and verifies the bundle's SHA-256 digest. `WidgetHost` checks the layout,
+   script functions and permissions, then installs the revision and migrates
+   compatible saved state.
+2. **Prepare the first frame.** The demo's [timeline provider](Examples/WidgetDemo/Widgets/Display.swift)
+   refreshes data if due. `DynamicWidget` supplies saved values, family and entry
+   time. `DynamicWidgetView` uses OpenUI to draw the complete snapshot synchronously,
+   with text selection disabled so WidgetKit can archive the labels.
+3. **Handle a tap.** OpenUI supplies the element address and press. The kit adds
+   the document ID, revision, family, entry time and state digest. The extension
+   sends this request through an App Intent. An in-app preview can call the same
+   host directly.
+4. **Save and reload.** Core finds the control again in the latest state.
+   Counter increments with `@Set`, Travel writes a bound checkbox, and Subway
+   calls JavaScript to fetch arrivals using the host's location capability.
+   The host saves the result and requests a timeline reload. See [Actions](#actions)
+   for how repeated taps and stale list positions are handled.
 
 ## Vendored OpenUI
 
@@ -353,11 +403,11 @@ root = Widget([
 
 ### How the language relates to OpenUI
 
-The kit uses 19 components from OpenUI's widget library with their upstream
-positional signatures, plus four widget components (`Widget`, `Time`,
-`Progress` and `Layers`). It draws a synchronously prepared OpenUI snapshot
-for the entry's family and state. A widget needs a complete first frame
-because WidgetKit archives the view before asynchronous work can run.
+[KitLibrary](Sources/DynamicWidgetKit/KitLibrary.swift) selects 19 components
+from Intelligent UI's shared groups with their upstream positional signatures.
+It adds `Widget`, `Time`, `Progress`, `Layers` and the `@Execute` action. Core
+uses the same library's generated spec and function implementations for
+validation and press handling that SwiftUI uses to render the layout.
 
 OpenUILang built-ins such as `@Each`, `@Filter` and `@Ceil` are available
 alongside Intelligent UI's functions except `@Now`, `@Today`, `@Random`,
