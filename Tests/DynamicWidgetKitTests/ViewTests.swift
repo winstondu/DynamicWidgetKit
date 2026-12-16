@@ -68,6 +68,17 @@ struct ViewTests {
         return renderer.cgImage
     }
 
+    @Test func progressKeepsAnInvertibleScaleAtZero() {
+        let empty = KitProgress(value: 0).fillScale
+        #expect(empty > 0)
+        // Even the widest test family at 3x should look empty.
+        #expect(empty * 364 * 3 < 0.01)
+        #expect(KitProgress(value: -1).fillScale == empty)
+        #expect(KitProgress(value: 1.0 / 3).fillScale == 1.0 / 3)
+        #expect(KitProgress(value: 1).fillScale == 1)
+        #expect(KitProgress(value: 1.5).fillScale == 1)
+    }
+
     @Test func everyComponentRendersInEveryFamily() {
         for layout in Self.layouts {
             let widget = Self.widget(layout)
