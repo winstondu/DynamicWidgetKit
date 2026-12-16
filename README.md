@@ -26,7 +26,7 @@ Travel, and refresh live NYC Subway arrivals. Select a preview to play the MP4.
 [<img src="https://assets.winstondu.com/readme-assets/dynamicwidgetkit/6b99235/console.gif" width="400" alt="Console pages through Travel, NYC Subway and Counter, then returns to the first page">](https://assets.winstondu.com/readme-assets/dynamicwidgetkit/6b99235/console.mp4)
 [<img src="https://assets.winstondu.com/readme-assets/dynamicwidgetkit/6b99235/counter.gif" width="400" alt="Counter rolls from zero to one to two, then resets to zero">](https://assets.winstondu.com/readme-assets/dynamicwidgetkit/6b99235/counter.mp4)
 
-[<img src="https://assets.winstondu.com/readme-assets/dynamicwidgetkit/6b99235/travel.gif" width="400" alt="Travel checks off Passport, Charger and Wallet, unchecks Wallet, then clears the list">](https://assets.winstondu.com/readme-assets/dynamicwidgetkit/6b99235/travel.mp4)
+[<img src="https://assets.winstondu.com/readme-assets/dynamicwidgetkit/1289ea4/travel.gif" width="400" alt="Travel’s progress bar fills as Passport and Charger are checked, then shrinks to zero on Clear list">](https://assets.winstondu.com/readme-assets/dynamicwidgetkit/1289ea4/travel.mp4)
 [<img src="https://assets.winstondu.com/readme-assets/dynamicwidgetkit/6b99235/subway.gif" width="400" alt="Refreshing NYC Subway updates A train arrivals toward Euclid Av while Manhattan arrivals stay in place">](https://assets.winstondu.com/readme-assets/dynamicwidgetkit/6b99235/subway.mp4)
 
 Recorded on the iOS 26.5 simulator Home Screen with medium WidgetDemo widgets and kit version 5.
