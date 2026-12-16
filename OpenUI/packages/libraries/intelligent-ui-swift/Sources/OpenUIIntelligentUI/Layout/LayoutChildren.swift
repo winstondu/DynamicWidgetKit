@@ -282,17 +282,31 @@ extension EnvironmentValues {
     @Entry var insideCard = false
     /// Set by Carousel on its track: its descendants report their bounds to it.
     @Entry var insideCarousel = false
+    /// WidgetKit does not animate content inside a compositing group between timeline entries.
+    @Entry package var intelligentContainerCompositingEnabled = true
 }
 
 extension View {
     /// Apply after sizing the container, before adding any outer chrome.
     func clipContainer<S: Shape>(to bounds: S = Rectangle()) -> some View {
-        clipShape(bounds).compositingGroup()
+        clipShape(bounds).modifier(ContainerCompositing())
     }
 
     /// `clipContainer` for a control: the whole clipped shape takes presses.
     package func clipControl<S: Shape>(to bounds: S = Rectangle()) -> some View {
-        clipShape(bounds).contentShape(.interaction, bounds).compositingGroup()
+        clipShape(bounds).contentShape(.interaction, bounds).modifier(ContainerCompositing())
+    }
+}
+
+private struct ContainerCompositing: ViewModifier {
+    @Environment(\.intelligentContainerCompositingEnabled) private var compositingEnabled
+
+    func body(content: Content) -> some View {
+        if compositingEnabled {
+            content.compositingGroup()
+        } else {
+            content
+        }
     }
 }
 

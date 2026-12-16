@@ -63,6 +63,7 @@ public struct DynamicWidgetView: View {
             if let snapshot = try? snapshot(state), snapshot.hasRoot {
                 OpenUISnapshotView(snapshot)
                     .environment(\.intelligentTextSelectionEnabled, false)
+                    .environment(\.intelligentContainerCompositingEnabled, false)
                     // Animate changed text between entries, such as a counter's value.
                     .contentTransition(.numericText())
                     .openUIPressDelivery(delivery)

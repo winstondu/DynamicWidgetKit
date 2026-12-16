@@ -6,7 +6,7 @@ packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/IntelligentU
 packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/IntelligentUILibrary.swift	Register the nine live components in the full app library (upstream IntelligentUI.swift:52–72).
 packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/IntelligentUIShared.swift	Register components and groups shared by widgets and the main iOS app.
 packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Layout/FlexLayout.swift	Expose layoutPoints with package access for component sizing.
-packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Layout/LayoutChildren.swift	Recognize Celebration by name and expose layout children, clipping and typography with package access.
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Layout/LayoutChildren.swift	Recognize Celebration by name, expose layout children, clipping and typography with package access, and let widgets disable container compositing so WidgetKit animates updates.
 packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Layout/LayoutPanel.swift	Expose panel construction for app Form with package access.
 packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Layout/Popover.swift	Use shared names for interactive app controls and expose popover styling with package access.
 packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Layout/ScrollStart.swift	Expose the scroll view to app controls with package access.
