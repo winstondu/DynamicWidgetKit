@@ -1833,9 +1833,27 @@ index 0000000..e035600
 +    public func stringProp(_ name: String) -> String? { node.element.props[name]?.stringValue }
 +}
 diff --git a/packages/swift-lang/Sources/OpenUI/API/OpenUIComponentContext.swift b/packages/swift-lang/Sources/OpenUI/API/OpenUIComponentContext.swift
-index 5feaf27..d83765b 100644
+index 5feaf27..2717c1e 100644
 --- a/packages/swift-lang/Sources/OpenUI/API/OpenUIComponentContext.swift
 +++ b/packages/swift-lang/Sources/OpenUI/API/OpenUIComponentContext.swift
+@@ -116,7 +116,7 @@ public enum OpenUIEntry {
+     @MainActor
+     static func keyed(_ entries: [OpenUIEntry]) -> [(key: Int, entry: OpenUIEntry)] {
+         entries.enumerated().map { i, entry in
+-            if case .child(let c) = entry { return (c.node.id, entry) }
++            if case .child(let c) = entry { return (c.node.key, entry) }
+             return (-(i + 1), entry)
+         }
+     }
+@@ -157,7 +157,7 @@ public struct OpenUIChild: View {
+ 
+     /// Keyed by the node, so a different node in the same place is a different view (mount/unmount).
+     public var body: some View {
+-        if let session { NodeHost(node: node, session: session).id(node.id) }
++        if let session { NodeHost(node: node, session: session).id(node.key) }
+     }
+ }
+ 
 @@ -167,12 +167,15 @@ public struct OpenUIPress {
      /// The visible label (a button's label, a list row's title).
      public let label: String
@@ -2121,6 +2139,19 @@ index ca02eec..da7ce95 100644
 -extension EnvironmentValues {
 -    @Entry var openUISetupTypedActions = OpenUISetupTypedActions()
 -}
+diff --git a/packages/swift-lang/Sources/OpenUI/API/Typed/TypedComponent.swift b/packages/swift-lang/Sources/OpenUI/API/Typed/TypedComponent.swift
+index 7934805..16a7a4a 100644
+--- a/packages/swift-lang/Sources/OpenUI/API/Typed/TypedComponent.swift
++++ b/packages/swift-lang/Sources/OpenUI/API/Typed/TypedComponent.swift
+@@ -164,7 +164,7 @@ public struct _OpenUIComponentBody<Content: View>: View {
+ 
+     public var body: some View {
+         if let owner, owner.node.kind == .view, hosted != ObjectIdentifier(owner.node) {
+-            NodeHost(node: owner.node, session: owner.session).id(owner.node.id)
++            NodeHost(node: owner.node, session: owner.session).id(owner.node.key)
+         } else {
+             let trigger = drawn()
+             content()
 diff --git a/packages/swift-lang/Sources/OpenUI/API/Typed/TypedField.swift b/packages/swift-lang/Sources/OpenUI/API/Typed/TypedField.swift
 index 7ac5ae1..970a719 100644
 --- a/packages/swift-lang/Sources/OpenUI/API/Typed/TypedField.swift
@@ -2334,6 +2365,57 @@ index 0000000..c7e9012
 +        address.steps.reduce(root) { $0?.children[ChildKey($1)] }
 +    }
 +}
+diff --git a/packages/swift-lang/Sources/OpenUI/Runtime/Node.swift b/packages/swift-lang/Sources/OpenUI/Runtime/Node.swift
+index b320196..1c6e429 100644
+--- a/packages/swift-lang/Sources/OpenUI/Runtime/Node.swift
++++ b/packages/swift-lang/Sources/OpenUI/Runtime/Node.swift
+@@ -18,6 +18,10 @@ final class Node {
+ 
+     /// Unique for the life of the process (an observer's record key).
+     @ObservationIgnored let id: Int
++    /// Unique within its tree, in creation order: the node's SwiftUI identity. The same program built
++    /// again in a new tree (a widget's next snapshot) gets the same keys, so SwiftUI keeps its views
++    /// and can animate what changed.
++    @ObservationIgnored let key: Int
+     @ObservationIgnored let typeName: String
+     @ObservationIgnored let kind: NodeKind
+     @ObservationIgnored let definition: OpenUIComponentDefinition?
+@@ -41,9 +45,9 @@ final class Node {
+     /// The session's state, to resolve bindings for observers (untracked reads).
+     @ObservationIgnored let state: StateStore
+ 
+-    init(id: Int, typeName: String, kind: NodeKind, definition: OpenUIComponentDefinition?, element: OpenUIElement,
++    init(id: Int, key: Int, typeName: String, kind: NodeKind, definition: OpenUIComponentDefinition?, element: OpenUIElement,
+          content: NodeContent, state: StateStore) {
+-        self.id = id; self.typeName = typeName; self.kind = kind; self.definition = definition
++        self.id = id; self.key = key; self.typeName = typeName; self.kind = kind; self.definition = definition
+         self.element = element; self.content = content; self.state = state
+     }
+ 
+diff --git a/packages/swift-lang/Sources/OpenUI/Runtime/NodeTree.swift b/packages/swift-lang/Sources/OpenUI/Runtime/NodeTree.swift
+index eac8851..3a8f3a3 100644
+--- a/packages/swift-lang/Sources/OpenUI/Runtime/NodeTree.swift
++++ b/packages/swift-lang/Sources/OpenUI/Runtime/NodeTree.swift
+@@ -10,6 +10,7 @@ final class NodeTree {
+     private let state: StateStore
+     /// Node ids are unique across sessions (observers key records by them).
+     private static var nextId = 0
++    private var nextKey = 0
+ 
+     init(library: OpenUILibrary.Storage, state: StateStore) { self.library = library; self.state = state }
+ 
+@@ -214,9 +215,10 @@ final class NodeTree {
+ 
+     private func makeNode(_ element: OpenUIElement) -> Node {
+         Self.nextId += 1
++        nextKey += 1
+         let definition = library.components[element.typeName]
+         let kind: NodeKind = definition != nil && definition?.view == nil ? .part : .view
+-        return Node(id: Self.nextId, typeName: element.typeName, kind: kind, definition: definition, element: element,
++        return Node(id: Self.nextId, key: nextKey, typeName: element.typeName, kind: kind, definition: definition, element: element,
+                     content: NodeContent(names: [], props: []), state: state)
+     }
+ }
 diff --git a/packages/swift-lang/Sources/OpenUI/Runtime/Session+Refresh.swift b/packages/swift-lang/Sources/OpenUI/Runtime/Session+Refresh.swift
 index 757a0be..a69e475 100644
 --- a/packages/swift-lang/Sources/OpenUI/Runtime/Session+Refresh.swift
@@ -2386,7 +2468,7 @@ index 0d11437..a931a2a 100644
              observer.didRender(OpenUIRenderedNode(info: OpenUINodeInfo(node), presses: collector.presses))
          }
 diff --git a/packages/swift-lang/Sources/OpenUI/Views/SessionView.swift b/packages/swift-lang/Sources/OpenUI/Views/SessionView.swift
-index d7b2297..eee9f74 100644
+index d7b2297..f5f979f 100644
 --- a/packages/swift-lang/Sources/OpenUI/Views/SessionView.swift
 +++ b/packages/swift-lang/Sources/OpenUI/Views/SessionView.swift
 @@ -4,12 +4,17 @@
@@ -2409,7 +2491,7 @@ index d7b2297..eee9f74 100644
          // The query is read here, so the slots are drawn again when it changes.
          let scope = OpenUIViewScope(query: session.query, session: session)
          slots(scope)
-@@ -65,19 +70,29 @@ public struct OpenUIContent: View {
+@@ -65,19 +70,27 @@ public struct OpenUIContent: View {
  
      public var body: some View {
          if let root = session.root {
@@ -2425,9 +2507,7 @@ index d7b2297..eee9f74 100644
 -                .allowsHitTesting(!failed)
 -                .accessibilityHidden(failed)
 +            if !session.isActive {
-+                // Each snapshot is a new tree with new node ids. Keying by type lets SwiftUI and
-+                // WidgetKit match consecutive snapshots and animate what changed between them.
-+                NodeHost(node: root, session: session).id(root.typeName)
++                NodeHost(node: root, session: session).id(root.key)
 +            } else {
 +                live(root)
 +            }
@@ -2437,7 +2517,7 @@ index d7b2297..eee9f74 100644
 +    private func live(_ root: Node) -> some View {
 +        let query = session.query
 +        let failed = !query.errors.isEmpty
-+        return NodeHost(node: root, session: session).id(root.id)
++        return NodeHost(node: root, session: session).id(root.key)
 +            .opacity(query.isLoading ? 0.6 : 1)
 +            .accessibilityAddTraits(query.isLoading ? .updatesFrequently : [])
 +            // react-lang `hidden` while a query has failed: still mounted, takes no space, not drawn.
@@ -2450,6 +2530,15 @@ index d7b2297..eee9f74 100644
  }
  
  /// The message dimmed under a spinner while a query loads (react-lang `Renderer.DefaultContent`).
+@@ -89,7 +102,7 @@ public struct OpenUIDefaultContent: View {
+         // Always a view (an empty one has no lifecycle, so its onChange would never fire).
+         ZStack(alignment: .topLeading) {
+             if let root = session.root {
+-                NodeHost(node: root, session: session).id(root.id)
++                NodeHost(node: root, session: session).id(root.key)
+             } else {
+                 Color.clear.frame(width: 0, height: 0)
+             }
 diff --git b/packages/swift-lang/Sources/OpenUILang/ElementAddress.swift b/packages/swift-lang/Sources/OpenUILang/ElementAddress.swift
 new file mode 100644
 index 0000000..ad22d6e
@@ -3040,13 +3129,13 @@ index ff25f19..e76b55b 100644
  
 diff --git b/packages/swift-lang/Tests/OpenUITests/SnapshotIdentityTests.swift b/packages/swift-lang/Tests/OpenUITests/SnapshotIdentityTests.swift
 new file mode 100644
-index 0000000..d2b8540
+index 0000000..af4d1da
 --- /dev/null
 +++ b/packages/swift-lang/Tests/OpenUITests/SnapshotIdentityTests.swift
 @@ -0,0 +1,73 @@
 +// Consecutive snapshots drawn in one place keep their views, as a widget's timeline entries do:
-+// each snapshot is a new tree with new node ids, and SwiftUI (WidgetKit too) animates a change
-+// only between views it matches.
++// each snapshot is a new tree, and SwiftUI animates a change (a counter's numeric text) only
++// between views it matches.
 +#if os(macOS)
 +import AppKit
 +@testable import OpenUI
@@ -3074,7 +3163,7 @@ index 0000000..d2b8540
 +    var text: String
 +    var body: some View {
 +        let _ = SI.drawn.append(text)
-+        Text(text)
++        Text(text).onAppear { SI.appeared += 1 }
 +    }
 +}
 +
@@ -3106,13 +3195,13 @@ index 0000000..d2b8540
 +        window.isReleasedWhenClosed = false
 +        window.contentView = NSHostingView(rootView: Host(model: model))
 +        window.orderFront(nil)
-+        settle(until: { SI.drawn.last == "1" && SI.appeared == 1 })
-+        XCTAssertEqual(SI.appeared, 1)
++        settle(until: { SI.drawn.last == "1" && SI.appeared == 2 })
++        XCTAssertEqual(SI.appeared, 2)
 +        model.snapshot = snapshot(2)
 +        settle(until: { SI.drawn.last == "2" })
 +        settle(until: { false }, timeout: 0.3)
 +        XCTAssertEqual(SI.drawn.last, "2")
-+        XCTAssertEqual(SI.appeared, 1, "the root view was replaced, so its change cannot animate")
++        XCTAssertEqual(SI.appeared, 2, "a view was replaced, so its change cannot animate")
 +        window.close()
 +    }
 +}

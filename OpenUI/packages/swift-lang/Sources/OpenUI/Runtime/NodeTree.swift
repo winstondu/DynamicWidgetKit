@@ -10,6 +10,7 @@ final class NodeTree {
     private let state: StateStore
     /// Node ids are unique across sessions (observers key records by them).
     private static var nextId = 0
+    private var nextKey = 0
 
     init(library: OpenUILibrary.Storage, state: StateStore) { self.library = library; self.state = state }
 
@@ -214,9 +215,10 @@ final class NodeTree {
 
     private func makeNode(_ element: OpenUIElement) -> Node {
         Self.nextId += 1
+        nextKey += 1
         let definition = library.components[element.typeName]
         let kind: NodeKind = definition != nil && definition?.view == nil ? .part : .view
-        return Node(id: Self.nextId, typeName: element.typeName, kind: kind, definition: definition, element: element,
+        return Node(id: Self.nextId, key: nextKey, typeName: element.typeName, kind: kind, definition: definition, element: element,
                     content: NodeContent(names: [], props: []), state: state)
     }
 }

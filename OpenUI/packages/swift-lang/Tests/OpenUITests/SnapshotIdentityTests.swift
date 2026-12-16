@@ -1,6 +1,6 @@
 // Consecutive snapshots drawn in one place keep their views, as a widget's timeline entries do:
-// each snapshot is a new tree with new node ids, and SwiftUI (WidgetKit too) animates a change
-// only between views it matches.
+// each snapshot is a new tree, and SwiftUI animates a change (a counter's numeric text) only
+// between views it matches.
 #if os(macOS)
 import AppKit
 @testable import OpenUI
@@ -28,7 +28,7 @@ struct SIValue: View {
     var text: String
     var body: some View {
         let _ = SI.drawn.append(text)
-        Text(text)
+        Text(text).onAppear { SI.appeared += 1 }
     }
 }
 
@@ -60,13 +60,13 @@ final class SnapshotIdentityTests: XCTestCase {
         window.isReleasedWhenClosed = false
         window.contentView = NSHostingView(rootView: Host(model: model))
         window.orderFront(nil)
-        settle(until: { SI.drawn.last == "1" && SI.appeared == 1 })
-        XCTAssertEqual(SI.appeared, 1)
+        settle(until: { SI.drawn.last == "1" && SI.appeared == 2 })
+        XCTAssertEqual(SI.appeared, 2)
         model.snapshot = snapshot(2)
         settle(until: { SI.drawn.last == "2" })
         settle(until: { false }, timeout: 0.3)
         XCTAssertEqual(SI.drawn.last, "2")
-        XCTAssertEqual(SI.appeared, 1, "the root view was replaced, so its change cannot animate")
+        XCTAssertEqual(SI.appeared, 2, "a view was replaced, so its change cannot animate")
         window.close()
     }
 }
