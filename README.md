@@ -23,13 +23,13 @@ the demo app live outside it.
 Browse the catalog in Console, increment and reset Counter, check off items in
 Travel, and refresh live NYC Subway arrivals. Select a preview to play the MP4.
 
-[<img src="https://assets.winstondu.com/readme-assets/dynamicwidgetkit/d2db4c3/console.gif" width="400" alt="Console pages through Travel, NYC Subway and Counter, then returns to the first page">](https://assets.winstondu.com/readme-assets/dynamicwidgetkit/d2db4c3/console.mp4)
-[<img src="https://assets.winstondu.com/readme-assets/dynamicwidgetkit/d2db4c3/counter.gif" width="400" alt="Counter goes from zero to one to two, then resets to zero">](https://assets.winstondu.com/readme-assets/dynamicwidgetkit/d2db4c3/counter.mp4)
+[<img src="https://assets.winstondu.com/readme-assets/dynamicwidgetkit/6b99235/console.gif" width="400" alt="Console pages through Travel, NYC Subway and Counter, then returns to the first page">](https://assets.winstondu.com/readme-assets/dynamicwidgetkit/6b99235/console.mp4)
+[<img src="https://assets.winstondu.com/readme-assets/dynamicwidgetkit/6b99235/counter.gif" width="400" alt="Counter rolls from zero to one to two, then resets to zero">](https://assets.winstondu.com/readme-assets/dynamicwidgetkit/6b99235/counter.mp4)
 
-[<img src="https://assets.winstondu.com/readme-assets/dynamicwidgetkit/d2db4c3/travel.gif" width="400" alt="Checking Passport and Charger fills the progress bar to two of three, then Clear list resets it">](https://assets.winstondu.com/readme-assets/dynamicwidgetkit/d2db4c3/travel.mp4)
-[<img src="https://assets.winstondu.com/readme-assets/dynamicwidgetkit/d2db4c3/subway.gif" width="400" alt="Live C train arrival times update at Kingston-Throop Avs in Brooklyn">](https://assets.winstondu.com/readme-assets/dynamicwidgetkit/d2db4c3/subway.mp4)
+[<img src="https://assets.winstondu.com/readme-assets/dynamicwidgetkit/6b99235/travel.gif" width="400" alt="Travel checks off Passport, Charger and Wallet, unchecks Wallet, then clears the list">](https://assets.winstondu.com/readme-assets/dynamicwidgetkit/6b99235/travel.mp4)
+[<img src="https://assets.winstondu.com/readme-assets/dynamicwidgetkit/6b99235/subway.gif" width="400" alt="Refreshing NYC Subway updates A train arrivals toward Euclid Av while Manhattan arrivals stay in place">](https://assets.winstondu.com/readme-assets/dynamicwidgetkit/6b99235/subway.mp4)
 
-Recorded with WidgetDemo and kit version 5 on the iOS 26.5 simulator.
+Recorded on the iOS 26.5 simulator Home Screen with medium WidgetDemo widgets and kit version 5.
 Use these recordings as a visual reference for the [WidgetDemo regression checks](#widgetdemo-regression-checks).
 
 ## Try the demo
