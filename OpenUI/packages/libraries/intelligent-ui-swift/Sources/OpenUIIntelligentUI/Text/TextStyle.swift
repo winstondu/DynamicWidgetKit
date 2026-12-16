@@ -195,6 +195,14 @@ struct ExactText: Hashable {
 
 extension ExactText {
     init(_ text: String) { self.init(text: text) }
+
+    /// The bytes of a text that is not precomposed, nil for one that is. Two equivalent
+    /// spellings differ in bytes only when one of them is not precomposed, so this differs
+    /// between them while precomposed texts (a changing number) share one identity.
+    init?(respelling text: String) {
+        guard !text.utf8.elementsEqual(text.precomposedStringWithCanonicalMapping.utf8) else { return nil }
+        self.init(text: text)
+    }
 }
 
 /// How a run of words draws: its metrics and colour, the marks the whole
@@ -250,15 +258,16 @@ package struct StyledWords: View {
     /// Collapse whitespace as CSS does; `true` keeps line breaks
     /// (`white-space: pre-line`); nil draws the words as they are.
     var preserveLines: Bool? = false
-    /// The words' exact bytes, so SwiftUI sees an equivalent respelling as a change.
-    private let exact: ExactText
+    /// The words' exact bytes when they are not precomposed, so SwiftUI sees an equivalent
+    /// respelling as a change.
+    private let spelling: ExactText?
     @Environment(\.intelligentTheme) private var theme
 
     package init(_ words: AttributedString, style: WordStyle, preserveLines: Bool? = false) {
         self.words = words
         self.style = style
         self.preserveLines = preserveLines
-        exact = ExactText(text: String(words.characters))
+        spelling = ExactText(respelling: String(words.characters))
     }
 
     init(words: AttributedString, metrics: TextMetrics, color: ThemeColor, strong: CGFloat = 640) {
@@ -272,9 +281,10 @@ package struct StyledWords: View {
             .tint(style.color.color)
             .textLineHeight(style.metrics.height, font: style.baseFont)
             .selectableOnceComplete()
-            // Recreate the native text view when the drawn bytes change, even to an
-            // equivalent spelling that AttributedString equality treats as unchanged.
-            .id(exact)
+            // Recreate the native text view when the drawn bytes change to an equivalent
+            // spelling that AttributedString equality treats as unchanged. Other changes keep
+            // the view, so a content transition can animate them.
+            .id(spelling)
             .frame(height: isEmpty ? 0 : nil)
     }
 

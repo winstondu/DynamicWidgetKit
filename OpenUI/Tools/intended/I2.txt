@@ -14,7 +14,7 @@ packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Media/Lucide
 packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/OpenUIIntelligentUIAppExports.swift	Re-export the shared library and app engine from the app module.
 packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Play/Celebration/CelebrationHost.swift	Expose the celebration clock, activity and lifetime to Celebration with package access.
 packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Text/InlineText.swift	Expose inline parsing to Flashcard with package access.
-packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Text/TextStyle.swift	Share text styling with Flashcard, measure extension line height with Core Text and let widgets disable text selection.
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Text/TextStyle.swift	Share text styling with Flashcard, measure extension line height with Core Text and let widgets disable text selection and keep text identity unless the words are respelled, so content transitions animate.
 packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Theme/ForegroundStyle.swift	Expose intelligent foreground styling to the kit with package access.
 packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Theme/OnColor.swift	Expose contrasting ink selection to the kit with package access.
 packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Theme/ReduceMotion.swift	Expose the resolved Reduce Motion value to app components with package access.
@@ -36,3 +36,4 @@ packages/libraries/intelligent-ui-swift/Tests/OpenUIIntelligentUITests/TextDrawi
 packages/libraries/intelligent-ui-swift/Tests/OpenUIIntelligentUITests/TimerDrawingTests.swift	Import app internals for TimerCountdown.
 Tools/intended/I2.txt	Record I2 changes
 packages/libraries/intelligent-ui-swift/Tests/OpenUIIntelligentUITests/CodeDrawingTests.swift	Account for outward pixel rounding of the selectable text field.
+packages/libraries/intelligent-ui-swift/Tests/OpenUIIntelligentUITests/TextIdentityTests.swift	Check that only a respelling changes drawn text identity.

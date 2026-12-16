@@ -92,7 +92,7 @@ Image rendering alone can miss platform views that WidgetKit cannot archive.
 
 | Program | Action and expected result |
 | --- | --- |
-| Counter | Reset to zero, tap **Add one** twice quickly and verify 2. Reset again and verify 0. Repeat using the small icon buttons and the larger labeled buttons. |
+| Counter | Reset to zero, tap **Add one** twice quickly and verify 2. Reset again and verify 0. Repeat using the small icon buttons and the larger labeled buttons. Each change must animate the digits in place with a numeric text transition, not replace the value without animation. |
 | Travel | Check Passport and Charger. Both labels strike through, the count reads **2 of 3 packed**, and the progress bar fills two thirds. Toggle Wallet on and off. **Clear list** clears all three checks and returns the count and bar to zero. |
 | NYC Subway | Grant location access and simulate Brooklyn at `40.6782, -73.9442`. Tap **Refresh**. Check the station, route badges and ETAs. Medium and large show destinations by direction and a relative update time. The station and refresh button must remain visible as that label grows. Refresh again and verify the age resets. |
 

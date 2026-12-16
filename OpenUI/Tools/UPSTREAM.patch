@@ -1100,7 +1100,7 @@ index c474855..bf92978 100644
          let key = text as NSString
          if let hit = parsed.object(forKey: key) { return hit.value }
 diff --git a/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Text/TextStyle.swift b/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Text/TextStyle.swift
-index d313ac2..e21c1a1 100644
+index d313ac2..c993154 100644
 --- a/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Text/TextStyle.swift
 +++ b/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Text/TextStyle.swift
 @@ -13,14 +13,14 @@ import AppKit
@@ -1137,7 +1137,20 @@ index d313ac2..e21c1a1 100644
          #else
          let height = NSHostingView(rootView: SwiftUI.Text(verbatim: "A").font(Font(font)).fixedSize()).fittingSize.height
          #endif
-@@ -194,7 +200,7 @@ extension ExactText {
+@@ -189,12 +195,20 @@ struct ExactText: Hashable {
+ 
+ extension ExactText {
+     init(_ text: String) { self.init(text: text) }
++
++    /// The bytes of a text that is not precomposed, nil for one that is. Two equivalent
++    /// spellings differ in bytes only when one of them is not precomposed, so this differs
++    /// between them while precomposed texts (a changing number) share one identity.
++    init?(respelling text: String) {
++        guard !text.utf8.elementsEqual(text.precomposedStringWithCanonicalMapping.utf8) else { return nil }
++        self.init(text: text)
++    }
+ }
+ 
  /// How a run of words draws: its metrics and colour, the marks the whole
  /// text has (italic, line-through, tabular figures), and the weight its
  /// `**strong**` runs take (upstream's `--_openui-intelligent-strong-weight`).
@@ -1146,7 +1159,7 @@ index d313ac2..e21c1a1 100644
      var metrics: TextMetrics
      var color: ThemeColor
      var italic = false
-@@ -222,14 +228,23 @@ struct WordStyle: Equatable, Sendable {
+@@ -222,44 +236,55 @@ struct WordStyle: Equatable, Sendable {
      }
  }
  
@@ -1171,8 +1184,13 @@ index d313ac2..e21c1a1 100644
      let words: AttributedString
      var style: WordStyle
      /// Collapse whitespace as CSS does; `true` keeps line breaks
-@@ -239,7 +254,7 @@ struct StyledWords: View {
-     private let exact: ExactText
+     /// (`white-space: pre-line`); nil draws the words as they are.
+     var preserveLines: Bool? = false
+-    /// The words' exact bytes, so SwiftUI sees an equivalent respelling as a change.
+-    private let exact: ExactText
++    /// The words' exact bytes when they are not precomposed, so SwiftUI sees an equivalent
++    /// respelling as a change.
++    private let spelling: ExactText?
      @Environment(\.intelligentTheme) private var theme
  
 -    init(_ words: AttributedString, style: WordStyle, preserveLines: Bool? = false) {
@@ -1180,7 +1198,11 @@ index d313ac2..e21c1a1 100644
          self.words = words
          self.style = style
          self.preserveLines = preserveLines
-@@ -250,7 +265,7 @@ struct StyledWords: View {
+-        exact = ExactText(text: String(words.characters))
++        spelling = ExactText(respelling: String(words.characters))
+     }
+ 
+     init(words: AttributedString, metrics: TextMetrics, color: ThemeColor, strong: CGFloat = 640) {
          self.init(words, style: WordStyle(metrics: metrics, color: color, strong: strong))
      }
  
@@ -1189,7 +1211,20 @@ index d313ac2..e21c1a1 100644
          let (text, isEmpty) = rendered(theme: theme)
          text
              .foregroundStyle(style.color.color)
-@@ -284,9 +299,10 @@ struct StyledWords: View {
+             .tint(style.color.color)
+             .textLineHeight(style.metrics.height, font: style.baseFont)
+             .selectableOnceComplete()
+-            // Recreate the native text view when the drawn bytes change, even to an
+-            // equivalent spelling that AttributedString equality treats as unchanged.
+-            .id(exact)
++            // Recreate the native text view when the drawn bytes change to an equivalent
++            // spelling that AttributedString equality treats as unchanged. Other changes keep
++            // the view, so a content transition can animate them.
++            .id(spelling)
+             .frame(height: isEmpty ? 0 : nil)
+     }
+ 
+@@ -284,9 +309,10 @@ struct StyledWords: View {
  /// cost; while the answer streams the text is plain, and it becomes selectable when it ends.
  struct SelectableOnceComplete: ViewModifier {
      @Environment(\.openUIIsStreaming) private var isStreaming
@@ -1690,6 +1725,33 @@ index 97b4b77..a713523 100644
      }
  
      func testTimelinePaintsTheConnectorOnlyBetweenRows() throws {
+diff --git b/packages/libraries/intelligent-ui-swift/Tests/OpenUIIntelligentUITests/TextIdentityTests.swift b/packages/libraries/intelligent-ui-swift/Tests/OpenUIIntelligentUITests/TextIdentityTests.swift
+new file mode 100644
+index 0000000..2eaf2cd
+--- /dev/null
++++ b/packages/libraries/intelligent-ui-swift/Tests/OpenUIIntelligentUITests/TextIdentityTests.swift
+@@ -0,0 +1,21 @@
++// Drawn text keeps its view when its words change, so a content transition (a widget's
++// numeric text) can animate the change. Only a respelling that String equality calls
++// unchanged makes a new view.
++import XCTest
++@testable import OpenUIIntelligentUI
++
++final class TextIdentityTests: XCTestCase {
++    func testChangedPrecomposedWordsKeepTheirIdentity() {
++        XCTAssertNil(ExactText(respelling: "1"))
++        XCTAssertNil(ExactText(respelling: "2"))
++        XCTAssertNil(ExactText(respelling: "caf\u{e9} 12"))
++    }
++
++    func testAnEquivalentRespellingChangesIdentity() {
++        let composed = "caf\u{e9}", decomposed = "cafe\u{301}"
++        XCTAssertEqual(composed, decomposed)
++        XCTAssertNotEqual(ExactText(respelling: composed), ExactText(respelling: decomposed))
++        XCTAssertNotEqual(ExactText(respelling: decomposed), ExactText(respelling: "e\u{301}cafe\u{301}"))
++        XCTAssertEqual(ExactText(respelling: decomposed), ExactText(respelling: "cafe\u{301}"))
++    }
++}
 diff --git a/packages/libraries/intelligent-ui-swift/Tests/OpenUIIntelligentUITests/TimerDrawingTests.swift b/packages/libraries/intelligent-ui-swift/Tests/OpenUIIntelligentUITests/TimerDrawingTests.swift
 index 7851c38..52aa854 100644
 --- a/packages/libraries/intelligent-ui-swift/Tests/OpenUIIntelligentUITests/TimerDrawingTests.swift
@@ -2324,7 +2386,7 @@ index 0d11437..a931a2a 100644
              observer.didRender(OpenUIRenderedNode(info: OpenUINodeInfo(node), presses: collector.presses))
          }
 diff --git a/packages/swift-lang/Sources/OpenUI/Views/SessionView.swift b/packages/swift-lang/Sources/OpenUI/Views/SessionView.swift
-index d7b2297..2d07ec0 100644
+index d7b2297..eee9f74 100644
 --- a/packages/swift-lang/Sources/OpenUI/Views/SessionView.swift
 +++ b/packages/swift-lang/Sources/OpenUI/Views/SessionView.swift
 @@ -4,12 +4,17 @@
@@ -2347,7 +2409,7 @@ index d7b2297..2d07ec0 100644
          // The query is read here, so the slots are drawn again when it changes.
          let scope = OpenUIViewScope(query: session.query, session: session)
          slots(scope)
-@@ -65,19 +70,27 @@ public struct OpenUIContent: View {
+@@ -65,19 +70,29 @@ public struct OpenUIContent: View {
  
      public var body: some View {
          if let root = session.root {
@@ -2363,7 +2425,9 @@ index d7b2297..2d07ec0 100644
 -                .allowsHitTesting(!failed)
 -                .accessibilityHidden(failed)
 +            if !session.isActive {
-+                NodeHost(node: root, session: session).id(root.id)
++                // Each snapshot is a new tree with new node ids. Keying by type lets SwiftUI and
++                // WidgetKit match consecutive snapshots and animate what changed between them.
++                NodeHost(node: root, session: session).id(root.typeName)
 +            } else {
 +                live(root)
 +            }
@@ -2974,6 +3038,85 @@ index ff25f19..e76b55b 100644
  import SwiftUI
  import XCTest
  
+diff --git b/packages/swift-lang/Tests/OpenUITests/SnapshotIdentityTests.swift b/packages/swift-lang/Tests/OpenUITests/SnapshotIdentityTests.swift
+new file mode 100644
+index 0000000..d2b8540
+--- /dev/null
++++ b/packages/swift-lang/Tests/OpenUITests/SnapshotIdentityTests.swift
+@@ -0,0 +1,73 @@
++// Consecutive snapshots drawn in one place keep their views, as a widget's timeline entries do:
++// each snapshot is a new tree with new node ids, and SwiftUI (WidgetKit too) animates a change
++// only between views it matches.
++#if os(macOS)
++import AppKit
++@testable import OpenUI
++import SwiftUI
++import XCTest
++
++@MainActor enum SI {
++    static var appeared = 0
++    static var drawn: [String] = []
++}
++
++@OpenUIName("Stack")
++@OpenUIComponent
++struct SIStack: View {
++    var children: OpenUIValue
++    var body: some View {
++        VStack { OpenUIRender(children) }
++            .onAppear { SI.appeared += 1 }
++    }
++}
++
++@OpenUIName("Value")
++@OpenUIComponent
++struct SIValue: View {
++    var text: String
++    var body: some View {
++        let _ = SI.drawn.append(text)
++        Text(text)
++    }
++}
++
++@MainActor
++final class SnapshotIdentityTests: XCTestCase {
++    static let library = OpenUILibrary(root: SIStack.self, components: [SIStack.self, SIValue.self])
++
++    final class Model: ObservableObject {
++        @Published var snapshot: OpenUISnapshot
++        init(_ snapshot: OpenUISnapshot) { self.snapshot = snapshot }
++    }
++
++    struct Host: View {
++        @ObservedObject var model: Model
++        var body: some View { OpenUISnapshotView(model.snapshot) }
++    }
++
++    func snapshot(_ count: Int) -> OpenUISnapshot {
++        OpenUISnapshot(library: Self.library, source: "$count = 0\nroot = Stack([Value(\"\" + $count)])",
++                       state: try! OpenUIState(json: "{\"$count\":\(count)}"))
++    }
++
++    func testANewSnapshotKeepsTheViewsOfTheLastOne() {
++        SI.appeared = 0
++        SI.drawn = []
++        let model = Model(snapshot(1))
++        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 200, height: 100), styleMask: [.borderless],
++                              backing: .buffered, defer: false)
++        window.isReleasedWhenClosed = false
++        window.contentView = NSHostingView(rootView: Host(model: model))
++        window.orderFront(nil)
++        settle(until: { SI.drawn.last == "1" && SI.appeared == 1 })
++        XCTAssertEqual(SI.appeared, 1)
++        model.snapshot = snapshot(2)
++        settle(until: { SI.drawn.last == "2" })
++        settle(until: { false }, timeout: 0.3)
++        XCTAssertEqual(SI.drawn.last, "2")
++        XCTAssertEqual(SI.appeared, 1, "the root view was replaced, so its change cannot animate")
++        window.close()
++    }
++}
++#endif
 diff --git b/packages/swift-lang/Tests/OpenUITests/StateUnwrapParityTests.swift b/packages/swift-lang/Tests/OpenUITests/StateUnwrapParityTests.swift
 new file mode 100644
 index 0000000..231375a

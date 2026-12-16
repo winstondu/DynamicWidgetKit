@@ -71,7 +71,9 @@ public struct OpenUIContent: View {
     public var body: some View {
         if let root = session.root {
             if !session.isActive {
-                NodeHost(node: root, session: session).id(root.id)
+                // Each snapshot is a new tree with new node ids. Keying by type lets SwiftUI and
+                // WidgetKit match consecutive snapshots and animate what changed between them.
+                NodeHost(node: root, session: session).id(root.typeName)
             } else {
                 live(root)
             }

@@ -16,7 +16,7 @@ packages/swift-lang/Sources/OpenUI/Lang/ElementAddressTypes.swift	Bridge languag
 packages/swift-lang/Sources/OpenUI/Runtime/Addresses.swift	Resolve addresses in the session tree
 packages/swift-lang/Sources/OpenUI/Runtime/Session+Refresh.swift	Bridge live engine access across engine targets
 packages/swift-lang/Sources/OpenUI/Views/NodeHost.swift	Skip live mount hooks and form and error registration for snapshots
-packages/swift-lang/Sources/OpenUI/Views/SessionView.swift	Bridge live engine access across engine targets
+packages/swift-lang/Sources/OpenUI/Views/SessionView.swift	Bridge live engine access across engine targets and key snapshot roots by type so consecutive snapshots keep their views
 packages/swift-lang/Tests/DefaultIsolationTests/ImportVisibilityTests.swift	Import live engine symbols in split tests
 packages/swift-lang/Tests/OpenUITests/ClearAndFormNameTests.swift	Import live engine symbols in split tests
 packages/swift-lang/Tests/OpenUITests/ConstantMembersTests.swift	Import live engine symbols in split tests
@@ -33,3 +33,4 @@ packages/swift-lang/Tests/OpenUITests/RenderValueTests.swift	Import live engine 
 packages/swift-lang/Tests/OpenUITests/ReviewFixTests.swift	Import live engine symbols in split tests
 packages/swift-lang/Tests/OpenUITests/SingleConstructionTests.swift	Import live engine symbols in split tests
 packages/swift-lang/Tests/OpenUITests/StateUnwrapParityTests.swift	Exercise StateStore defaults and wrapper behavior in the engine
+packages/swift-lang/Tests/OpenUITests/SnapshotIdentityTests.swift	Check that consecutive snapshots keep their views
