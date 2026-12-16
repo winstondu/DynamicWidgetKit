@@ -152,7 +152,7 @@ and Script. Link `DynamicWidgetKitIntents` only in the extension.
 
 ### OpenUI Swift engine package
 
-The [engine](OpenUI/packages/swift-lang/Package.swift) defines how to read a
+The [engine](https://github.com/winstondu/openui/blob/winston/widgetkit-simplify/packages/swift-lang/Package.swift) defines how to read a
 layout, evaluate it against state, and render it with a component library.
 It also defines how to describe a tap so another process can handle it.
 
@@ -165,7 +165,7 @@ It also defines how to describe a tap so another process can handle it.
 
 ### Intelligent UI Swift package
 
-[Intelligent UI](OpenUI/packages/libraries/intelligent-ui-swift/Package.swift)
+[Intelligent UI](https://github.com/winstondu/openui/blob/winston/widgetkit-simplify/packages/libraries/intelligent-ui-swift/Package.swift)
 provides the SwiftUI implementations of components such as `Title`, `Row` and
 `Checkbox`. It defines how they look, lay out their children and respond to input.
 
@@ -176,12 +176,11 @@ provides the SwiftUI implementations of components such as `Title`, `Row` and
 
 ### Linking the packages
 
-Each Swift OpenUI package defines its shared and app-only targets together.
-DynamicWidgetKit's [root manifest](Package.swift) builds those same sources
-directly so the app and extension use one copy of OpenUI.
-For live content, add `OpenUIApp` or `OpenUIIntelligentUIApp` from **this
-package** to your app target. The latter re-exports the former. Adding a
-second OpenUI package to the same graph creates duplicate Swift targets.
+DynamicWidgetKit's [root manifest](Package.swift) depends on OpenUI from the
+`winston/widgetkit-simplify` branch of [winstondu/openui](https://github.com/winstondu/openui/tree/winston/widgetkit-simplify).
+For live content, add `OpenUIApp` or `OpenUIIntelligentUIApp` from that package
+to your app target. The latter re-exports the former. SwiftPM resolves one copy
+of OpenUI for the app and the kit.
 
 ### From download to Home Screen
 
@@ -203,21 +202,12 @@ second OpenUI package to the same graph creates duplicate Swift targets.
    The host saves the result and requests a timeline reload. See [Actions](#actions)
    for how repeated taps and stale list positions are handled.
 
-## Vendored OpenUI
+## OpenUI
 
-The Swift sources in [OpenUI](OpenUI) come from Thesys's OpenUI project under
-the [MIT license](OpenUI/LICENSE). [UPSTREAM.md](OpenUI/UPSTREAM.md) records
-the upstream revision and local changes. To check for drift, run the following
-from the repository root with a clean upstream checkout at that revision.
-
-```sh
-OpenUI/Tools/drift.sh /path/to/openui
-OpenUI/Tools/manifest-check.sh
-```
-
-The drift check compares vendored files with upstream and checks the recorded
-changes. The manifest check compares the root targets with the standalone
-engine and Intelligent UI packages.
+The OpenUI Swift sources come from Thesys's OpenUI project under the MIT
+license. Changes for widgets are made on the `winston/widgetkit-simplify`
+branch of [winstondu/openui](https://github.com/winstondu/openui/tree/winston/widgetkit-simplify),
+and its tests run there. Run `swift package update openui` to pick up new commits.
 
 ## Use the package
 
@@ -538,10 +528,6 @@ checks from the repository root. For the demo, set `SIMULATOR_UDID` to the
 identifier of an installed iOS 18 or later simulator.
 
 ```sh
-swift build --package-path OpenUI
-(cd OpenUI && xcodebuild -scheme OpenUIIntelligentUI -destination 'generic/platform=iOS' build)
-swift test --package-path OpenUI/packages/swift-lang
-swift test --package-path OpenUI/packages/libraries/intelligent-ui-swift
 swift build && swift test
 npm --prefix Server install
 npm --prefix Server test
