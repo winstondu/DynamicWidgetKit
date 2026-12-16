@@ -18,11 +18,12 @@
 		3FEBD309FC58E935A8BEA043 /* DynamicWidgetKitIntents in Frameworks */ = {isa = PBXBuildFile; productRef = 7742EDA94E76A770162D1A55 /* DynamicWidgetKitIntents */; };
 		46BB760F669D4AE6023E9A30 /* DemoTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D65B9EB24E6F06CE6120D28 /* DemoTests.swift */; };
 		4BDBEFF0E82C0BD494631FB2 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 9BE1CA2F7CD41A1E7F0AC4D6 /* Assets.xcassets */; };
-		541156E10197A5BE84D8740C /* OpenUIExecute in Frameworks */ = {isa = PBXBuildFile; productRef = AE329B71C4414ED44B1B1853 /* OpenUIExecute */; };
 		6559321C06EA93CEB6E3C75D /* IconButtonSnapshotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75DB3079E65EFE77B8ADA875 /* IconButtonSnapshotTests.swift */; };
 		9A83BFEBB6196D48957DED0D /* DeviceLocation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86AC774C4C26A1BFFAC9F3BC /* DeviceLocation.swift */; };
 		9CC6160D9E5E3B5360D82366 /* Programs in Resources */ = {isa = PBXBuildFile; fileRef = 6C11F651B5A7773A05609F6C /* Programs */; };
 		A00E9DA36C247E0162653976 /* WidgetDemo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54962A13D0E2A0AC8DAEC2B7 /* WidgetDemo.swift */; };
+		7C3118629B96035AE60FA3A1 /* CatalogBrowser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E37A97D8AF5A01DB41BCF12 /* CatalogBrowser.swift */; };
+		DAE39AFD884A9D1712642C8F /* CatalogBrowser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E37A97D8AF5A01DB41BCF12 /* CatalogBrowser.swift */; };
 		B6C5D94A11F77CC2AA4AD435 /* Services.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD54558670048AD61C42D36B /* Services.swift */; };
 		C8F7B7A37BA4F1A932E18EB4 /* Services.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD54558670048AD61C42D36B /* Services.swift */; };
 		C914F9442F0D966A2C699641 /* WidgetExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 4A66C86AF039A31AE11265DB /* WidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -64,6 +65,7 @@
 
 /* Begin PBXFileReference section */
 		0305597837379F42577F4162 /* WidgetDemo.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = WidgetDemo.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		9E37A97D8AF5A01DB41BCF12 /* CatalogBrowser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CatalogBrowser.swift; sourceTree = "<group>"; };
 		189814279529EE0C331AEF22 /* Console.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Console.swift; sourceTree = "<group>"; };
 		4A66C86AF039A31AE11265DB /* WidgetExtension.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = WidgetExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		4D0A122239D79D59658F0A6D /* Icon.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Icon.xcassets; sourceTree = "<group>"; };
@@ -88,7 +90,6 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				541156E10197A5BE84D8740C /* OpenUIExecute in Frameworks */,
 				3341A2F6FEA32B0C8F767563 /* DynamicWidgetKitIntents in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -116,6 +117,7 @@
 			isa = PBXGroup;
 			children = (
 				9BE1CA2F7CD41A1E7F0AC4D6 /* Assets.xcassets */,
+				9E37A97D8AF5A01DB41BCF12 /* CatalogBrowser.swift */,
 				86AC774C4C26A1BFFAC9F3BC /* DeviceLocation.swift */,
 				DD54558670048AD61C42D36B /* Services.swift */,
 			);
@@ -244,7 +246,6 @@
 			);
 			name = WidgetDemoTests;
 			packageProductDependencies = (
-				AE329B71C4414ED44B1B1853 /* OpenUIExecute */,
 				5E8C85FE242597705E1FC7C6 /* DynamicWidgetKitIntents */,
 			);
 			productName = WidgetDemoTests;
@@ -330,6 +331,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				02420525C54C091F9AF32EBF /* Bundle.swift in Sources */,
+				7C3118629B96035AE60FA3A1 /* CatalogBrowser.swift in Sources */,
 				316BE7C88E989FB38237F75D /* Console.swift in Sources */,
 				9A83BFEBB6196D48957DED0D /* DeviceLocation.swift in Sources */,
 				10D3C933A149CE257A30F7D9 /* Display.swift in Sources */,
@@ -351,6 +353,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				DAE39AFD884A9D1712642C8F /* CatalogBrowser.swift in Sources */,
 				D9800D1112EB4C8A850DBA9F /* DeviceLocation.swift in Sources */,
 				0EE368A7A5B170A4C07D9E77 /* Library.swift in Sources */,
 				C8F7B7A37BA4F1A932E18EB4 /* Services.swift in Sources */,
@@ -667,10 +670,6 @@
 		7742EDA94E76A770162D1A55 /* DynamicWidgetKitIntents */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = DynamicWidgetKitIntents;
-		};
-		AE329B71C4414ED44B1B1853 /* OpenUIExecute */ = {
-			isa = XCSwiftPackageProductDependency;
-			productName = OpenUIExecute;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

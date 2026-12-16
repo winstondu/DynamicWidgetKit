@@ -5,7 +5,6 @@ import WidgetKit
 enum Demo {
     static let console = "WidgetConsole"
     static let display = "WidgetDisplay"
-    static let sessionID = (Bundle.main.bundleIdentifier ?? "WidgetDemo") + ".downloads"
     static let origin = URL(string: "https://dynamicwidgetkit.winstondu.com")!
 
     static let setupDirections = """
@@ -41,22 +40,17 @@ enum Demo {
     }
 
     static func host() throws -> WidgetHost {
-        WidgetHost(store: try store(), displayKind: display, location: {
+        WidgetHost(store: try store(), kind: display, capabilities: ["location": { _ in
             let location = try await DeviceLocation.current()
-            return WidgetCoordinate(latitude: location.coordinate.latitude,
-                                    longitude: location.coordinate.longitude,
-                                    accuracy: location.horizontalAccuracy)
-        })
+            return ["latitude": .number(location.coordinate.latitude),
+                    "longitude": .number(location.coordinate.longitude),
+                    "accuracy": .number(location.horizontalAccuracy)]
+        }])
     }
 
-    static func catalog() throws -> WidgetCatalog {
-        try WidgetCatalog(store: store(), origin: origin)
+    static func browser() throws -> CatalogBrowser {
+        try CatalogBrowser(host: host(), origin: origin)
     }
-
-    static let transfers: WidgetTransfers? = {
-        guard let group, let catalog = try? catalog() else { return nil }
-        return WidgetTransfers(identifier: sessionID, group: group, catalog: catalog) { reload() }
-    }()
 
     static func reload() {
         for kind in [console, display] { WidgetCenter.shared.reloadTimelines(ofKind: kind) }
@@ -64,8 +58,7 @@ enum Demo {
 
     static func download(key: String, revision: Int) async throws {
         defer { reload() }
-        let catalog = try catalog()
-        try await catalog.download(key: key, revision: revision, deferOnTimeout: transfers?.enqueue)
+        try await browser().download(key: key, revision: revision)
     }
 }
 

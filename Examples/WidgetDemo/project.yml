@@ -80,8 +80,6 @@ targets:
     dependencies:
       - target: WidgetDemo
       - package: DynamicWidgetKit
-        product: OpenUIExecute
-      - package: DynamicWidgetKit
         product: DynamicWidgetKitIntents
 schemes:
   WidgetDemo:

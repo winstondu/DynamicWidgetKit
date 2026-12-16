@@ -1,6 +1,6 @@
 {
   "programKey": "counter",
-  "revision": 3,
+  "revision": 5,
   "title": "Counter",
   "summary": "Count from 0, even offline.",
   "permissions": [],
@@ -10,6 +10,5 @@
     "large"
   ],
   "network": [],
-  "libraryVersion": 2,
-  "languageVersion": "1.3"
+  "kitVersion": 5
 }

@@ -7,44 +7,56 @@ $groups = []
 $mediumGroups = []
 $soon = []
 $largeColumns = []
-routeBadges = @Each($lines, "line", Badge(line.route, line.color, line.textColor))
-badges = Stack(routeBadges, "horizontal", 6)
-refresh = Button("Refresh", @Execute("refresh"), $family == "small" ? "icon" : "glyph", "arrow.clockwise")
-stationTitle = Text($station == "" ? "Nearby subway" : $station, "headline")
-updatedLabel = $updated == 0 ? null : Countdown($updated, "elapsed", "#B7C0D2")
-empty = Text("Tap refresh to find the nearest station", "caption")
-vacation = Text("Vacation mode — you're far from NYC", "body")
-failure = Text("Arrivals unavailable — tap refresh", "caption")
-smallRows = @Each($soon, "train", Stack([Badge(train.route, train.color, train.textColor), Spacer(), Countdown(train.at, "compact")], "horizontal", 6, "center"))
-mediumRows = @Each($mediumGroups, "group", Stack([
-    group.divider ? Divider() : null,
-    Stack([
-        Text(group.direction, "title", "#FFFFFF", "bold"),
-        @Each(group.trains, "train", Stack([
-            Badge(train.route, train.color, train.textColor),
-            Text(train.destination == "" ? group.direction : train.destination, "body", "#FFFFFF", "semibold"),
-            Spacer(),
-            Countdown(train.at, "compact")
-        ], "horizontal", 6, "center"))
-    ], "vertical", 4, "trailing")
-], "horizontal", 10))
-largeColumnViews = @Each($largeColumns, "column", Stack(@Each(column, "group", Stack([
-    Text(group.direction, "title", "#FFFFFF", "bold"),
-    @Each(group.trains, "train", Stack([
-        Badge(train.route, train.color, train.textColor),
-        Text(train.destination == "" ? group.direction : train.destination, "body", "#FFFFFF", "semibold"),
-        Spacer(),
-        Countdown(train.at, "compact")
-    ], "horizontal", 6, "center"))
-], "vertical", 8, "leading")), "vertical", 16))
-header = Stack([
-    $family == "small" ? badges : stationTitle,
+
+small = $family == "small"
+large = $family == "large"
+
+// Leave room for the refresh button next to up to three routes.
+badges = Row(@Each(@Take($lines, 3), "line",
+    Box([Text(line.route, "xs", line.textColor, "semibold")], "row", 0, 0, line.color, "full", false, 22, 22, null, "center", "center")
+), 1)
+stationTitle = Text($station == "" ? "Nearby subway" : @Slice($station, 0, small ? 16 : 22), small ? "xs" : "sm", "ink", "semibold", null, null, null, 1)
+// WidgetKit's live relative label can expand to fill the entire header.
+updatedLabel = $updated == 0 ? null : Box([Time($updated * 1000, "relative", "xs", "#B7C0D2")], "col", 0, 0, null, null, false, 64, null, null, "end")
+refresh = IconButton("refresh-cw", @Execute("refresh"), "Refresh")
+header = Row([small ? badges : stationTitle, Spacer(), small ? null : updatedLabel, refresh], small ? 1 : 2)
+smallTitle = small ? stationTitle : null
+
+// The feed stores seconds. $now is the entry date in milliseconds.
+smallRows = Col(@Each($soon, "train", Row([
+    Box([Text(train.route, "xs", train.textColor, "semibold")], "row", 0, 0, train.color, "full", false, 22, 22, null, "center", "center"),
     Spacer(),
-    $family == "small" ? null : updatedLabel,
-    refresh
-], "horizontal", 8, "center")
-smallTitle = $family == "small" ? stationTitle : null
-mediumBody = Stack(mediumRows, "horizontal", 10)
-largeBody = Stack(largeColumnViews, "horizontal", 12)
-body = $vacation ? vacation : $failed ? failure : $station == "" ? empty : ($family == "small" ? smallRows : $family == "medium" ? mediumBody : largeBody)
-root = Widget([header, smallTitle, body], "#000000")
+    train.at * 1000 - $now <= 30000 ? Text("Now", "sm") : Row([
+        Text("" + @Ceil((train.at * 1000 - $now) / 60000), "sm", "ink", "semibold"),
+        Text("m", "xs")
+    ], 0.25)
+], 1)), 1)
+
+// Before revision 5, large boards stored up to two groups in each column.
+firstGroup = @First($mediumGroups)
+legacyLarge = large && @Count($largeColumns) > 0 && !firstGroup.largeTrains
+columns = legacyLarge ? $largeColumns : @Chunk($mediumGroups, 1)
+arrivalColumns = @Each(columns, "column", Box(@Each(column, "group", Row([
+    !large && group.divider ? Box([], "col", 0, 0, "#444B57", null, false, 1, 68) : null,
+    Box([
+        Text(group.heading ? group.heading : @Slice(group.direction, 0, 18), "sm", "ink", "semibold", null, null, null, 1),
+        @Each(large && group.largeTrains ? group.largeTrains : group.trains, "train", Row([
+            Box([Text(train.route, "xs", train.textColor, "semibold")], "row", 0, 0, train.color, "full", false, 22, 22, null, "center", "center"),
+            Text(train.label ? train.label : @Slice(train.destination ? train.destination : group.direction, 0, 12), "xs", "ink", "semibold", null, null, null, 1),
+            Spacer(),
+            train.at * 1000 - $now <= 30000 ? Text("Now", "xs") : Row([
+                Text("" + @Ceil((train.at * 1000 - $now) / 60000), "xs", "ink", "semibold"),
+                Text("m", "xs")
+            ], 0.25)
+        ], 0.5))
+    ], "col", legacyLarge ? 0.5 : large ? 2 : @Count(group.trains) > 2 ? 0 : 1, 0, null, null, false, "100%", null, 1)
+], 2, "start")), "col", 3, 0, null, null, false, "100%", null, 1))
+arrivals = small ? smallRows : Row(arrivalColumns, 2, "start")
+
+emptyText = Text("Tap refresh to find a station", "sm")
+vacationText = Text("Vacation mode — outside NYC", "sm")
+failureText = Text("No arrivals — tap refresh", "sm")
+noTrains = @Count(small ? $soon : columns) == 0
+content = $vacation ? vacationText : $failed ? failureText : $station == "" ? emptyText : noTrains ? failureText : arrivals
+
+root = Widget([header, smallTitle, content], large ? 4 : small ? 2 : 1.5, "start", "#000000", "dark")

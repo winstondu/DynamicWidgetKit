@@ -1,0 +1,5 @@
+Tools/intended/M1.txt Record package changes
+Tools/manifest-check.sh Check source ownership, manifests, imports and API guards
+Package.swift Mirror both shared and app products for installs by URL
+packages/swift-lang/Package.swift Split the engine and live view into targets
+packages/libraries/intelligent-ui-swift/Package.swift Split the widget library and app components into targets

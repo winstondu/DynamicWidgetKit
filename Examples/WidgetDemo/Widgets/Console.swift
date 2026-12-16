@@ -5,21 +5,22 @@ import WidgetKit
 
 struct ConsoleEntry: TimelineEntry {
     let date = Date()
-    var catalog: CatalogSnapshot?
+    let displaySize: CGSize
+    var catalog: CatalogBrowser.Snapshot?
     var sample = false
 }
 
 struct ConsoleProvider: TimelineProvider {
-    func placeholder(in context: Context) -> ConsoleEntry { ConsoleEntry(sample: true) }
+    func placeholder(in context: Context) -> ConsoleEntry { ConsoleEntry(displaySize: context.displaySize, sample: true) }
 
     func getSnapshot(in context: Context, completion: @escaping (ConsoleEntry) -> Void) {
-        completion(context.isPreview ? placeholder(in: context) : ConsoleEntry(catalog: try? Demo.catalog().snapshot()))
+        completion(context.isPreview ? placeholder(in: context) : ConsoleEntry(displaySize: context.displaySize, catalog: try? Demo.browser().snapshot()))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<ConsoleEntry>) -> Void) {
-        let catalog = try? Demo.catalog().snapshot()
-        let pending = catalog?.statuses.values.contains("Downloading…") == true
-        completion(Timeline(entries: [ConsoleEntry(catalog: catalog)],
+        let catalog = try? Demo.browser().snapshot()
+        let pending = catalog?.statuses.values.contains(.downloading) == true
+        completion(Timeline(entries: [ConsoleEntry(displaySize: context.displaySize, catalog: catalog)],
                             policy: pending ? .after(.now.addingTimeInterval(120)) : .never))
     }
 }
@@ -37,17 +38,13 @@ struct ConsoleWidget: Widget {
         .configurationDisplayName("Console")
         .description("Browse and download widgets for Display.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
-        .onBackgroundURLSessionEvents(matching: Demo.sessionID) { _, completion in
-            guard let transfers = Demo.transfers else { completion(); return }
-            transfers.resumeEvents(completion: completion)
-        }
     }
 }
 
 private struct ConsoleView: View {
     let entry: ConsoleEntry
     @Environment(\.widgetFamily) private var family
-    private var small: Bool { family == .systemSmall }
+    private var small: Bool { family == .systemSmall || entry.displaySize.width < 250 }
     private var large: Bool { family == .systemLarge }
     private let lime = Color(red: 0.84, green: 0.98, blue: 0.46)
 
@@ -69,8 +66,8 @@ private struct ConsoleView: View {
                 }
             }
             if entry.sample {
-                sample("travel", "Travel checklist", "No permissions")
-                sample("subway", "NYC subway", "Location")
+                sample("travel", "Travel checklist", permissions: [], network: [])
+                sample("subway", "NYC subway", permissions: ["location"], network: ["realtimerail.nyc"])
             } else if let catalog = entry.catalog, let page = catalog.page {
                 ForEach(page.items) { item in
                     if large {
@@ -80,10 +77,13 @@ private struct ConsoleView: View {
                             icon(item.id)
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(item.title).font(small ? .caption.bold() : .subheadline.bold())
-                                    .lineLimit(small ? 2 : 1)
-                                if !small {
+                                    .lineLimit(1).minimumScaleFactor(small ? 0.8 : 1)
+                                if small {
+                                    permissionIndicators(for: item)
+                                } else {
                                     Text(item.permissionText).font(.caption2.bold()).foregroundStyle(lime)
                                     Text(item.summary).font(.caption2).foregroundStyle(.white.opacity(0.9))
+                                        .lineLimit(2).fixedSize(horizontal: false, vertical: true)
                                 }
                             }.frame(maxWidth: .infinity, alignment: .leading)
                             download(item, status: catalog.status(item))
@@ -104,7 +104,7 @@ private struct ConsoleView: View {
         }.lineLimit(1).minimumScaleFactor(0.75).foregroundStyle(.white)
     }
 
-    private func largeCard(_ item: CatalogItem, status: String, single: Bool) -> some View {
+    private func largeCard(_ item: CatalogItem, status: CatalogBrowser.Status, single: Bool) -> some View {
         let layout = single ? AnyLayout(VStackLayout(spacing: 14)) : AnyLayout(HStackLayout(spacing: 10))
         return VStack(alignment: single ? .center : .leading, spacing: 12) {
             layout {
@@ -130,22 +130,22 @@ private struct ConsoleView: View {
     }
 
     @ViewBuilder
-    private func download(_ item: CatalogItem, status: String) -> some View {
-        let inactive = status == "Downloaded" || status == "Downloading…"
+    private func download(_ item: CatalogItem, status: CatalogBrowser.Status) -> some View {
+        let inactive = !status.canDownload
         let label = Group {
             if small {
                 let symbol = switch status {
-                case "Downloaded": "checkmark"
-                case "Downloading…": "hourglass"
-                case "Retry": "arrow.clockwise"
-                case "Update": "arrow.triangle.2.circlepath"
-                default: "arrow.down"
+                case .downloaded: "checkmark"
+                case .downloading: "hourglass"
+                case .retry: "arrow.clockwise"
+                case .update: "arrow.triangle.2.circlepath"
+                case .download: "arrow.down"
                 }
                 Image(systemName: symbol).font(.caption.bold()).frame(width: 28, height: 28)
             } else {
                 VStack(spacing: 1) {
-                    Text(status).font(.caption.bold())
-                    if status == "Downloaded" {
+                    Text(status.title).font(.caption.bold())
+                    if status == .downloaded {
                         Text("Choose in Display").font(.system(size: 9))
                     }
                 }.padding(.horizontal, 9).frame(minHeight: 32)
@@ -155,15 +155,15 @@ private struct ConsoleView: View {
         .background(inactive ? lime.opacity(0.12) : lime, in: Capsule())
         if inactive {
             label.accessibilityElement(children: .combine)
-                .accessibilityLabel("\(status) \(item.title)")
-                .accessibilityHint(status == "Downloaded" ? "Choose in Display" : "")
+                .accessibilityLabel("\(status.title) \(item.title)")
+                .accessibilityHint(status == .downloaded ? "Choose in Display" : "")
         } else {
             Button(intent: DownloadIntent(item)) { label }
-                .buttonStyle(.plain).accessibilityLabel("\(status) \(item.title)")
+                .buttonStyle(.plain).accessibilityLabel("\(status.title) \(item.title)")
         }
     }
 
-    private func nav(_ direction: WidgetCatalog.Direction, _ symbol: String, _ label: String) -> some View {
+    private func nav(_ direction: CatalogBrowser.Direction, _ symbol: String, _ label: String) -> some View {
         Button(intent: BrowseIntent(direction)) {
             Image(systemName: symbol).font(.caption.bold()).frame(width: 26, height: 26)
                 .background(.white.opacity(0.14), in: Circle())
@@ -176,12 +176,62 @@ private struct ConsoleView: View {
             .resizable().frame(width: side, height: side)
     }
 
-    private func sample(_ id: String, _ name: String, _ permission: String) -> some View {
-        HStack {
+    private func permissionIndicators(for item: CatalogItem) -> some View {
+        permissionIndicators(
+            permissions: item.permissions,
+            network: item.network,
+            accessibilityLabel: item.permissionText
+        )
+    }
+
+    private func permissionIndicators(
+        permissions: [String],
+        network: [String],
+        accessibilityLabel: String
+    ) -> some View {
+        HStack(spacing: 4) {
+            if permissions.contains(where: { $0.caseInsensitiveCompare("location") == .orderedSame }) {
+                Image(systemName: "location.fill")
+            }
+            if !network.isEmpty {
+                Image(systemName: "globe")
+            }
+            if permissions.isEmpty && network.isEmpty {
+                Image(systemName: "checkmark.shield")
+                Text("None")
+            }
+        }
+        .font(.caption2)
+        .foregroundStyle(lime)
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilityLabel)
+    }
+
+    private func sample(
+        _ id: String,
+        _ name: String,
+        permissions: [String],
+        network: [String]
+    ) -> some View {
+        let permissionText = (permissions.map(\.capitalized) + network)
+            .joined(separator: " · ")
+        let accessibilityLabel = permissionText.isEmpty ? "No permissions" : permissionText
+        return HStack {
             icon(id)
-            VStack(alignment: .leading) {
-                Text(name).font(small ? .caption.bold() : .subheadline.bold()).lineLimit(small ? 2 : 1)
-                if !small { Text(permission).font(.caption.bold()).foregroundStyle(lime) }
+            VStack(alignment: .leading, spacing: 1) {
+                Text(name).font(small ? .caption.bold() : .subheadline.bold())
+                    .lineLimit(1).minimumScaleFactor(small ? 0.8 : 1)
+                if small {
+                    permissionIndicators(
+                        permissions: permissions,
+                        network: network,
+                        accessibilityLabel: accessibilityLabel
+                    )
+                } else {
+                    Text(accessibilityLabel).font(.caption.bold()).foregroundStyle(lime)
+                }
             }
             Spacer(minLength: 0)
             if small {
