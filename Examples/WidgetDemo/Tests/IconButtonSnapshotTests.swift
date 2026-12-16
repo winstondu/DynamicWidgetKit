@@ -20,8 +20,7 @@ final class IconButtonSnapshotTests: XCTestCase {
                     $count = 0
                     refreshButton = IconButton("refresh-cw", @Set($count, $count + 1), "Refresh", "solid")
                     root = Widget([refreshButton])
-                    """,
-                state: ["count": 0]
+                    """
             )
         )
         let runtime = try WidgetRuntime(program: program, language: .kit())

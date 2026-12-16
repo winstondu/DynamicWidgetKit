@@ -3,12 +3,12 @@ import OpenUILang
 import Testing
 @testable import DynamicWidgetCore
 
-func testProgram(layout: String, actions: String = "", state: WidgetState = [:], permissions: [String] = [],
+func testProgram(layout: String, actions: String = "", permissions: [String] = [],
                  network: [String] = [], refresh: String? = nil,
                  families: [WidgetProgram.Family] = WidgetProgram.Family.allCases) -> WidgetProgram {
     WidgetProgram(programKey: "test", revision: 1, title: "Test", permissions: permissions, network: network,
                   families: families, refresh: refresh,
-                  files: WidgetProgram.Files(layout: layout, actions: actions, state: state))
+                  files: WidgetProgram.Files(layout: layout, actions: actions))
 }
 
 /// The reason of the `invalidLayout` error that `body` throws, or nil when it throws nothing else.

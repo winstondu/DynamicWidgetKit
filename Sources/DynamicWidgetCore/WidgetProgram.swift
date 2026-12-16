@@ -1,11 +1,11 @@
 import Foundation
 
-/// An immutable downloaded program: a manifest and its three files.
+/// An immutable downloaded program: a manifest and its two files.
 public struct WidgetProgram: Codable, Hashable, Sendable {
     /// The kit version this build runs: one number for its component library, its
     /// OpenUILang version, its JavaScript context and its bundle format. A program runs only when its
     /// `kitVersion` equals this. It continues the numbering of the former `libraryVersion` field.
-    public static let kitVersion = 5
+    public static let kitVersion = 6
 
     public enum Family: String, Codable, Hashable, Sendable, CaseIterable {
         case small, medium, large
@@ -14,18 +14,15 @@ public struct WidgetProgram: Codable, Hashable, Sendable {
     public struct Files: Codable, Hashable, Sendable {
         public var layout: String
         public var actions: String
-        public var state: WidgetState
 
-        public init(layout: String, actions: String = "", state: WidgetState = [:]) {
+        public init(layout: String, actions: String = "") {
             self.layout = layout
             self.actions = actions
-            self.state = state
         }
 
         private enum CodingKeys: String, CodingKey {
             case layout = "layout.openui"
             case actions = "actions.js"
-            case state = "state.json"
         }
     }
 

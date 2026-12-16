@@ -40,8 +40,7 @@ private func stubCatalog(_ respond: @escaping @Sendable (URLRequest) -> Reply) t
 
 private let counter = WidgetProgram(
     programKey: "counter", revision: 1, title: "Counter",
-    files: .init(layout: "$count = 0\nadd = Button(\"Add\", @Set($count, $count + 1))\nroot = Widget([Text(\"\" + $count), add])",
-                 state: ["count": 41]))
+    files: .init(layout: "$count = 41\nadd = Button(\"Add\", @Set($count, $count + 1))\nroot = Widget([Text(\"\" + $count), add])"))
 
 /// The bundle bytes and the page item JSON object that lists them.
 private func listing(_ program: WidgetProgram) throws -> (bundle: Data, item: [String: Any]) {
@@ -73,7 +72,7 @@ struct CatalogTests {
         let catalog = try stubCatalog { request in
             guard let url = request.url, url.path() == "/v1/programs" else { return (404, [:], Data()) }
             let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
-            guard query.filter({ $0.name == "kit" }).map(\.value) == ["5"],
+            guard query.filter({ $0.name == "kit" }).map(\.value) == ["6"],
                   query.contains(URLQueryItem(name: "limit", value: "2")) else { return (400, [:], Data()) }
             if request.value(forHTTPHeaderField: "If-None-Match") == "\"v1\"" { return (304, [:], Data()) }
             return (200, ["ETag": "\"v1\""], page)
@@ -81,7 +80,7 @@ struct CatalogTests {
         let first = try #require(try await catalog.page(limit: 2))
         #expect(first.etag == "\"v1\"")
         #expect(first.page.items.map(\.id) == ["counter"])
-        #expect(first.page.items.first?.kitVersion == 5)
+        #expect(first.page.items.first?.kitVersion == 6)
         #expect(first.page.total == 1)
         #expect(try await catalog.page(limit: 2, ifNoneMatch: "\"v1\"") == nil)
     }

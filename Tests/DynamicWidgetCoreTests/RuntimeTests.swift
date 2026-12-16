@@ -47,7 +47,7 @@ import Testing
         try runtime.check(state: ["at": .number(limit)], family: .small)
         try runtime.check(state: ["at": 1500], family: .small)
         #expect(invalidLayoutReason {
-            try testRuntime(program: testProgram(layout: "$at = 0\nroot = Widget([Time($at)])", state: ["at": 1e300]))
+            try testRuntime(program: testProgram(layout: "$at = 1e300\nroot = Widget([Time($at)])"))
         } == "Time: invalid at")
     }
 
@@ -95,21 +95,23 @@ import Testing
         #expect(throws: WidgetError.unknownAction) {
             try testRuntime(program: testProgram(layout: "root = Widget([Button(\"Go\", @Set($family, \"large\"))])"))
         }
-        #expect(throws: WidgetError.invalidState) {
-            try testRuntime(program: testProgram(layout: "root = Widget([])", state: ["family": "small"]))
-        }
     }
 
-    @Test func stateFileOverlaysLayoutDefaults() throws {
+    @Test func defaultsAreTheLayoutDeclarations() throws {
         let runtime = try testRuntime(program: testProgram(layout: """
             $name = "a"
             $count = 0
             root = Widget([Text(@Upper($name))])
-            """, state: ["name": "b"]))
-        #expect(runtime.defaults == ["name": "b", "count": 0])
-        #expect(throws: WidgetError.invalidState) {
-            try testRuntime(program: testProgram(layout: "root = Widget([])", state: ["undeclared": 1]))
-        }
+            """))
+        #expect(runtime.defaults == ["name": "a", "count": 0])
+        let bundle = Data("""
+            {"programKey": "test", "revision": 1, "title": "Test", "summary": "", "permissions": [],
+             "network": [], "families": ["small"], "kitVersion": \(WidgetProgram.kitVersion),
+             "files": {"layout.openui": "root = Widget([])", "actions.js": ""}}
+            """.utf8)
+        let program = try JSONDecoder().decode(WidgetProgram.self, from: bundle)
+        #expect(program.files == WidgetProgram.Files(layout: "root = Widget([])"))
+        #expect(try testRuntime(program: program).defaults.isEmpty)
     }
 
     @Test func adoptingStateMergesAndValidates() throws {
@@ -159,14 +161,14 @@ import Testing
             reset = IconButton("rotate-ccw", @Reset($count))
             buttons = Row([add, reset])
             root = Widget([Text("" + $count), $family == "small" ? buttons : Col([add])])
-            """, state: ["count": 50]))
+            """))
         let request = try runtime.press()
         #expect(!request.address.isPositional)
         let added = try await runtime.apply(request)
-        #expect(added.state == ["count": 51])
+        #expect(added.state == ["count": 42])
         #expect(!added.ranScript)
         let repeated = try await runtime.apply(request, state: added.state)
-        #expect(repeated.state == ["count": 52])
+        #expect(repeated.state == ["count": 43])
         let reset = try await runtime.apply(runtime.press(1), state: repeated.state)
         #expect(reset.state == ["count": 41])
         #expect(runtime.scriptFunctions.isEmpty)
@@ -301,6 +303,7 @@ import Testing
             ("kit version", program { $0.kitVersion = 2 }),
             ("kit version", program { $0.kitVersion = 3 }),
             ("kit version", program { $0.kitVersion = 4 }),
+            ("kit version", program { $0.kitVersion = 5 }),
             ("kit version", program { $0.kitVersion = WidgetProgram.kitVersion + 1 }),
             ("revision", program { $0.revision = 0 }),
             ("program key", program { $0.programKey = "" }),
@@ -316,7 +319,6 @@ import Testing
             ("refresh", program { $0.refresh = "1update" }),
             ("layout size", program { $0.files.layout += String(repeating: " ", count: WidgetProgram.Limit.layout) }),
             ("actions size", program { $0.files.actions = String(repeating: " ", count: WidgetProgram.Limit.actions + 1) }),
-            ("state size", program { $0.files.state = ["x": .string(String(repeating: "x", count: WidgetProgram.Limit.state))] }),
             ("bundle size", program {
                 $0.files.actions = String(repeating: " ", count: WidgetProgram.Limit.actions)
                 $0.summary = String(repeating: " ", count: WidgetProgram.Limit.bundle - WidgetProgram.Limit.actions)
@@ -338,7 +340,7 @@ import Testing
         let program = testProgram(layout: "root = Widget([])")
         let encoded = try JSONEncoder().encode(program)
         let object = try #require(try JSONSerialization.jsonObject(with: encoded) as? [String: Any])
-        #expect(WidgetProgram.kitVersion == 5)
+        #expect(WidgetProgram.kitVersion == 6)
         #expect(object["kitVersion"] as? Int == WidgetProgram.kitVersion)
         #expect(object["libraryVersion"] == nil)
         #expect(object["languageVersion"] == nil)
