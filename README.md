@@ -306,7 +306,8 @@ Each program is an immutable JSON bundle:
 - `kitVersion` must be `6`, the kit version of this build (see below).
 
 The sources are under `Examples/Programs/<key>/` as `program.json`,
-`layout.openui` and `actions.js`.
+`layout.openui` and `actions.js`. `layout.openui` also holds the program's
+initial state, in its `$name = default` declarations.
 
 ### Kit version
 

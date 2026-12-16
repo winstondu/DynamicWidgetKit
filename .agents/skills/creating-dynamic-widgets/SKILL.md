@@ -11,7 +11,7 @@ Copy the closest example in `Examples/Programs/`. Use `counter` for local action
 
 ## 1. Bundle
 
-`Examples/Programs/<key>/` holds `program.json` and `layout.openui`, `actions.js`.
+`Examples/Programs/<key>/` holds `program.json`, `layout.openui` (the layout and the initial state) and `actions.js`.
 
 - **Manifest:** `programKey` (matches the directory, `^[a-z0-9_-]+$`), `revision`, `title`, `summary`, `families`, `permissions` (capability names such as `"location"`; the host must provide each one or install fails), `network` (exact lowercase hosts), `kitVersion: 6` (`WidgetProgram.kitVersion`: the component library, OpenUILang version, JS context and bundle format the program is written for; the runtime rejects any other value), and an optional `refresh` (a JS function name). There is no `libraryVersion` or `languageVersion`.
 - **State:** declare every persisted key in the layout as `$key = <default>`; that is its only default (and what `@Reset` restores). Never declare `$family` or `$now`.

@@ -12,6 +12,7 @@ public struct WidgetProgram: Codable, Hashable, Sendable {
     }
 
     public struct Files: Codable, Hashable, Sendable {
+        /// OpenUILang source. Its `$name = default` declarations are the program's initial state.
         public var layout: String
         public var actions: String
 
