@@ -127,13 +127,20 @@ function parseTrains(feed, now) {
     .slice(0, 2);
 }
 
+function isLocationDenied(error) {
+  if (!error) return false;
+  if (error.code === "denied") return true;
+  const message = String(error.message || "");
+  return message.includes("Allow location") || message.includes("Allow widget location");
+}
+
 async function refresh(ctx) {
   const previous = ctx.state;
   let fix;
   try {
     fix = await location();
   } catch (error) {
-    if (error && error.code === "denied") {
+    if (isLocationDenied(error)) {
       return Object.assign(previous, {
         station: "", lines: [], updated: 0,
         vacation: false, failed: false, locationDenied: true,

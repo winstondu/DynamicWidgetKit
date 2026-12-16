@@ -139,6 +139,17 @@ import Testing
         #expect(denied["station"] == "")
         #expect(denied["updated"] == 0)
 
+        struct LegacyPermissionError: LocalizedError {
+            var errorDescription: String? { "Allow location in the app, then refresh." }
+        }
+        let legacyDenied = try await ProgramScript.run(
+            "refresh", in: program.files.actions, state: Self.filledSubway, now: Self.now,
+            capabilities: ["location": { _ in throw LegacyPermissionError() }],
+            prelude: ProgramNetwork.prelude
+        )
+        #expect(legacyDenied["locationDenied"] == true)
+        #expect(legacyDenied["failed"] == false)
+
         struct TimeoutError: LocalizedError {
             var errorDescription: String? { "Location timed out." }
         }
