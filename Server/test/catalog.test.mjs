@@ -81,14 +81,14 @@ test("every revision matches the raw fixture and its SHA-256", async () => {
   }
 });
 
-test("Counter revision 5, Travel revision 4 and Subway revision 7 publish kit version 5 programs", async () => {
+test("Counter revision 5, Travel revision 4 and Subway revision 8 publish kit version 5 programs", async () => {
   const subway = fixtures.find(({ item }) => item.programKey === "subway");
   const counter = fixtures.find(({ item }) => item.programKey === "counter");
   const travel = fixtures.find(({ item }) => item.programKey === "travel");
   assert.ok(subway);
   assert.ok(counter);
   assert.ok(travel);
-  assert.equal(subway.item.revision, 7);
+  assert.equal(subway.item.revision, 8);
   assert.equal(counter.item.revision, 5);
   assert.equal(travel.item.revision, 4);
   for (const { item } of fixtures) {
@@ -100,9 +100,9 @@ test("Counter revision 5, Travel revision 4 and Subway revision 7 publish kit ve
     assert.match(seed, new RegExp(`'${item.digest}', '[^\\n]*"kitVersion":5[^\\n]*', 5\\)`));
   }
   assert.doesNotMatch(seed, /libraryVersion|languageVersion/);
-  assert.match(seed, /VALUES \('subway', 7,/);
-  assert.ok(seed.includes(`VALUES ('subway', 7, 1, '${subway.item.digest}',`));
-  for (const old of [2, 3, 4, 5, 6]) assert.doesNotMatch(seed, new RegExp(`VALUES \\('subway', ${old},`));
+  assert.match(seed, /VALUES \('subway', 8,/);
+  assert.ok(seed.includes(`VALUES ('subway', 8, 1, '${subway.item.digest}',`));
+  for (const old of [2, 3, 4, 5, 6, 7]) assert.doesNotMatch(seed, new RegExp(`VALUES \\('subway', ${old},`));
   assert.match(seed, /VALUES \('counter', 5,/);
   for (const old of [2, 3, 4]) assert.doesNotMatch(seed, new RegExp(`VALUES \\('counter', ${old},`));
   assert.doesNotMatch(seed, /DELETE FROM programs/i);
@@ -110,7 +110,7 @@ test("Counter revision 5, Travel revision 4 and Subway revision 7 publish kit ve
   const response = await get(subway.path);
   const bundle = await response.json();
   assert.deepEqual(Object.keys(bundle.files["state.json"]).sort(), [
-    "failed", "groups", "largeColumns", "lines", "mediumGroups", "soon", "station", "updated", "vacation",
+    "failed", "groups", "largeColumns", "lines", "locationDenied", "mediumGroups", "soon", "station", "updated", "vacation",
   ]);
   const layout = bundle.files["layout.openui"];
   assert.ok(layout.includes("$largeColumns"));

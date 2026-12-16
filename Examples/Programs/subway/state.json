@@ -4,6 +4,7 @@
   "updated": 0,
   "vacation": false,
   "failed": false,
+  "locationDenied": false,
   "groups": [],
   "mediumGroups": [],
   "soon": [],

@@ -103,7 +103,7 @@ final class DemoTests: XCTestCase {
             switch key {
             case "counter": XCTAssertEqual(program.revision, 5)
             case "travel": XCTAssertEqual(program.revision, 4)
-            default: XCTAssertEqual(program.revision, 7)
+            default: XCTAssertEqual(program.revision, 8)
             }
             if key == "subway" {
                 let functions = try await ProgramScript.functionNames(in: program.files.actions)
@@ -124,7 +124,7 @@ final class DemoTests: XCTestCase {
 
     func testSubwayRevision4PreservesSavedColumnsUntilRefresh() throws {
         let program = try loadProgram("subway")
-        XCTAssertEqual(program.revision, 7)
+        XCTAssertEqual(program.revision, 8)
         let runtime = try WidgetRuntime(program: program, language: .kit())
         let now = Date.now
         let trains: [[String: Any]] = (0..<16).map { index in
@@ -263,7 +263,7 @@ final class DemoTests: XCTestCase {
               let largeColumns = result["largeColumns"]?.arrayValue else {
             return XCTFail("The example action did not return subway state.")
         }
-        XCTAssertEqual(program.revision, 7)
+        XCTAssertEqual(program.revision, 8)
         XCTAssertEqual(station, "Nostrand Av")
         XCTAssertEqual(lines.compactMap { $0["route"]?.stringValue }, ["A", "C"])
         XCTAssertEqual(groups.compactMap { $0["directionId"] }, [false, true])
@@ -469,6 +469,18 @@ final class DemoTests: XCTestCase {
         var failedState = refreshedState
         failedState["failed"] = true
         let failedSubway = try install(subway, state: failedState)
+        let deniedState = try await ProgramScript.run(
+            "refresh", in: subway.files.actions, state: refreshedState, now: subwayDate,
+            capabilities: [
+                "location": { _ in throw WidgetError.denied("Allow location in the app, then refresh.") },
+                ProgramNetwork.capabilityName: { _ in XCTFail("should not fetch without location"); return .null }
+            ],
+            prelude: ProgramNetwork.prelude
+        )
+        XCTAssertEqual(deniedState["locationDenied"], true)
+        XCTAssertEqual(deniedState["failed"], false)
+        XCTAssertEqual(deniedState["station"], "")
+        let deniedSubway = try install(subway, state: deniedState)
 
         let sizes: [(WidgetFamily, String, CGFloat, CGFloat)] = [
             (.systemSmall, "small", 158, 158),
@@ -478,6 +490,8 @@ final class DemoTests: XCTestCase {
         for (family, name, width, height) in sizes {
             try render(refreshedSubway, family: family, width: width, height: height,
                        name: "subway-brooklyn-\(name).png", at: subwayDate)
+            try render(deniedSubway, family: family, width: width, height: height,
+                       name: "subway-location-denied-\(name).png", at: subwayDate)
             if family != .systemSmall {
                 try render(longSubway, family: family, width: width, height: height,
                            name: "subway-long-\(name).png", at: longDate)

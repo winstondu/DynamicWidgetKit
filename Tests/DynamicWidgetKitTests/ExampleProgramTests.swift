@@ -112,7 +112,11 @@ import Testing
                 #expect(root.texts.contains("16"))
                 #expect(root.addressedElements().contains { $0.element.typeName == "Time" })
             }
-            for (flag, text) in [("failed", "No arrivals — tap refresh"), ("vacation", "Vacation mode — outside NYC")] {
+            for (flag, text) in [
+                ("failed", "No arrivals — tap refresh"),
+                ("vacation", "Vacation mode — outside NYC"),
+                ("locationDenied", "Location off")
+            ] {
                 var state = Self.filledSubway
                 state[flag] = true
                 let status = try runtime.evaluate(state: state, family: family)
@@ -120,6 +124,31 @@ import Testing
                 #expect(!status.texts.contains("Now"))
             }
         }
+    }
+
+    @Test func subwayLocationDeniedSetsFallbackState() async throws {
+        let program = try examples("subway")
+        let denied = try await ProgramScript.run(
+            "refresh", in: program.files.actions, state: Self.filledSubway, now: Self.now,
+            capabilities: ["location": { _ in throw WidgetError.denied("Allow location in the app, then refresh.") }],
+            prelude: ProgramNetwork.prelude
+        )
+        #expect(denied["locationDenied"] == true)
+        #expect(denied["failed"] == false)
+        #expect(denied["vacation"] == false)
+        #expect(denied["station"] == "")
+        #expect(denied["updated"] == 0)
+
+        struct TimeoutError: LocalizedError {
+            var errorDescription: String? { "Location timed out." }
+        }
+        let timedOut = try await ProgramScript.run(
+            "refresh", in: program.files.actions, state: denied, now: Self.now,
+            capabilities: ["location": { _ in throw TimeoutError() }],
+            prelude: ProgramNetwork.prelude
+        )
+        #expect(timedOut["locationDenied"] == false)
+        #expect(timedOut["failed"] == true)
     }
 
     /// The state `refresh` in actions.js returns for a station with two directions, with `updated` and
@@ -150,6 +179,7 @@ import Testing
             "updated": .number(at - 60),
             "vacation": false,
             "failed": false,
+            "locationDenied": false,
             "groups": .array(groups),
             "mediumGroups": [["direction": "Manhattan", "trains": .array(manhattan)],
                              ["direction": "Brooklyn", "divider": true, "trains": .array(brooklyn)]],

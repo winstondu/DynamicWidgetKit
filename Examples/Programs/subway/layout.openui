@@ -3,6 +3,7 @@ $lines = []
 $updated = 0
 $vacation = false
 $failed = false
+$locationDenied = false
 $groups = []
 $mediumGroups = []
 $soon = []
@@ -54,9 +55,13 @@ arrivalColumns = @Each(columns, "column", Box(@Each(column, "group", Row([
 arrivals = small ? smallRows : Row(arrivalColumns, 2, "start")
 
 emptyText = Text("Tap refresh to find a station", "sm")
+locationText = Col([
+    Text("Location off", "sm", "ink", "semibold"),
+    Text(small ? "Allow location, then tap refresh." : "Allow location in the app or Settings, then tap refresh.", small ? "xs" : "sm", "muted")
+], 1)
 vacationText = Text("Vacation mode — outside NYC", "sm")
 failureText = Text("No arrivals — tap refresh", "sm")
 noTrains = @Count(small ? $soon : columns) == 0
-content = $vacation ? vacationText : $failed ? failureText : $station == "" ? emptyText : noTrains ? failureText : arrivals
+content = $locationDenied ? locationText : $vacation ? vacationText : $failed ? failureText : $station == "" ? emptyText : noTrains ? failureText : arrivals
 
 root = Widget([header, smallTitle, content], large ? 4 : small ? 2 : 1.5, "start", "#000000", "dark")

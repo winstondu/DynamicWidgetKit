@@ -177,8 +177,11 @@ private actor ScriptSession {
     private func settle(_ id: Int, with result: Result<String, any Error>) {
         guard calls.removeValue(forKey: id) != nil else { return }
         switch result {
-        case .success(let json): settleCall?.call(withArguments: [id, true, json])
-        case .failure(let error): settleCall?.call(withArguments: [id, false, error.localizedDescription])
+        case .success(let json):
+            settleCall?.call(withArguments: [id, true, json])
+        case .failure(let error):
+            let code = if case WidgetError.denied = error { "denied" } else { "" }
+            settleCall?.call(withArguments: [id, false, error.localizedDescription, code])
         }
         failOnException()
     }
@@ -247,10 +250,16 @@ private enum JS {
               start(name, id, json);
             });
           }
-          return (id, ok, value) => {
+          return (id, ok, value, code) => {
             const call = pending.get(id);
             pending.delete(id);
-            if (ok) { call.resolve(JSON.parse(value)); } else { call.reject(new Error(value)); }
+            if (ok) {
+              call.resolve(JSON.parse(value));
+            } else {
+              const error = new Error(value);
+              if (code) { error.code = code; }
+              call.reject(error);
+            }
           };
         })
         """

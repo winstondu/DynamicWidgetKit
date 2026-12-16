@@ -74,14 +74,27 @@ struct ScriptTests {
     }
 
     @Test func rejectingCapabilityIsACatchableError() async throws {
-        let failing: ScriptCapability = { _ in throw WidgetError.denied("not allowed") }
+        struct TransientError: LocalizedError {
+            var errorDescription: String? { "try again" }
+        }
+        let denied: ScriptCapability = { _ in throw WidgetError.denied("not allowed") }
+        let transient: ScriptCapability = { _ in throw TransientError() }
         let source = """
             async function probe(ctx) {
-              try { await failing(1); } catch (error) { ctx.state.message = error.message; }
+              try { await denied(1); } catch (error) {
+                ctx.state.message = error.message;
+                ctx.state.code = error.code ?? "";
+              }
+              try { await transient(); } catch (error) {
+                ctx.state.otherMessage = error.message;
+                ctx.state.otherCode = error.code ?? "";
+              }
             }
             """
-        let state = try await ProgramScript.run("probe", in: source, state: [:], capabilities: ["failing": failing])
-        #expect(state == ["message": "not allowed"])
+        let state = try await ProgramScript.run(
+            "probe", in: source, state: [:], capabilities: ["denied": denied, "transient": transient]
+        )
+        #expect(state == ["message": "not allowed", "code": "denied", "otherMessage": "try again", "otherCode": ""])
     }
 
     @Test func mutatedStateIsTheResultWithoutAReturnValue() async throws {
