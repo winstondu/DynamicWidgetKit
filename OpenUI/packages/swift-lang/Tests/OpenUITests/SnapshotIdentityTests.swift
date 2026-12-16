@@ -10,6 +10,7 @@ import XCTest
 @MainActor enum SI {
     static var appeared = 0
     static var drawn: [String] = []
+    static var appearedTexts: [String] = []
 }
 
 @OpenUIName("Stack")
@@ -28,7 +29,7 @@ struct SIValue: View {
     var text: String
     var body: some View {
         let _ = SI.drawn.append(text)
-        Text(text).onAppear { SI.appeared += 1 }
+        Text(text).onAppear { SI.appeared += 1; SI.appearedTexts.append(text) }
     }
 }
 
@@ -51,15 +52,41 @@ final class SnapshotIdentityTests: XCTestCase {
                        state: try! OpenUIState(json: "{\"$count\":\(count)}"))
     }
 
-    func testANewSnapshotKeepsTheViewsOfTheLastOne() {
-        SI.appeared = 0
-        SI.drawn = []
-        let model = Model(snapshot(1))
+    func host(_ model: Model) -> NSWindow {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 200, height: 100), styleMask: [.borderless],
                               backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.contentView = NSHostingView(rootView: Host(model: model))
         window.orderFront(nil)
+        return window
+    }
+
+    func testAnEarlierSiblingChangingShapeKeepsTheViewsAfterIt() {
+        func snapshot(_ now: Bool, _ count: Int) -> OpenUISnapshot {
+            OpenUISnapshot(library: Self.library, source: """
+                $now = false
+                $count = 0
+                root = Stack([$now ? Value("now") : Stack([Value("a"), Value("b")]), Value("c" + $count)])
+                """, state: try! OpenUIState(json: "{\"$now\":\(now),\"$count\":\(count)}"))
+        }
+        SI.appearedTexts = []
+        SI.drawn = []
+        let model = Model(snapshot(false, 1))
+        let window = host(model)
+        settle(until: { SI.appearedTexts.contains("c1") })
+        model.snapshot = snapshot(true, 2)
+        settle(until: { SI.drawn.last == "c2" })
+        settle(until: { false }, timeout: 0.3)
+        XCTAssertTrue(SI.appearedTexts.contains("now"))
+        XCTAssertFalse(SI.appearedTexts.contains("c2"), "the later sibling was replaced, so its change cannot animate")
+        window.close()
+    }
+
+    func testANewSnapshotKeepsTheViewsOfTheLastOne() {
+        SI.appeared = 0
+        SI.drawn = []
+        let model = Model(snapshot(1))
+        let window = host(model)
         settle(until: { SI.drawn.last == "1" && SI.appeared == 2 })
         XCTAssertEqual(SI.appeared, 2)
         model.snapshot = snapshot(2)

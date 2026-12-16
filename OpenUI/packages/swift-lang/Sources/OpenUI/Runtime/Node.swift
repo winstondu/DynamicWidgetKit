@@ -18,7 +18,7 @@ final class Node {
 
     /// Unique for the life of the process (an observer's record key).
     @ObservationIgnored let id: Int
-    /// Unique within its tree, in creation order: the node's SwiftUI identity. The same program built
+    /// The node's SwiftUI identity, derived from its position in the tree. The same program built
     /// again in a new tree (a widget's next snapshot) gets the same keys, so SwiftUI keeps its views
     /// and can animate what changed.
     @ObservationIgnored let key: Int
