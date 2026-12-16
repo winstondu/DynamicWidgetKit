@@ -1126,7 +1126,7 @@ index c474855..bf92978 100644
          let key = text as NSString
          if let hit = parsed.object(forKey: key) { return hit.value }
 diff --git a/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Text/TextStyle.swift b/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Text/TextStyle.swift
-index d313ac2..c993154 100644
+index d313ac2..1db46ea 100644
 --- a/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Text/TextStyle.swift
 +++ b/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Text/TextStyle.swift
 @@ -13,14 +13,14 @@ import AppKit
@@ -1185,7 +1185,7 @@ index d313ac2..c993154 100644
      var metrics: TextMetrics
      var color: ThemeColor
      var italic = false
-@@ -222,44 +236,55 @@ struct WordStyle: Equatable, Sendable {
+@@ -222,45 +236,62 @@ struct WordStyle: Equatable, Sendable {
      }
  }
  
@@ -1233,9 +1233,11 @@ index d313ac2..c993154 100644
      }
  
 -    var body: some View {
++    @ViewBuilder
 +    package var body: some View {
          let (text, isEmpty) = rendered(theme: theme)
-         text
+-        text
++        let styled = text
              .foregroundStyle(style.color.color)
              .tint(style.color.color)
              .textLineHeight(style.metrics.height, font: style.baseFont)
@@ -1243,14 +1245,20 @@ index d313ac2..c993154 100644
 -            // Recreate the native text view when the drawn bytes change, even to an
 -            // equivalent spelling that AttributedString equality treats as unchanged.
 -            .id(exact)
-+            // Recreate the native text view when the drawn bytes change to an equivalent
-+            // spelling that AttributedString equality treats as unchanged. Other changes keep
-+            // the view, so a content transition can animate them.
-+            .id(spelling)
              .frame(height: isEmpty ? 0 : nil)
++        // Recreate the native text view only when the drawn bytes are not precomposed,
++        // so an equivalent respelling that AttributedString equality treats as unchanged
++        // redraws, while precomposed text avoids an explicit custom `.id(...)` wrapper
++        // that WidgetKit cannot match across timeline archives for `.numericText()`.
++        if let spelling {
++            styled.id(spelling)
++        } else {
++            styled
++        }
      }
  
-@@ -284,9 +309,10 @@ struct StyledWords: View {
+     /// The SwiftUI text and whether it draws nothing.
+@@ -284,9 +315,10 @@ struct StyledWords: View {
  /// cost; while the answer streams the text is plain, and it becomes selectable when it ends.
  struct SelectableOnceComplete: ViewModifier {
      @Environment(\.openUIIsStreaming) private var isStreaming

@@ -274,18 +274,24 @@ package struct StyledWords: View {
         self.init(words, style: WordStyle(metrics: metrics, color: color, strong: strong))
     }
 
+    @ViewBuilder
     package var body: some View {
         let (text, isEmpty) = rendered(theme: theme)
-        text
+        let styled = text
             .foregroundStyle(style.color.color)
             .tint(style.color.color)
             .textLineHeight(style.metrics.height, font: style.baseFont)
             .selectableOnceComplete()
-            // Recreate the native text view when the drawn bytes change to an equivalent
-            // spelling that AttributedString equality treats as unchanged. Other changes keep
-            // the view, so a content transition can animate them.
-            .id(spelling)
             .frame(height: isEmpty ? 0 : nil)
+        // Recreate the native text view only when the drawn bytes are not precomposed,
+        // so an equivalent respelling that AttributedString equality treats as unchanged
+        // redraws, while precomposed text avoids an explicit custom `.id(...)` wrapper
+        // that WidgetKit cannot match across timeline archives for `.numericText()`.
+        if let spelling {
+            styled.id(spelling)
+        } else {
+            styled
+        }
     }
 
     /// The SwiftUI text and whether it draws nothing.
