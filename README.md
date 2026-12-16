@@ -30,6 +30,7 @@ Travel, and refresh live NYC Subway arrivals. Select a preview to play the MP4.
 [<img src="https://assets.winstondu.com/readme-assets/dynamicwidgetkit/d2db4c3/subway.gif" width="400" alt="Live C train arrival times update at Kingston-Throop Avs in Brooklyn">](https://assets.winstondu.com/readme-assets/dynamicwidgetkit/d2db4c3/subway.mp4)
 
 Recorded with WidgetDemo and kit version 5 on the iOS 26.5 simulator.
+Use these recordings as a visual reference for the [WidgetDemo regression checks](#widgetdemo-regression-checks).
 
 ## Try the demo
 
@@ -54,6 +55,59 @@ screen. Download Counter, Travel, or Subway from the catalog, then browse the
 installed widget gallery at small, medium, and large widget sizes. Add
 **Display** to the Home Screen and select an installed program in its
 configuration.
+
+## WidgetDemo regression checks
+
+Before merging changes that affect the demo, catalog, example programs,
+renderer or action handling, run the [development tests](#development) and
+repeat the affected flows on the Home Screen. For shared rendering or intent
+changes, check all three programs. Add a regression test for any bug you fix.
+When changing expected behavior, update these checks and the corresponding tests.
+
+### Catalog and installation
+
+- **Default build.** Launch without an App Group. The app shows setup directions.
+  Add Display before installing anything and check that it points to Console.
+  Use Console to page forward and back through compatible programs, two per page.
+  Download each example. Its status should become **Downloaded** and it should
+  appear in **Edit Widget → Widget** on Display. Select a different program for
+  each placement.
+- **Shared App Group.** With the [setup above](#try-the-demo), check that the
+  app and Console see the same downloads. Select an app-installed document in
+  Display and confirm a widget tap persists when you reopen the app. Removing
+  that document should prompt you to choose another on the affected Display.
+- **Upgrades.** Set a nonzero count, check a packing item and refresh Subway
+  before installing a compatible update. Check that the same placements still
+  work and retain compatible state, including the saved board before refresh.
+  Use the [upgrade fixtures](Examples/WidgetDemo/Tests/DemoTests.swift) when
+  the catalog has no newer revision.
+
+### Rendering and interaction
+
+Check small, medium and large in light and dark appearance. The first frame
+must contain readable text and usable controls, without clipping, yellow
+backgrounds or red prohibition symbols. Subway uses a dark board in both
+appearances. Check the installed widget as well as the generated snapshots.
+Image rendering alone can miss platform views that WidgetKit cannot archive.
+
+| Program | Action and expected result |
+| --- | --- |
+| Counter | Reset to zero, tap **Add one** twice quickly and verify 2. Reset again and verify 0. Repeat using the small icon buttons and the larger labeled buttons. |
+| Travel | Check Passport and Charger. Both labels strike through, the count reads **2 of 3 packed**, and the progress bar fills two thirds. Toggle Wallet on and off. **Clear list** clears all three checks and returns the count and bar to zero. |
+| NYC Subway | Grant location access and simulate Brooklyn at `40.6782, -73.9442`. Tap **Refresh**. Check the station, route badges and ETAs. Medium and large show destinations by direction and a relative update time. The station and refresh button must remain visible as that label grows. Refresh again and verify the age resets. |
+
+The Nostrand Av test fixture yields **2, 4 and 12 arrivals** in small, medium
+and large. Live service varies. Verify that expired fixture arrivals give
+**No arrivals — tap refresh**, and that refreshing more than 25 miles from
+the nearest station shows vacation mode. The location smoke test can skip
+without permission or a nearby simulated location. Report any skips with
+the OS, widget size and program revision tested.
+
+For each interaction, check both the saved state and the visible update without
+leaving the Home Screen. Record any delay and whether a page swipe was needed.
+On the iOS 27 simulator, Counter reset and Subway refresh sometimes saved
+successfully while the tile still showed the previous frame. Track that as a
+redraw issue even if the intent replay test passes.
 
 ## Where the example widgets come from
 
