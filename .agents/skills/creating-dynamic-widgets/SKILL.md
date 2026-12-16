@@ -1,6 +1,6 @@
 ---
 name: creating-dynamic-widgets
-description: Author, validate and snapshot a DynamicWidgetKit program bundle (layout.openui, actions.js, state.json). Use when adding or changing a downloadable widget under Examples/Programs.
+description: Author, validate and snapshot a DynamicWidgetKit program bundle (layout.openui, actions.js). Use when adding or changing a downloadable widget under Examples/Programs.
 ---
 
 # Creating dynamic widgets
@@ -11,15 +11,15 @@ Copy the closest example in `Examples/Programs/`. Use `counter` for local action
 
 ## 1. Bundle
 
-`Examples/Programs/<key>/` holds `program.json` and `layout.openui`, `actions.js`, `state.json`.
+`Examples/Programs/<key>/` holds `program.json` and `layout.openui`, `actions.js`.
 
-- **Manifest:** `programKey` (matches the directory, `^[a-z0-9_-]+$`), `revision`, `title`, `summary`, `families`, `permissions` (capability names such as `"location"`; the host must provide each one or install fails), `network` (exact lowercase hosts), `kitVersion: 5` (`WidgetProgram.kitVersion`: the component library, OpenUILang version, JS context and bundle format the program is written for; the runtime rejects any other value), and an optional `refresh` (a JS function name). There is no `libraryVersion` or `languageVersion`.
-- **State:** declare every persisted key in the layout as `$key = <default>` and in `state.json`; keep both defaults equal (`@Reset` uses the layout's). `state.json` cannot add keys. Never declare `$family` or `$now`.
+- **Manifest:** `programKey` (matches the directory, `^[a-z0-9_-]+$`), `revision`, `title`, `summary`, `families`, `permissions` (capability names such as `"location"`; the host must provide each one or install fails), `network` (exact lowercase hosts), `kitVersion: 6` (`WidgetProgram.kitVersion`: the component library, OpenUILang version, JS context and bundle format the program is written for; the runtime rejects any other value), and an optional `refresh` (a JS function name). There is no `libraryVersion` or `languageVersion`.
+- **State:** declare every persisted key in the layout as `$key = <default>`; that is its only default (and what `@Reset` restores). Never declare `$family` or `$now`.
 - **Limits:** layout 32 KiB UTF-8, JS 128 KiB UTF-8, encoded state 64 KiB, and encoded program/download bundle 256 KiB.
 
 ## 2. Layout
 
-Use kit version 5 positional arguments. Read `Tests/DynamicWidgetCoreTests/Fixtures/kit-library.json` for the exact signatures and choices, and `README.md` for the widget restrictions. Skip an optional argument with `null`.
+Use kit version 6 positional arguments. Read `Tests/DynamicWidgetCoreTests/Fixtures/kit-library.json` for the exact signatures and choices, and `README.md` for the widget restrictions. Skip an optional argument with `null`.
 
 ```text
 Widget(children, gap?, align?, background?, scheme?)

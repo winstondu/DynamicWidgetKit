@@ -15,8 +15,8 @@ npm run dev
 
 Tests use isolated local D1 and R2 instances. The local seed and development
 server share Wrangler's local state. Open the URL printed by Wrangler to browse.
-`GET /v1/programs?kit=5` lists, for each program, the newest revision
-published for exactly kit version 5 (the current examples' version); programs
+`GET /v1/programs?kit=6` lists, for each program, the newest revision
+published for exactly kit version 6 (the current examples' version); programs
 without one are absent and `total` counts only the matching programs. Apps send the kit version of their
 build (`WidgetProgram.kitVersion`). `kit` must be a positive integer; anything
 else is a 400. Without `kit` the listing has the newest revision of every
@@ -42,8 +42,8 @@ npx wrangler d1 execute dynamicwidgetkit --remote --file=.wrangler/seed.sql
 npx wrangler deploy
 ```
 
-The SQL generator and R2 uploader both read the three files in
-`../Examples/Programs/<key>/`. The directory name must match the manifest's
+The SQL generator and R2 uploader both read `program.json`, `layout.openui`
+and `actions.js` in `../Examples/Programs/<key>/`. The directory name must match the manifest's
 program key. The seed assembles the versioned bundle and writes it under
 `.wrangler/bundles/` for inspection and local use. The uploader sends the
 original bytes to

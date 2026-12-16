@@ -19,7 +19,6 @@ const programs = readdirSync(directory).sort().map(programKey => {
     files: {
       "layout.openui": readFileSync(join(path, "layout.openui"), "utf8"),
       "actions.js": readFileSync(join(path, "actions.js"), "utf8"),
-      "state.json": JSON.parse(readFileSync(join(path, "state.json"), "utf8")),
     },
   };
   const bytes = Buffer.from(JSON.stringify(bundle, null, 2) + "\n");

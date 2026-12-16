@@ -139,7 +139,6 @@ async function showSource(item, url) {
     const sources = {
       "layout.openui": files["layout.openui"],
       "actions.js": files["actions.js"],
-      "state.json": JSON.stringify(files["state.json"], null, 2) + "\n",
     };
     function select(format) {
       for (const button of formats) button.ariaPressed = String(button.dataset.format === format);
