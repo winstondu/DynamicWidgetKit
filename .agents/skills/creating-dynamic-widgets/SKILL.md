@@ -1,6 +1,6 @@
 ---
 name: creating-dynamic-widgets
-description: Author, validate, snapshot, version and publish a DynamicWidgetKit program bundle (layout.openui, actions.js, state.json). Use when adding or changing a downloadable widget under Examples/Programs.
+description: Author, validate and snapshot a DynamicWidgetKit program bundle (layout.openui, actions.js, state.json). Use when adding or changing a downloadable widget under Examples/Programs.
 ---
 
 # Creating dynamic widgets
@@ -82,16 +82,6 @@ Run from the repository root on a Mac with Xcode 27 and Swift 6.4. Set `SIMULATO
 
 ```sh
 swift build && swift test
-npm --prefix Server install
-npm --prefix Server test
 xcodebuild test -project Examples/WidgetDemo/WidgetDemo.xcodeproj -scheme WidgetDemo \
     -destination "platform=iOS Simulator,id=$SIMULATOR_UDID"
 ```
-
-## 5. Version and publish
-
-- The kit version 5 examples are Counter revision 5, Travel revision 4 and Subway revision 7. Check the catalog filter with `GET /v1/programs?kit=5`.
-- Published bytes are immutable. Any change to a published bundle means `revision + 1`, keeping every old state key compatible, or installed widgets stay on the old revision. Revision numbers are unique per program across kit versions.
-- The catalog lists, for `GET /v1/programs?kit=N`, each program's newest revision with exactly `kitVersion: N`; apps send their build's kit version. When `WidgetProgram.kitVersion` changes, port each program and publish it as a new revision with the new `kitVersion` (its D1 row carries `kit_version`). Old apps keep receiving the newest revision for their version; publish fixes for them as further revisions with the old `kitVersion`, then republish the newest kit version's program as a higher revision too: an installed document never moves to a lower revision, so an updated app could not replace an old-kit revision numbered above its own. Bundles for older kit versions do not load in a newer build.
-- `npm --prefix Server test` runs TypeScript checks and Node tests; update the revisions pinned in `Server/test/catalog.test.mjs`. `npm --prefix Server run seed:sql` writes `.wrangler/seed.sql` and bundle files under `.wrangler/bundles/<key>/<revision>/<sha256>.json`; it computes each digest but does not print it.
-- Publish **only the new revision**: upload that one R2 object, then insert its D1 row. Don't run the full remote seed, which re-uploads each current bundle and upserts catalog rows. Then check that the API digest, the download hash, the 304 response and the website source tabs match.
