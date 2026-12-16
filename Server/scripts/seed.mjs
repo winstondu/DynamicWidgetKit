@@ -8,10 +8,11 @@ const directory = "../Examples/Programs";
 const programs = readdirSync(directory).sort().map(programKey => {
   const path = join(directory, programKey);
   const manifest = JSON.parse(readFileSync(join(path, "program.json"), "utf8"));
-  const { revision, title, summary, permissions, network, families, refresh, libraryVersion, languageVersion } = manifest;
+  const { revision, title, summary, permissions, network, families, refresh, kitVersion } = manifest;
   if (!/^[a-z0-9_-]+$/.test(programKey) || manifest.programKey !== programKey
-      || !Number.isSafeInteger(revision) || revision < 1) {
-    throw new Error("Invalid key or revision in " + programKey);
+      || !Number.isSafeInteger(revision) || revision < 1 || !Number.isSafeInteger(kitVersion) || kitVersion < 1
+      || "libraryVersion" in manifest || "languageVersion" in manifest) {
+    throw new Error("Invalid key, revision or kit version in " + programKey);
   }
   const bundle = {
     ...manifest,
@@ -23,18 +24,18 @@ const programs = readdirSync(directory).sort().map(programKey => {
   };
   const bytes = Buffer.from(JSON.stringify(bundle, null, 2) + "\n");
   const digest = createHash("sha256").update(bytes).digest("hex");
-  const metadata = { title, summary, permissions, network, families, ...(refresh && { refresh }), libraryVersion, languageVersion };
+  const metadata = { title, summary, permissions, network, families, ...(refresh && { refresh }), kitVersion };
   const position = order.includes(programKey) ? order.indexOf(programKey) : order.length;
-  return { programKey, revision, digest, metadata, position, bytes };
+  return { programKey, revision, kitVersion, digest, metadata, position, bytes };
 });
 
 function quote(value) {
   return "'" + value.replaceAll("'", "''") + "'";
 }
 
-function upsert({ programKey, revision, digest, metadata, position }) {
-  return `INSERT INTO programs (program_key, revision, sort_order, digest, metadata)
-VALUES (${quote(programKey)}, ${revision}, ${position}, ${quote(digest)}, ${quote(JSON.stringify(metadata))})
+function upsert({ programKey, revision, kitVersion, digest, metadata, position }) {
+  return `INSERT INTO programs (program_key, revision, sort_order, digest, metadata, kit_version)
+VALUES (${quote(programKey)}, ${revision}, ${position}, ${quote(digest)}, ${quote(JSON.stringify(metadata))}, ${kitVersion})
 ON CONFLICT (program_key, revision, digest) DO UPDATE SET sort_order = excluded.sort_order;`;
 }
 

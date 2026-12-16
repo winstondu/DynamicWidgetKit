@@ -5,7 +5,7 @@ import WidgetKit
 struct Library: View {
     @Environment(\.scenePhase) private var phase
     @State private var documents: [WidgetDocument] = []
-    @State private var snapshot: CatalogSnapshot?
+    @State private var snapshot: CatalogBrowser.Snapshot?
     @State private var busy = false
     @State private var presentation = LibraryPresentation()
 
@@ -101,7 +101,7 @@ struct Library: View {
     }
 
     private func catalogRow(_ item: CatalogItem) -> some View {
-        let status = snapshot?.status(item) ?? "Download"
+        let status = snapshot?.status(item) ?? .download
         return VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 12) {
                 icon(item.id)
@@ -110,30 +110,30 @@ struct Library: View {
                     Text(item.permissionText).font(.caption.weight(.medium)).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Button(status) { download(item) }
+                Button(status.title) { download(item) }
                 .buttonStyle(.bordered).buttonBorderShape(.capsule).font(.caption.bold())
-                .disabled(busy || status == "Downloaded" || status == "Downloading…")
+                .disabled(busy || !status.canDownload)
                 .accessibilityIdentifier("download-" + item.id)
             }
             Text(item.summary).font(.subheadline).foregroundStyle(.secondary)
         }.padding(.vertical, 8)
     }
 
-    private func navigate(_ direction: WidgetCatalog.Direction) {
+    private func navigate(_ direction: CatalogBrowser.Direction) {
         guard !busy else { return }
         busy = true
         Task { await navigateCatalog(direction) }
     }
 
-    private func navigateCatalog(_ direction: WidgetCatalog.Direction) async {
+    private func navigateCatalog(_ direction: CatalogBrowser.Direction) async {
         defer { busy = false; reload(); Demo.reload() }
-        try? await Demo.catalog().navigate(direction)
+        try? await Demo.browser().navigate(direction)
     }
 
     private func reload() {
         do {
             documents = try Demo.store().documents()
-            snapshot = try Demo.catalog().snapshot()
+            snapshot = try Demo.browser().snapshot()
         } catch { presentation.error = error.localizedDescription }
     }
 
@@ -283,8 +283,8 @@ private struct WidgetGallery: View {
             HStack(alignment: .top, spacing: 18) {
                 ForEach(sizes, id: \.1) { family, title, width, height in
                     VStack(spacing: 10) {
-                        DynamicWidgetView(widget: DynamicWidget(document: document), date: .now, family: family)
-                            .widgetActionHandler(.perform { try? await WidgetHost.perform($0) })
+                        DynamicWidgetView(widget: DynamicWidget(document: document), family: family)
+                            .widgetActionHandler(.perform { try? await Demo.host().perform($0) })
                             .frame(width: width, height: height, alignment: .topLeading)
                             .clipShape(RoundedRectangle(cornerRadius: 22))
                             .shadow(color: .black.opacity(0.12), radius: 14, y: 7)

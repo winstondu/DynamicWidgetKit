@@ -1,0 +1,38 @@
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Functions/FunctionSupport.swift	Expose conversions to app inputs and retain the exponent when rounding Range values on Darwin.
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/Button.swift	Expose button appearance and the closure initializer to Timer with package access.
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/Controls.swift	Share field names, rules, input values and option models with package access.
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/Field.swift	Expose field containers and styling to app controls with package access.
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/IntelligentUI.swift	Cut upstream lines 19–25, 33–36 and 52–72 to inject app metatypes in spec order and share layout notes.
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/IntelligentUILibrary.swift	Register the nine live components in the full app library (upstream IntelligentUI.swift:52–72).
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/IntelligentUIShared.swift	Register components and groups shared by widgets and the main iOS app.
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Layout/FlexLayout.swift	Expose layoutPoints with package access for component sizing.
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Layout/LayoutChildren.swift	Recognize Celebration by name and expose layout children, clipping and typography with package access.
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Layout/LayoutPanel.swift	Expose panel construction for app Form with package access.
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Layout/Popover.swift	Use shared names for interactive app controls and expose popover styling with package access.
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Layout/ScrollStart.swift	Expose the scroll view to app controls with package access.
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Media/LucideGlyph.swift	Expose Lucide drawing to app controls with package access.
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/OpenUIIntelligentUIAppExports.swift	Re-export the shared library and app engine from the app module.
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Play/Celebration/CelebrationHost.swift	Expose the celebration clock, activity and lifetime to Celebration with package access.
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Text/InlineText.swift	Expose inline parsing to Flashcard with package access.
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Text/TextStyle.swift	Share text styling with Flashcard, measure extension line height with Core Text and let widgets disable text selection.
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Theme/ForegroundStyle.swift	Expose intelligent foreground styling to the kit with package access.
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Theme/OnColor.swift	Expose contrasting ink selection to the kit with package access.
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Theme/ReduceMotion.swift	Expose the resolved Reduce Motion value to app components with package access.
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Theme/Theme.swift	Expose ink-aware theme selection with package access.
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Theme/ThemeColor.swift	Expose translucent colors and ASCII digit checking to app controls with package access.
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Theme/ThemeLookup.swift	Resolve kit color props through the library token and CSS rules.
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Types.swift	Expose shared component prop types with package access and preserve Sendable on OIUAlign.
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Values/Values.swift	Expose JavaScript whitespace trimming to Input with package access.
+packages/libraries/intelligent-ui-swift/Tests/OpenUIIntelligentUITests/AppComponentNamesTests.swift	Check the shared app component names and the shared library subset against the full app library.
+packages/libraries/intelligent-ui-swift/Tests/OpenUIIntelligentUITests/ChoiceDrawingTests.swift	Import app internals for SliderRange and CivilDay.
+packages/libraries/intelligent-ui-swift/Tests/OpenUIIntelligentUITests/ExamplesTests.swift	Import the full library.
+packages/libraries/intelligent-ui-swift/Tests/OpenUIIntelligentUITests/Harness.swift	Import live library, focus native fields, read selectable text and render 2x bitmaps on 1x displays.
+packages/libraries/intelligent-ui-swift/Tests/OpenUIIntelligentUITests/PerformanceTests.swift	Import the full library and live view initializer for streaming tests.
+packages/libraries/intelligent-ui-swift/Tests/OpenUIIntelligentUITests/PlayTests.swift	Import app internals for CelebrationTrigger.
+packages/libraries/intelligent-ui-swift/Tests/OpenUIIntelligentUITests/SpecParityTests.swift	Import the full library to compare its spec with upstream.
+packages/libraries/intelligent-ui-swift/Tests/OpenUIIntelligentUITests/SvgDrawingTests.swift	Import the full library for the drawing spec.
+packages/libraries/intelligent-ui-swift/Tests/OpenUIIntelligentUITests/TableTests.swift	Read selectable text from NSTextField on macOS 26.
+packages/libraries/intelligent-ui-swift/Tests/OpenUIIntelligentUITests/TextDrawingTests.swift	Verify short text fragments by their native frames and pixels.
+packages/libraries/intelligent-ui-swift/Tests/OpenUIIntelligentUITests/TimerDrawingTests.swift	Import app internals for TimerCountdown.
+Tools/intended/I2.txt	Record I2 changes
+packages/libraries/intelligent-ui-swift/Tests/OpenUIIntelligentUITests/CodeDrawingTests.swift	Account for outward pixel rounding of the selectable text field.

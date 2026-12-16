@@ -5,21 +5,22 @@ import WidgetKit
 
 struct ConsoleEntry: TimelineEntry {
     let date = Date()
-    var catalog: CatalogSnapshot?
+    let displaySize: CGSize
+    var catalog: CatalogBrowser.Snapshot?
     var sample = false
 }
 
 struct ConsoleProvider: TimelineProvider {
-    func placeholder(in context: Context) -> ConsoleEntry { ConsoleEntry(sample: true) }
+    func placeholder(in context: Context) -> ConsoleEntry { ConsoleEntry(displaySize: context.displaySize, sample: true) }
 
     func getSnapshot(in context: Context, completion: @escaping (ConsoleEntry) -> Void) {
-        completion(context.isPreview ? placeholder(in: context) : ConsoleEntry(catalog: try? Demo.catalog().snapshot()))
+        completion(context.isPreview ? placeholder(in: context) : ConsoleEntry(displaySize: context.displaySize, catalog: try? Demo.browser().snapshot()))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<ConsoleEntry>) -> Void) {
-        let catalog = try? Demo.catalog().snapshot()
-        let pending = catalog?.statuses.values.contains("Downloading…") == true
-        completion(Timeline(entries: [ConsoleEntry(catalog: catalog)],
+        let catalog = try? Demo.browser().snapshot()
+        let pending = catalog?.statuses.values.contains(.downloading) == true
+        completion(Timeline(entries: [ConsoleEntry(displaySize: context.displaySize, catalog: catalog)],
                             policy: pending ? .after(.now.addingTimeInterval(120)) : .never))
     }
 }
@@ -37,17 +38,13 @@ struct ConsoleWidget: Widget {
         .configurationDisplayName("Console")
         .description("Browse and download widgets for Display.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
-        .onBackgroundURLSessionEvents(matching: Demo.sessionID) { _, completion in
-            guard let transfers = Demo.transfers else { completion(); return }
-            transfers.resumeEvents(completion: completion)
-        }
     }
 }
 
 private struct ConsoleView: View {
     let entry: ConsoleEntry
     @Environment(\.widgetFamily) private var family
-    private var small: Bool { family == .systemSmall }
+    private var small: Bool { family == .systemSmall || entry.displaySize.width < 250 }
     private var large: Bool { family == .systemLarge }
     private let lime = Color(red: 0.84, green: 0.98, blue: 0.46)
 
@@ -107,7 +104,7 @@ private struct ConsoleView: View {
         }.lineLimit(1).minimumScaleFactor(0.75).foregroundStyle(.white)
     }
 
-    private func largeCard(_ item: CatalogItem, status: String, single: Bool) -> some View {
+    private func largeCard(_ item: CatalogItem, status: CatalogBrowser.Status, single: Bool) -> some View {
         let layout = single ? AnyLayout(VStackLayout(spacing: 14)) : AnyLayout(HStackLayout(spacing: 10))
         return VStack(alignment: single ? .center : .leading, spacing: 12) {
             layout {
@@ -133,22 +130,22 @@ private struct ConsoleView: View {
     }
 
     @ViewBuilder
-    private func download(_ item: CatalogItem, status: String) -> some View {
-        let inactive = status == "Downloaded" || status == "Downloading…"
+    private func download(_ item: CatalogItem, status: CatalogBrowser.Status) -> some View {
+        let inactive = !status.canDownload
         let label = Group {
             if small {
                 let symbol = switch status {
-                case "Downloaded": "checkmark"
-                case "Downloading…": "hourglass"
-                case "Retry": "arrow.clockwise"
-                case "Update": "arrow.triangle.2.circlepath"
-                default: "arrow.down"
+                case .downloaded: "checkmark"
+                case .downloading: "hourglass"
+                case .retry: "arrow.clockwise"
+                case .update: "arrow.triangle.2.circlepath"
+                case .download: "arrow.down"
                 }
                 Image(systemName: symbol).font(.caption.bold()).frame(width: 28, height: 28)
             } else {
                 VStack(spacing: 1) {
-                    Text(status).font(.caption.bold())
-                    if status == "Downloaded" {
+                    Text(status.title).font(.caption.bold())
+                    if status == .downloaded {
                         Text("Choose in Display").font(.system(size: 9))
                     }
                 }.padding(.horizontal, 9).frame(minHeight: 32)
@@ -158,15 +155,15 @@ private struct ConsoleView: View {
         .background(inactive ? lime.opacity(0.12) : lime, in: Capsule())
         if inactive {
             label.accessibilityElement(children: .combine)
-                .accessibilityLabel("\(status) \(item.title)")
-                .accessibilityHint(status == "Downloaded" ? "Choose in Display" : "")
+                .accessibilityLabel("\(status.title) \(item.title)")
+                .accessibilityHint(status == .downloaded ? "Choose in Display" : "")
         } else {
             Button(intent: DownloadIntent(item)) { label }
-                .buttonStyle(.plain).accessibilityLabel("\(status) \(item.title)")
+                .buttonStyle(.plain).accessibilityLabel("\(status.title) \(item.title)")
         }
     }
 
-    private func nav(_ direction: WidgetCatalog.Direction, _ symbol: String, _ label: String) -> some View {
+    private func nav(_ direction: CatalogBrowser.Direction, _ symbol: String, _ label: String) -> some View {
         Button(intent: BrowseIntent(direction)) {
             Image(systemName: symbol).font(.caption.bold()).frame(width: 26, height: 26)
                 .background(.white.opacity(0.14), in: Circle())

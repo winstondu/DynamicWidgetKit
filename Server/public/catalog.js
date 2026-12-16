@@ -126,7 +126,7 @@ async function showSource(item, url) {
   };
   dialog.querySelector("h2").textContent = item.title;
   dialog.querySelector("#revision").textContent =
-    `Revision ${item.revision} · OpenUI ${item.languageVersion} · Library ${item.libraryVersion}`;
+    `Revision ${item.revision} · DynamicWidgetKit version ${item.kitVersion}`;
   dialog.querySelector("#privacy").hidden = !item.permissions.includes("location");
   code.textContent = "Loading…";
   dialog.querySelector(".actions").hidden = true;

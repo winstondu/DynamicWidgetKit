@@ -4,7 +4,7 @@ import WidgetKit
 
 @main
 struct DemoWidgets: WidgetBundle {
-    init() { WidgetHost.register(Demo.host) }
+    init() { WidgetHost.register { try Demo.host() } }
 
     var body: some Widget {
         ConsoleWidget()

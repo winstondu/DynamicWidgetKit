@@ -1,0 +1,8 @@
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/AppComponentNames.swift	Expose names of app components used for shared structural checks.
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/Button.swift	Deliver actions via OpenUIPressButton and keep a local initializer for Timer.
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/Checkbox.swift	Deliver toggles through the field press.
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/IconButton.swift	Deliver optional icon actions through OpenUIPressButton.
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/Pressable.swift	Deliver optional actions through OpenUIPressButton and read app labels by name.
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/RadioGroup.swift	Deliver list, pill and card selections through field presses.
+packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/SegmentedControl.swift	Deliver segment selections through field presses.
+Tools/intended/I1.txt	Record I1 changes
