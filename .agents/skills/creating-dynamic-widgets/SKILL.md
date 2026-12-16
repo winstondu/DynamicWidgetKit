@@ -81,10 +81,6 @@ Branch on `$family`. Use the extra width in medium and the extra height in large
 Run from the repository root on a Mac with Xcode 27 and Swift 6.4. Set `SIMULATOR_UDID` to an installed iOS 18+ simulator's identifier. Regenerate the demo with XcodeGen after changing `project.yml`.
 
 ```sh
-swift build --package-path OpenUI
-(cd OpenUI && xcodebuild -scheme OpenUIIntelligentUI -destination 'generic/platform=iOS' build)
-swift test --package-path OpenUI/packages/swift-lang
-swift test --package-path OpenUI/packages/libraries/intelligent-ui-swift
 swift build && swift test
 npm --prefix Server install
 npm --prefix Server test
