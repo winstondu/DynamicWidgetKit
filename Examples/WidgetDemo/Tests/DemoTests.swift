@@ -11,6 +11,31 @@ import XCTest
 import DynamicWidgetKitIntents
 
 final class DemoTests: XCTestCase {
+    @MainActor
+    func testWidgetTextDoesNotInstallUIKitTextInputs() throws {
+        let program = try loadProgram("counter")
+        let document = WidgetDocument(id: "counter", title: program.title, program: program,
+                                      state: ["count": 3], stateVersion: 1, updatedAt: .now)
+        let widget = DynamicWidget(document: document)
+        XCTAssertNil(widget.failure)
+        let view = DynamicWidgetView(widget: widget, family: .systemSmall)
+            .executesWidgetActionsInExtension()
+            .frame(width: 158, height: 158)
+
+        // ImageRenderer omits the selection views that WidgetKit cannot archive.
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let window = try XCTUnwrap(scenes.compactMap(\.keyWindow).first)
+        let host = UIHostingController(rootView: view)
+        window.addSubview(host.view)
+        defer { host.view.removeFromSuperview() }
+        host.view.layoutIfNeeded()
+
+        func containsTextInput(_ view: UIView) -> Bool {
+            view is UITextInput || view.subviews.contains(where: containsTextInput)
+        }
+        XCTAssertFalse(containsTextInput(host.view))
+    }
+
     func testSharedContainer() throws {
         XCTAssertNoThrow(try Demo.store().documents())
     }

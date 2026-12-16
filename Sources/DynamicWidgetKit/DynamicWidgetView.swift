@@ -62,6 +62,7 @@ public struct DynamicWidgetView: View {
         } else if let state = widget.states[family] {
             if let snapshot = try? snapshot(state), snapshot.hasRoot {
                 OpenUISnapshotView(snapshot)
+                    .environment(\.intelligentTextSelectionEnabled, false)
                     .openUIPressDelivery(delivery)
                     .intelligentUIViewport(displaySize ?? nominalSize)
                     .privacySensitive(widget.sensitive)
