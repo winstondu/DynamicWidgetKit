@@ -127,10 +127,35 @@ function parseTrains(feed, now) {
     .slice(0, 2);
 }
 
+function isLocationDenied(error) {
+  if (!error) return false;
+  if (error.code === "denied") return true;
+  const message = String(error.message || "");
+  return message.includes("Allow location") || message.includes("Allow widget location");
+}
+
 async function refresh(ctx) {
   const previous = ctx.state;
+  let fix;
   try {
-    const fix = await location();
+    fix = await location();
+  } catch (error) {
+    if (isLocationDenied(error)) {
+      return Object.assign(previous, {
+        station: "", lines: [], updated: 0,
+        vacation: false, failed: false, locationDenied: true,
+        groups: [], mediumGroups: [], soon: [], largeColumns: []
+      });
+    }
+    if (previous.station) {
+      return Object.assign(previous, { failed: true, locationDenied: false });
+    }
+    return Object.assign(previous, {
+      failed: true, vacation: false, locationDenied: false, updated: Math.floor(ctx.now / 1000),
+      groups: [], mediumGroups: [], soon: [], largeColumns: []
+    });
+  }
+  try {
     const nearest = STATIONS.reduce((best, station) => {
       const distance = haversine(fix, station);
       return !best || distance < best.distance ? { station, distance } : best;
@@ -139,7 +164,8 @@ async function refresh(ctx) {
     if (nearest.distance > 40234) {
       return Object.assign(previous, {
         station: "", lines: [], updated: Math.floor(ctx.now / 1000),
-        vacation: true, failed: false, groups: [], mediumGroups: [], soon: [], largeColumns: []
+        vacation: true, failed: false, locationDenied: false,
+        groups: [], mediumGroups: [], soon: [], largeColumns: []
       });
     }
     const station = nearest.station;
@@ -180,6 +206,7 @@ async function refresh(ctx) {
       updated: Math.floor(ctx.now / 1000),
       vacation: false,
       failed: false,
+      locationDenied: false,
       groups,
       mediumGroups,
       soon,
@@ -187,11 +214,10 @@ async function refresh(ctx) {
     });
   } catch {
     if (previous.station) {
-      previous.failed = true;
-      return previous;
+      return Object.assign(previous, { failed: true, locationDenied: false });
     }
     return Object.assign(previous, {
-      failed: true, vacation: false, updated: Math.floor(ctx.now / 1000),
+      failed: true, vacation: false, locationDenied: false, updated: Math.floor(ctx.now / 1000),
       groups: [], mediumGroups: [], soon: [], largeColumns: []
     });
   }

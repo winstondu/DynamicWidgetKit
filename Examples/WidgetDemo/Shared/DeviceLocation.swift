@@ -1,4 +1,5 @@
 import CoreLocation
+import DynamicWidgetKit
 import Foundation
 
 /// One location fix for a widget refresh, read from `CLLocationUpdate.liveUpdates()`.
@@ -11,12 +12,10 @@ enum DeviceLocation {
     private static let deadline: Duration = .seconds(5)
 
     private enum Failure: LocalizedError {
-        case permission, widgetPermission, unavailable, timeout
+        case unavailable, timeout
 
         var errorDescription: String? {
             switch self {
-            case .permission: "Allow location in the app, then refresh."
-            case .widgetPermission: "Allow widget location in Settings, then refresh."
             case .unavailable: "Location unavailable. Try refreshing again."
             case .timeout: "Location timed out. Try refreshing again."
             }
@@ -45,7 +44,7 @@ enum DeviceLocation {
     private static func firstFix() async throws -> CLLocation? {
         for try await update in CLLocationUpdate.liveUpdates() {
             if update.authorizationDenied || update.authorizationDeniedGlobally || update.authorizationRestricted {
-                throw Failure.permission
+                throw WidgetError.denied("Allow location in the app, then refresh.")
             }
             if let location = update.location, usable(location, maxAge: freshAge) { return location }
         }
@@ -53,15 +52,15 @@ enum DeviceLocation {
         throw Failure.unavailable
     }
 
-    private static func authorizationError(_ manager: CLLocationManager) -> Failure? {
+    private static func authorizationError(_ manager: CLLocationManager) -> WidgetError? {
         switch manager.authorizationStatus {
         case .authorizedAlways, .authorizedWhenInUse:
             if Bundle.main.bundleURL.pathExtension == "appex", !manager.isAuthorizedForWidgetUpdates {
-                return .widgetPermission
+                return .denied("Allow widget location in Settings, then refresh.")
             }
             return nil
         default:
-            return .permission
+            return .denied("Allow location in the app, then refresh.")
         }
     }
 
