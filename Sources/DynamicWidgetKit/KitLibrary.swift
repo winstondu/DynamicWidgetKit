@@ -16,10 +16,10 @@ enum KitLibrary {
         ]
         let groups = [
             OpenUIGroup("Widget", components),
-            OpenUIGroup("Layout", IntelligentUI.widgetLayout.filter { openUI.contains($0.openUIComponentName) }),
-            OpenUIGroup("Text", IntelligentUI.widgetText.filter { openUI.contains($0.openUIComponentName) }),
-            OpenUIGroup("Inputs", IntelligentUI.widgetInputs.filter { openUI.contains($0.openUIComponentName) }),
-            OpenUIGroup("Media and data", IntelligentUI.widgetMedia.filter { openUI.contains($0.openUIComponentName) })
+            OpenUIGroup("Layout", IntelligentUI.sharedLayout.filter { openUI.contains($0.openUIComponentName) }),
+            OpenUIGroup("Text", IntelligentUI.sharedText.filter { openUI.contains($0.openUIComponentName) }),
+            OpenUIGroup("Inputs", IntelligentUI.sharedInputs.filter { openUI.contains($0.openUIComponentName) }),
+            OpenUIGroup("Media and data", IntelligentUI.sharedMedia.filter { openUI.contains($0.openUIComponentName) })
         ]
         return OpenUILibrary(
             root: KitWidget.self,

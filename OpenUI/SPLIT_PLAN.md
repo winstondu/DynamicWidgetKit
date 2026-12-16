@@ -96,7 +96,7 @@ DynamicWidgetKit/
 - **The shared package** holds the engine, the widget-safe library, and every file those name.
 - **The app package** holds the rest.
 - **Cheap cuts only.** Where a shared file knows an app component only by name, the reference is cut with a small edit (§3.4).
-- **Carousel and Popover stay shared but inert.** They compile and are not registered in `widgetLibrary`. Shared code reads them structurally (Pressable, LayoutChildren, ListItem), so moving them would cost about 43 more promotions (D2).
+- **Carousel and Popover stay shared but inert.** They compile and are not registered in `sharedLibrary`. Shared code reads them structurally (Pressable, LayoutChildren, ListItem), so moving them would cost about 43 more promotions (D2).
 - **Queries stay shared and dormant.**
 
 ### 1.3 The packages
@@ -172,7 +172,7 @@ targets: [
 |---|---|---|
 | `OpenUILang` | shared | unchanged, plus `ElementAddress`, `ValuePathStep` and `PressRequest` |
 | `OpenUI` | shared | the whole engine except the streaming view and setup modifiers; plus snapshot and the press seam |
-| `OpenUIIntelligentUI` | shared | the components; `IntelligentUI.functions` and the function environment `IntelligentUI.environment` (Functions.swift:60-73); theme; `widgetLibrary` and the widget component lists |
+| `OpenUIIntelligentUI` | shared | the components; `IntelligentUI.functions` and the function environment `IntelligentUI.environment` (Functions.swift:60-73); theme; `sharedLibrary` and the component lists shared by widgets and the main iOS app |
 | `OpenUIApp` | app | `OpenUIView`, `.openUILibrary`, `.openUITools`, `.openUITool`, `.onOpenUIAction` (both), `.onOpenUIError`; `@_exported import OpenUI` |
 | `OpenUIIntelligentUIApp` | app | `IntelligentUI.library` (the full 50-component library, spec unchanged); `@_exported import OpenUIIntelligentUI` and `@_exported import OpenUIApp` |
 
@@ -247,7 +247,7 @@ New library files:
 
 | New file | Dest |
 |---|---|
-| IntelligentUIWidget.swift | S |
+| IntelligentUIShared.swift | S |
 | Inputs/AppComponentNames.swift | S |
 | Theme/ThemeLookup.swift | S |
 | IntelligentUILibrary.swift | **A** |
@@ -491,7 +491,7 @@ The edits:
 
 These lines deliberately get around SourceRules' "component name as a string" intent. Record that in UPSTREAM.md and in a comment in AppComponentNames.swift.
 
-### 3.5 Widget library versus full library
+### 3.5 Shared and full app libraries
 
 **IntelligentUI.swift** is cut in place and stays S:
 - **Unchanged:** :1-17, :27-31 and :38-50.
@@ -514,25 +514,25 @@ extension IntelligentUI {
 }
 ```
 
-The shared file **IntelligentUIWidget.swift**:
+The shared file **IntelligentUIShared.swift**:
 
 ```swift
 extension IntelligentUI {
-    public static var widgetLayout: [any OpenUIComponentType.Type] { [OIUCol.self, OIURow.self, OIUBox.self, OIUGrid.self, OIUCard.self, OIUDivider.self, OIUSpacer.self] }
-    public static var widgetText:   [any OpenUIComponentType.Type] { [OIUTitle.self, OIUText.self, OIUCaption.self, OIULabel.self, OIUBadge.self, OIUList.self, OIUListItem.self, OIUMarkdown.self, OIUQuote.self] }
-    public static var widgetInputs: [any OpenUIComponentType.Type] { [OIUButton.self, OIUIconButton.self, OIUPressable.self, OIUSegmentedControl.self, OIUCheckbox.self, OIURadioGroup.self] }
-    public static var widgetMedia:  [any OpenUIComponentType.Type] { [OIUIcon.self, OIUChart.self] }
-    public static var widgetDrawing: [any OpenUIComponentType.Type] { drawingGroup }
+    public static var sharedLayout: [any OpenUIComponentType.Type] { [OIUCol.self, OIURow.self, OIUBox.self, OIUGrid.self, OIUCard.self, OIUDivider.self, OIUSpacer.self] }
+    public static var sharedText:   [any OpenUIComponentType.Type] { [OIUTitle.self, OIUText.self, OIUCaption.self, OIULabel.self, OIUBadge.self, OIUList.self, OIUListItem.self, OIUMarkdown.self, OIUQuote.self] }
+    public static var sharedInputs: [any OpenUIComponentType.Type] { [OIUButton.self, OIUIconButton.self, OIUPressable.self, OIUSegmentedControl.self, OIUCheckbox.self, OIURadioGroup.self] }
+    public static var sharedMedia:  [any OpenUIComponentType.Type] { [OIUIcon.self, OIUChart.self] }
+    public static var sharedDrawing: [any OpenUIComponentType.Type] { drawingGroup }
     /// Components that draw a complete first frame and whose presses go through openUIPressDelivery.
-    public static let widgetLibrary = OpenUILibrary(root: OIUCol.self,
-        components: widgetLayout + widgetText + widgetInputs + widgetMedia + drawing,
+    public static let sharedLibrary = OpenUILibrary(root: OIUCol.self,
+        components: sharedLayout + sharedText + sharedInputs + sharedMedia + drawing,
         componentGroups: [/* as before */], functions: functions)
 }
 ```
 
-Not in the widget library until their seams land (§7): Link, Code, Math, Table, Image, Carousel and Popover.
+Not in the shared library until their seams land (§7): Link, Code, Math, Table, Image, Carousel and Popover.
 
-Widget-safety caveats, documented in IntelligentUIWidget.swift and the kit README (critique 14):
+Widget-safety caveats, documented in IntelligentUIShared.swift and the kit README (critique 14):
 - **SegmentedControl** falls back to a horizontal `OIUScrollView` when the track is too wide (SegmentedControl.swift:40-43), and a widget clips it. Keep to options that fit.
 - **Chart is "small"** only with a fixed category count whose rows fit. CartesianChart.swift:118 scrolls for many categories. PolarChartLegend.swift:37 scrolls, and its "Show more" button at :59 is drawn but dead.
 - **Inline links** in Text, Markdown, ListItem and Quote go through `session.openLink` (SessionView.swift:20-27), which does nothing in a widget. The kit's validation rejects them (§4.3).
@@ -580,7 +580,7 @@ The groups are `OpenUIApp` (engine) and `OpenUIIntelligentUIParts` (library, use
 | Library, Celebration | **4**: `celebrationClock`, `celebrationActivity`, CelebrationActivity (presses, replace), `Confetti.lifetime` |
 | Library → kit (new, critique 3) | **4**: `OIUColor` (Types.swift:27-31), `OIUAlign` (:66), `View.intelligentForegroundStyle(_:)` (ForegroundStyle.swift:13), `onColor(_:)` (OnColor.swift:6). `OIUNode` is already counted above |
 | New SPI | `_library(_:)`, `AppComponents`, `OIUAppComponentName`, `IntelligentTheme.color(_: OIUColor)` |
-| New public API | OpenUILang: about 13 (§3.1). OpenUI: about 16. Library: 6 (5 lists, `widgetLibrary`) |
+| New public API | OpenUILang: about 13 (§3.1). OpenUI: about 16. Library: 6 (5 lists, `sharedLibrary`) |
 | Unchanged | the 2 OpenUILang `package` functions; every engine symbol the library uses |
 
 Total existing declarations promoted: **13 engine and 51 library** (47 for the app package, 4 for the kit), plus about 15 members and 3 explicit inits.
@@ -676,7 +676,7 @@ enum KitLibrary {
                                       "Icon","Chart","Button","IconButton","Pressable","Checkbox","RadioGroup","SegmentedControl"]
     static let library = OpenUILibrary(root: KitWidget.self,
         components: [KitWidget.self, KitTime.self, KitProgress.self, KitLayers.self]
-            + (IntelligentUI.widgetLayout + IntelligentUI.widgetText + IntelligentUI.widgetInputs + IntelligentUI.widgetMedia)
+            + (IntelligentUI.sharedLayout + IntelligentUI.sharedText + IntelligentUI.sharedInputs + IntelligentUI.sharedMedia)
                 .filter { openUI.contains($0.openUIComponentName) },
         componentGroups: […], functions: IntelligentUI.functions.filter { !impure.contains($0.openUIFunction.name) },
         actions: [Execute.self])
@@ -785,7 +785,7 @@ public func openUIState(_ state: WidgetState, family: WidgetProgram.Family, now:
 - **Rewrite:**
   - Targets: the vendored OpenUI targets, plus the `OpenUIApp` and `OpenUIIntelligentUIApp` products and when to use them;
   - Kit version (5), Components, Formatting functions (en-US) and Example;
-  - "How the language relates to OpenUI": OpenUI's widget library plus four kit components;
+  - "How the language relates to OpenUI": OpenUI's shared library plus four kit components;
   - **Design** (critique 15): the kit no longer draws plain primitives. Look and feel come from the OpenUI library's theme, so a server can still change layout and content without an app update, but changing the visual design means a new kit release. State this as a lost guarantee;
   - **Actions** (critique 15): press addresses replace statement-name IDs. An address is stable for one revision and state shape. A tap on a list position whose state changed is refused and the timeline reloads, while a tap on any other control applies to the newest state. The advice "name buttons as statements" goes;
   - Development: the build and test commands of §5.2.
@@ -885,7 +885,7 @@ Each work package (WP) ends with a build and a commit. Every WP that touches `Op
 | 4 | **L1 Address and request** [§3.1] | `OpenUILang/ElementAddress.swift`, `PressRequest.swift`, `ElementAddressTests`, `StateUnwrapParityTests`. | tests pass: `encoded` round trips; `element(at:)` on nested arrays, dotted keys and type mismatch; `isPositional`; `path(ofAction:)` and `action(at:)` |
 | 5 | **E1 Engine split and seams** [§2.1, §3.2-3.4, §3.7] | Cut `TypedActions.swift` and `TypedTools.swift`; move the app files to `OpenUIApp`; add the prepared session and snapshot view, the session-side address, and the press-delivery seam; promote what the compiler asks for. | both OpenUI packages build; engine tests pass in their new targets; cut halves pass drift |
 | 6 | **I1 Input presses** [§3.3, §3.4] | Add `Inputs/AppComponentNames.swift`; move presses in Button, IconButton, Pressable, Checkbox, RadioGroup, SegmentedControl, Controls and Field onto the seam. | builds; upstream input tests pass with the default closure delivery; grep guards pass |
-| 7 | **I2 Library split and T1 tests** [§2.2, §2.3, §3.5-3.7] | `IntelligentUIWidget.swift` (`widgetLibrary` and the widget lists), `IntelligentUILibrary.swift` and the nine live-only components into `OpenUIIntelligentUIApp`; cut the three shared references to app components; move tests to their targets. | both packages build and test; SpecParity passes unchanged; `spi-list.txt` written |
+| 7 | **I2 Library split and T1 tests** [§2.2, §2.3, §3.5-3.7] | `IntelligentUIShared.swift` (`sharedLibrary` and the shared lists), `IntelligentUILibrary.swift` and the nine live-only components into `OpenUIIntelligentUIApp`; cut the three shared references to app components; move tests to their targets. | both packages build and test; SpecParity passes unchanged; `spi-list.txt` written |
 | 8 | **K1 Kit Core** [§1.4, §4.1, §4.3-4.6] | Root `Package.swift` as in §1.4; delete WidgetNode, NodeResolver, ComponentLibrary, Formatting; add WidgetLanguage, Validation, PressApplication, EvaluationState; `kitVersion = 5`; rewrite Core tests. Core tests inject a spec fixture and a few test functions. | root `swift test` passes for Core |
 | 9 | **K2 Kit SwiftUI** [§4.1, §4.2, §4.4, §4.5] | KitLibrary, the four kit components, KitExecute, SnapshotCache, the new DynamicWidget and view shell, press delivery through `Button(intent:)`, WidgetActionRequest, ExecuteWidgetAction, WidgetHost on the new Core API, `WidgetLanguage.kit()`. Generate `kit-library.json` from `KitLibrary.library` and commit it. | root `swift build && swift test`; `checkSpec` and address agreement pass |
 | 10 | **D1 Examples, server, docs** [§4.6, §4.7] | Rewrite the three programs (revisions 5, 4, 6), `Server/test`, README, SKILL.md. | examples validate in every family in `DynamicWidgetKitTests`; `npm test` passes |
@@ -929,7 +929,7 @@ Notes on order:
 - The phase-2 headless OpenUI runtime, and functions as their own target.
 - A Linux build of anything beyond what already builds there, and the source-level checking tools of the earlier draft (boundary checker, stand-in modules, sliced tests).
 - Physically moving queries out.
-- The seams that would add these to the widget library: Image (photo snapshot source, prefetch), Table and Markdown-table width fallback, Code, Math, Link and inline links, and the rendering-mode seam. They are a follow-up after WP I2.
+- The seams that would add these to the shared library: Image (photo snapshot source, prefetch), Table and Markdown-table width fallback, Code, Math, Link and inline links, and the rendering-mode seam. They are a follow-up after WP I2.
 - Stable generated field names.
 - `RootManifestTests` (replaced by manifest-check).
 - Statement-anchored addresses.

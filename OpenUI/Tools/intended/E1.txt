@@ -4,10 +4,8 @@ packages/swift-lang/Sources/OpenUI/API/OpenUIChildProps.swift	Read child string 
 packages/swift-lang/Sources/OpenUI/API/OpenUIComponentContext.swift	Represent local and portable presses
 packages/swift-lang/Sources/OpenUI/API/OpenUIPressDelivery.swift	Render press labels through a host-supplied button
 packages/swift-lang/Sources/OpenUI/API/OpenUISession.swift	Bridge live engine access across engine targets
-packages/swift-lang/Sources/OpenUI/API/OpenUISetup.swift	Bridge live engine access across engine targets
 packages/swift-lang/Sources/OpenUI/API/OpenUISnapshot.swift	Prepare synchronously and render without a live session
 packages/swift-lang/Sources/OpenUI/API/OpenUIToolProvider.swift	Bridge live engine access across engine targets
-packages/swift-lang/Sources/OpenUI/API/OpenUIView.swift	Bridge live engine access across engine targets
 packages/swift-lang/Sources/OpenUI/API/Typed/TypedActionHandlers.swift	App handlers from // MARK: Typed handlers to EOF
 packages/swift-lang/Sources/OpenUI/API/Typed/TypedActions.swift	Keep shared action definitions before // MARK: Typed handlers
 packages/swift-lang/Sources/OpenUI/API/Typed/TypedField.swift	Deliver write requests and omit live registration for snapshots

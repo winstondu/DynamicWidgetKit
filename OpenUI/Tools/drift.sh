@@ -30,7 +30,7 @@ for name, marker in [("Action", "// MARK: Typed handlers"), ("Tool", "extension 
         continue
     original = (upstream / source).read_bytes()
     cut = original.index(marker.encode())
-    header = b"import SwiftUI\nimport OpenUI\n\n"
+    header = b"import SwiftUI\n\n"
     if source.read_bytes() != original[:cut].rstrip() + b"\n" or handler.read_bytes() != header + original[cut:]:
         sys.exit(f"Cut at {marker} in {source} differs from upstream")
 

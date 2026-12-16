@@ -56,7 +56,7 @@ index 9d23163..08e5a4b 100644
      ]
  )
 diff --git a/packages/libraries/intelligent-ui-swift/Package.swift b/packages/libraries/intelligent-ui-swift/Package.swift
-index ea85da2..c26238f 100644
+index ea85da2..802c959 100644
 --- a/packages/libraries/intelligent-ui-swift/Package.swift
 +++ b/packages/libraries/intelligent-ui-swift/Package.swift
 @@ -1,10 +1,11 @@
@@ -68,8 +68,8 @@ index ea85da2..c26238f 100644
  //
  // Products:
 -// - OpenUIIntelligentUI: `IntelligentUI.library`, its components, functions and theme.
-+// - OpenUIIntelligentUI: `IntelligentUI.widgetLibrary` and shared components, functions and theme.
-+// - OpenUIIntelligentUIApp: `IntelligentUI.library`, its components, functions and theme.
++// - OpenUIIntelligentUI: components, functions and theme shared by widgets and the main iOS app.
++// - OpenUIIntelligentUIApp: the full `IntelligentUI.library`, including app-only controls.
  //
  // The components are written with the typed API (`@OpenUIComponent`), so this package links the
  // `OpenUI` product with its macro plugin.
@@ -383,18 +383,6 @@ index 597c821..0ba3aa5 100644
          switch self {
          case .text(let text): OIUOptionItem(value: text, label: text)
          case .object(let object): OIUOptionItem(value: object.value, label: object.label)
-diff --git a/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/DatePicker.swift b/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/DatePicker.swift
-index 63d4596..4e41793 100644
---- a/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/DatePicker.swift
-+++ b/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/DatePicker.swift
-@@ -5,6 +5,7 @@
- // outside min..max is refused with upstream's message ("Choose Jan 5, 2026 or later"); the calendar
- // also greys those days out.
- import OpenUI
-+import OpenUIIntelligentUI
- import SwiftUI
- 
- /// Dates, min and max are "YYYY-MM-DD". rules takes only required.
 diff --git a/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/Field.swift b/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/Field.swift
 index 490dfb4..b4fbf40 100644
 --- a/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/Field.swift
@@ -479,18 +467,6 @@ index 490dfb4..b4fbf40 100644
          let extra = max(0, points - naturalLineHeight(size: size))
          return lineSpacing(extra).padding(.vertical, extra / 2)
      }
-diff --git a/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/Form.swift b/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/Form.swift
-index e4ab202..af2718e 100644
---- a/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/Form.swift
-+++ b/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/Form.swift
-@@ -5,6 +5,7 @@
- // values in the form and register their rules; a send inside checks the fields on screen first and
- // carries the form's values.
- import OpenUI
-+import OpenUIIntelligentUI
- import SwiftUI
- 
- /// Groups fields; their values go with any @ToAssistant inside, once every field's rules pass.
 diff --git a/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/IconButton.swift b/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/IconButton.swift
 index 4016ba5..54def59 100644
 --- a/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/IconButton.swift
@@ -509,18 +485,6 @@ index 4016ba5..54def59 100644
              ZStack {
                  LucideDrawing(name: icon, tint: look.glyph(theme, enabled: enabled).color)
              }
-diff --git a/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/Input.swift b/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/Input.swift
-index 3a51c7d..4d6b8ad 100644
---- a/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/Input.swift
-+++ b/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/Input.swift
-@@ -3,6 +3,7 @@
- // parses, stores the number, and null when emptied; leaving the field ends the draft and checks the
- // field's rules (upstream's onBlur).
- import OpenUI
-+import OpenUIIntelligentUI
- import SwiftUI
- 
- enum OIUInputType: String, OpenUIChoice {
 diff --git a/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/Pressable.swift b/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/Pressable.swift
 index c9274c8..cf02efe 100644
 --- a/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/Pressable.swift
@@ -686,54 +650,6 @@ index 01aba47..fd02d06 100644
              Text(verbatim: item.label)
                  .font(layoutFont(size: 13, weight: chosen ? 560 : 400))
                  .lineLimit(1)
-diff --git a/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/Select.swift b/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/Select.swift
-index db876e4..7d842ea 100644
---- a/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/Select.swift
-+++ b/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/Select.swift
-@@ -4,6 +4,7 @@
- // small panel anchored to it (a popover, never a sheet) listing the options, the chosen one ticked;
- // picking one stores its value and closes the menu.
- import OpenUI
-+import OpenUIIntelligentUI
- import SwiftUI
- 
- /// Dropdown, for long option lists.
-diff --git a/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/Slider.swift b/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/Slider.swift
-index ee969cb..f10b111 100644
---- a/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/Slider.swift
-+++ b/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/Slider.swift
-@@ -5,6 +5,7 @@
- // A press or drag on the track moves the thumb to that point, snapped to step; the arrow keys and
- // VoiceOver step it.
- import OpenUI
-+import OpenUIIntelligentUI
- import SwiftUI
- 
- /// A Slider's mark: a label under the track at a value.
-diff --git a/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/TextArea.swift b/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/TextArea.swift
-index de94eaf..a84a2ff 100644
---- a/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/TextArea.swift
-+++ b/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/TextArea.swift
-@@ -1,6 +1,7 @@
- // TextArea: upstream's lib/TextArea over react-components' TextArea in the kit's Field, in the
- // field look. A SwiftUI text editor `rows` lines tall (2 to 20, 3 by default) that scrolls inside.
- import OpenUI
-+import OpenUIIntelligentUI
- import SwiftUI
- 
- /// Multi-line text field; rows is 2 to 20 (default 3).
-diff --git a/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/Timer.swift b/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/Timer.swift
-index 964f6f0..43b33fc 100644
---- a/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/Timer.swift
-+++ b/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Inputs/Timer.swift
-@@ -5,6 +5,7 @@
- // 32/640 with tabular digits, the success colour when done; the buttons are the kit's small solid
- // and ghost Button, which wrap under the time when the line is too narrow.
- import OpenUI
-+import OpenUIIntelligentUI
- import SwiftUI
- 
- extension EnvironmentValues {
 diff --git a/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/IntelligentUI.swift b/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/IntelligentUI.swift
 index a398808..cbabf4c 100644
 --- a/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/IntelligentUI.swift
@@ -814,13 +730,10 @@ index a398808..cbabf4c 100644
  }
 diff --git b/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/IntelligentUILibrary.swift b/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/IntelligentUILibrary.swift
 new file mode 100644
-index 0000000..424607a
+index 0000000..e3df46a
 --- /dev/null
 +++ b/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/IntelligentUILibrary.swift
-@@ -0,0 +1,11 @@
-+import OpenUI
-+import OpenUIIntelligentUI
-+
+@@ -0,0 +1,8 @@
 +extension IntelligentUI {
 +    /// The library: register it with `.openUILibrary(IntelligentUI.library)`, or `extend` it with
 +    /// your own components.
@@ -829,46 +742,47 @@ index 0000000..424607a
 +        datePicker: OIUDatePicker.self, timer: OIUTimer.self, form: OIUForm.self,
 +        flashcard: OIUFlashcard.self, celebration: OIUCelebration.self))
 +}
-diff --git b/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/IntelligentUIWidget.swift b/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/IntelligentUIWidget.swift
+diff --git b/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/IntelligentUIShared.swift b/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/IntelligentUIShared.swift
 new file mode 100644
-index 0000000..01d6c3a
+index 0000000..13a1044
 --- /dev/null
-+++ b/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/IntelligentUIWidget.swift
-@@ -0,0 +1,37 @@
++++ b/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/IntelligentUIShared.swift
+@@ -0,0 +1,38 @@
 +import OpenUI
 +
 +extension IntelligentUI {
-+    public static var widgetLayout: [any OpenUIComponentType.Type] { [
++    public static var sharedLayout: [any OpenUIComponentType.Type] { [
 +        OIUCol.self, OIURow.self, OIUBox.self, OIUGrid.self, OIUCard.self, OIUDivider.self, OIUSpacer.self,
 +    ] }
 +
-+    public static var widgetText: [any OpenUIComponentType.Type] { [
++    public static var sharedText: [any OpenUIComponentType.Type] { [
 +        OIUTitle.self, OIUText.self, OIUCaption.self, OIULabel.self, OIUBadge.self, OIUList.self,
 +        OIUListItem.self, OIUMarkdown.self, OIUQuote.self,
 +    ] }
 +
-+    public static var widgetInputs: [any OpenUIComponentType.Type] { [
++    public static var sharedInputs: [any OpenUIComponentType.Type] { [
 +        OIUButton.self, OIUIconButton.self, OIUPressable.self, OIUSegmentedControl.self, OIUCheckbox.self,
 +        OIURadioGroup.self,
 +    ] }
 +
-+    public static var widgetMedia: [any OpenUIComponentType.Type] { [OIUIcon.self, OIUChart.self] }
++    public static var sharedMedia: [any OpenUIComponentType.Type] { [OIUIcon.self, OIUChart.self] }
 +
-+    public static var widgetDrawing: [any OpenUIComponentType.Type] { drawingGroup }
++    public static var sharedDrawing: [any OpenUIComponentType.Type] { drawingGroup }
 +
-+    /// Components that draw a complete first frame and deliver presses through openUIPressDelivery.
++    /// Components for both widgets and the main iOS app. They draw a complete first frame
++    /// and deliver presses through `openUIPressDelivery`.
 +    /// Keep segmented controls, chart categories and legends small enough to fit. Widgets clip
 +    /// scrollable content and wide Markdown tables, and a legend's Show more button is inert.
 +    /// Inline links in Text, Markdown, ListItem and Quote cannot open in a widget.
-+    public static let widgetLibrary = OpenUILibrary(
++    public static let sharedLibrary = OpenUILibrary(
 +        root: OIUCol.self,
-+        components: widgetLayout + widgetText + widgetInputs + widgetMedia + drawing,
++        components: sharedLayout + sharedText + sharedInputs + sharedMedia + drawing,
 +        componentGroups: [
-+            OpenUIGroup("Layout", widgetLayout, notes: layoutNotes),
-+            OpenUIGroup("Text", widgetText),
-+            OpenUIGroup("Inputs", widgetInputs),
-+            OpenUIGroup("Media and data", widgetMedia),
-+            OpenUIGroup("Drawing", widgetDrawing),
++            OpenUIGroup("Layout", sharedLayout, notes: layoutNotes),
++            OpenUIGroup("Text", sharedText),
++            OpenUIGroup("Inputs", sharedInputs),
++            OpenUIGroup("Media and data", sharedMedia),
++            OpenUIGroup("Drawing", sharedDrawing),
 +        ],
 +        functions: functions)
 +}
@@ -1160,30 +1074,6 @@ index 33db965..70ac167 100644
  }
  
  /// The pieces, each falling from just above the top to 105% of the height.
-diff --git a/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Play/Celebration.swift b/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Play/Celebration.swift
-index 0554b60..5948212 100644
---- a/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Play/Celebration.swift
-+++ b/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Play/Celebration.swift
-@@ -8,6 +8,7 @@
- // nothing in place. Under Reduce Motion nothing shows, as upstream's
- // `display: none`.
- import OpenUI
-+import OpenUIIntelligentUI
- import SwiftUI
- 
- /// Bursts confetti when its condition turns true, e.g. Celebration($score == 5) at the end of a quiz.
-diff --git a/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Play/Flashcard.swift b/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Play/Flashcard.swift
-index 357d87c..588c7e2 100644
---- a/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Play/Flashcard.swift
-+++ b/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Play/Flashcard.swift
-@@ -4,6 +4,7 @@
- // accessibility and from clicks, as upstream's aria-hidden face is. What a
- // face holds draws but takes no clicks of its own: the card is one button.
- import OpenUI
-+import OpenUIIntelligentUI
- import QuartzCore
- import SwiftUI
- 
 diff --git a/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Text/InlineText.swift b/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Text/InlineText.swift
 index c474855..bf92978 100644
 --- a/packages/libraries/intelligent-ui-swift/Sources/OpenUIIntelligentUI/Text/InlineText.swift
@@ -1471,11 +1361,10 @@ index fdca0d9..14dcb27 100644
                let last = scalars.lastIndex(where: { !isWhitespace($0) }) else { return "" }
 diff --git b/packages/libraries/intelligent-ui-swift/Tests/OpenUIIntelligentUITests/AppComponentNamesTests.swift b/packages/libraries/intelligent-ui-swift/Tests/OpenUIIntelligentUITests/AppComponentNamesTests.swift
 new file mode 100644
-index 0000000..321561e
+index 0000000..c419e41
 --- /dev/null
 +++ b/packages/libraries/intelligent-ui-swift/Tests/OpenUIIntelligentUITests/AppComponentNamesTests.swift
-@@ -0,0 +1,28 @@
-+import OpenUIIntelligentUI
+@@ -0,0 +1,27 @@
 +@testable import OpenUIIntelligentUIApp
 +import XCTest
 +
@@ -1492,7 +1381,7 @@ index 0000000..321561e
 +        XCTAssertEqual(OIUAppComponentName.celebration, OIUCelebration.openUIComponentName)
 +    }
 +
-+    func testWidgetLibraryKeepsOnlySnapshotComponentsInSpecOrder() {
++    func testSharedLibraryKeepsOnlySnapshotComponentsInSpecOrder() {
 +        let excluded: Set<String> = [
 +            OIUAppComponentName.input, OIUAppComponentName.textArea, OIUAppComponentName.select,
 +            OIUAppComponentName.slider, OIUAppComponentName.datePicker, OIUAppComponentName.timer,
@@ -1500,7 +1389,7 @@ index 0000000..321561e
 +            "Link", "Code", "Math", "Table", "Image", "Carousel", "Popover",
 +        ]
 +        let expected = IntelligentUI.library.componentNames.filter { !excluded.contains($0) }
-+        XCTAssertEqual(IntelligentUI.widgetLibrary.componentNames, expected)
++        XCTAssertEqual(IntelligentUI.sharedLibrary.componentNames, expected)
 +    }
 +}
 diff --git a/packages/libraries/intelligent-ui-swift/Tests/OpenUIIntelligentUITests/ChoiceDrawingTests.swift b/packages/libraries/intelligent-ui-swift/Tests/OpenUIIntelligentUITests/ChoiceDrawingTests.swift
@@ -2037,18 +1926,6 @@ index 2fa9b07..0a8dee0 100644
                     onError: @escaping @MainActor ([OpenUIError]) -> Void,
                     onStateUpdate: @escaping @MainActor (OpenUIState) -> Void) {
          inputs.provider = provider
-diff --git a/packages/swift-lang/Sources/OpenUI/API/OpenUISetup.swift b/packages/swift-lang/Sources/OpenUI/API/OpenUISetup.swift
-index 7acee46..e54e2e2 100644
---- a/packages/swift-lang/Sources/OpenUI/API/OpenUISetup.swift
-+++ b/packages/swift-lang/Sources/OpenUI/API/OpenUISetup.swift
-@@ -2,6 +2,7 @@
- // `.tint`): react-lang Renderer's `library`, `toolProvider`, `onAction` and `onError` props. As
- // environment values they also reach the messages inside any container they are written on.
- import SwiftUI
-+import OpenUI
- 
- extension View {
-     /// The components the messages inside may use; required for `OpenUIView(text, isStreaming:)`
 diff --git b/packages/swift-lang/Sources/OpenUI/API/OpenUISnapshot.swift b/packages/swift-lang/Sources/OpenUI/API/OpenUISnapshot.swift
 new file mode 100644
 index 0000000..7ba052a
@@ -2100,26 +1977,13 @@ index 0547011..b09e5b7 100644
      @MainActor func callOnMainActor(_ name: String, arguments: OpenUIValue) async throws -> OpenUIValue
  }
  
-diff --git a/packages/swift-lang/Sources/OpenUI/API/OpenUIView.swift b/packages/swift-lang/Sources/OpenUI/API/OpenUIView.swift
-index 6c24e41..14dac5b 100644
---- a/packages/swift-lang/Sources/OpenUI/API/OpenUIView.swift
-+++ b/packages/swift-lang/Sources/OpenUI/API/OpenUIView.swift
-@@ -1,6 +1,7 @@
- // react-lang Renderer.tsx (RendererProps: response, library, isStreaming, toolProvider,
- // initialState, onAction, onError, onStateUpdate, children). One view per message.
- import SwiftUI
-+import OpenUI
- 
- /// Renders one OpenUI message (react-lang `Renderer`); set it up with the `.openUI...` modifiers.
- /// `Content` is what the view shows: `OpenUIDefaultContent` unless a `content` closure composes
 diff --git b/packages/swift-lang/Sources/OpenUI/API/Typed/TypedActionHandlers.swift b/packages/swift-lang/Sources/OpenUI/API/Typed/TypedActionHandlers.swift
 new file mode 100644
-index 0000000..f6b96af
+index 0000000..3b81d3f
 --- /dev/null
 +++ b/packages/swift-lang/Sources/OpenUI/API/Typed/TypedActionHandlers.swift
-@@ -0,0 +1,28 @@
+@@ -0,0 +1,27 @@
 +import SwiftUI
-+import OpenUI
 +
 +// MARK: Typed handlers
 +
@@ -2266,12 +2130,11 @@ index 0000000..40b74ef
 +}
 diff --git b/packages/swift-lang/Sources/OpenUI/API/Typed/TypedToolHandlers.swift b/packages/swift-lang/Sources/OpenUI/API/Typed/TypedToolHandlers.swift
 new file mode 100644
-index 0000000..e2c2ae6
+index 0000000..77a67fd
 --- /dev/null
 +++ b/packages/swift-lang/Sources/OpenUI/API/Typed/TypedToolHandlers.swift
-@@ -0,0 +1,34 @@
+@@ -0,0 +1,33 @@
 +import SwiftUI
-+import OpenUI
 +
 +extension View {
 +    /// Answers one tool: a call of `T`'s name decodes the arguments into `T` and returns what
@@ -3001,14 +2864,14 @@ index a9e8984..4aaf965 100644
  import XCTest
  
 diff --git a/packages/swift-lang/Tests/OpenUITests/LimitsTests.swift b/packages/swift-lang/Tests/OpenUITests/LimitsTests.swift
-index f2496ac..55d7bde 100644
+index f2496ac..d4be4de 100644
 --- a/packages/swift-lang/Tests/OpenUITests/LimitsTests.swift
 +++ b/packages/swift-lang/Tests/OpenUITests/LimitsTests.swift
 @@ -3,6 +3,7 @@
  #if os(macOS)
  import AppKit
  @testable import OpenUI
-+@testable import OpenUIApp
++import OpenUIApp
  import SwiftUI
  import XCTest
  
