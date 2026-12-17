@@ -12,8 +12,12 @@ struct DemoWidgets: WidgetBundle {
     }
 
     private var display: some Widget {
+        // Demo.perWidgetState picks the intent with a Copy picker; App Intents reads parameters at
+        // build time, so a parameter cannot hide itself at runtime.
         let configuration = if #available(iOS 27, *) {
-            WidgetBundleBuilder.buildLimitedAvailability(DisplayWidget<SelectWidgetIntent>())
+            Demo.perWidgetState
+                ? WidgetBundleBuilder.buildLimitedAvailability(DisplayWidget<SelectWidgetCopyIntent>())
+                : WidgetBundleBuilder.buildLimitedAvailability(DisplayWidget<SelectWidgetIntent>())
         } else {
             WidgetBundleBuilder.buildLimitedAvailability(DisplayWidget<SelectDocumentIntent>())
         }

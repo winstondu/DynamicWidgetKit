@@ -7,6 +7,10 @@ enum Demo {
     static let display = "WidgetDisplay"
     static let origin = URL(string: "https://dynamicwidgetkit.winstondu.com")!
 
+    /// The one switch for per-widget state. On: each placed Display widget keeps its own state and
+    /// shows a Copy picker. Off: every Display widget showing a program shares one state.
+    static let perWidgetState = true
+
     static let setupDirections = """
         If you want to see downloaded widgets here, add an App Group capability to both the \
         WidgetDemo and WidgetExtension targets under Signing & Capabilities, then set the \
@@ -36,7 +40,7 @@ enum Demo {
     }
 
     static func store() throws -> WidgetStore {
-        try WidgetStore(url: folder().appending(path: "Widgets-v2.sqlite"), account: "local")
+        try WidgetStore(url: folder().appending(path: "Widgets-v2.sqlite"), account: "local", perWidgetState: perWidgetState)
     }
 
     static func host() throws -> WidgetHost {

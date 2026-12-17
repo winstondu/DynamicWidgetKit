@@ -72,6 +72,10 @@ When changing expected behavior, update these checks and the corresponding tests
   Download each example. Its status should become **Downloaded** and it should
   appear in **Edit Widget → Widget** on Display. Select a different program for
   each placement.
+- **Per-widget state.** With `Demo.perWidgetState` on (the default), add two
+  Display widgets showing Counter. Each should count on its own. **Edit Widget →
+  Copy** should list Shared, the existing copies by title and New copy. With it off,
+  the Copy row is gone and both widgets count together.
 - **Shared App Group.** With the [setup above](#try-the-demo), check that the
   app and Console see the same downloads. Select an app-installed document in
   Display and confirm a widget tap persists when you reopen the app. Removing
@@ -276,7 +280,58 @@ permission are marked privacy-sensitive.
 
 Every failure is a `WidgetError`. Reload the affected WidgetKit kind after you
 install, rename or remove documents or switch accounts. `clearAccount()`
-removes the account's documents, stored revisions and records.
+removes the account's documents, their per-widget copies, stored revisions and records.
+
+### State for each placed widget
+
+By default, every widget that shows a document shares its state, so two Counter
+widgets count together. Pass `perWidgetState: true` to `WidgetStore(url:account:perWidgetState:)`
+in the app and the extension to give each placed widget its own copy:
+
+- A document id may carry a copy: `WidgetStore.address(document:instance:)`
+  returns `"<document>#<copy>"`. Pass it anywhere a document id goes
+  (`store.document(id:)`, `host.refresh(documentID:)`, `DynamicWidget`, button
+  requests). The first read of a new copy creates it from the program's defaults,
+  and a refresh program refreshes it at once.
+- A bare document id is the document's shared copy, so widgets placed before
+  you turned the option on keep their state.
+- Without `perWidgetState`, the copy part is ignored, and every address reads
+  and writes the document's most recently created copy.
+- Catalog updates migrate every copy. `instances(of:)` lists a document's
+  copies, and `removeInstance(_:)` deletes one.
+
+WidgetKit tells a timeline provider nothing about which placement it is
+drawing, so the copy has to be stored in the widget's configuration.
+`DynamicWidgetKitIntents` provides the choices for that:
+
+```swift
+struct SelectWidgetCopyIntent: WidgetConfigurationIntent {
+    static let title: LocalizedStringResource = "Choose a widget"
+    @Parameter(title: "Widget") var widget: WidgetEntity?
+    @Parameter(title: "Copy", optionsProvider: CopyOptions()) var copy: String?
+    var documentID: String? { widget.map { WidgetStore.address(document: $0.id, instance: copy) } }
+
+    struct CopyOptions: DynamicOptionsProvider {
+        @IntentParameterDependency<SelectWidgetCopyIntent>(\.$widget) var selection
+        func results() async throws -> IntentItemCollection<String> {
+            try WidgetInstancePicker.items(for: selection?.widget.id, in: store)
+        }
+        func defaultResult() async -> String? { WidgetInstancePicker.defaultCopy() }
+    }
+}
+```
+
+`items(for:in:)` offers the shared copy, each existing copy and a new copy.
+`defaultResult()` gives each newly placed widget a new copy. If the system
+reuses one default for several placements, those widgets share until a
+different copy is chosen. A picker that stores one document id, such as a
+`String` parameter, can use `WidgetInstancePicker.documents(in:)` instead. Its
+values are addresses, and without `perWidgetState` it lists plain documents.
+
+The demo turns all of this on or off with `Demo.perWidgetState` in
+[Services.swift](Examples/WidgetDemo/Shared/Services.swift). App Intents reads
+an intent's parameters at build time, so the widget bundle chooses between an
+intent with a Copy picker and one without.
 
 ## Download format
 

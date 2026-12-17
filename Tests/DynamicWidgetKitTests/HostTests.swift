@@ -3,9 +3,9 @@ import OpenUI
 import Testing
 @testable import DynamicWidgetKit
 
-private func temporaryStore() throws -> WidgetStore {
+private func temporaryStore(perWidgetState: Bool = false) throws -> WidgetStore {
     try WidgetStore(url: FileManager.default.temporaryDirectory.appending(path: UUID().uuidString + ".sqlite"),
-                    account: "test")
+                    account: "test", perWidgetState: perWidgetState)
 }
 
 private func program(_ layout: String, actions: String = "", permissions: [String] = [],
@@ -69,6 +69,34 @@ struct HostTests {
         WidgetHost.register { host }
         try await WidgetHost.current().perform(request(document, "Add"))
         #expect(try store.document(id: document.id)?.state["count"] == 12)
+    }
+
+    @Test func performKeepsEachWidgetCopySeparate() async throws {
+        let store = try temporaryStore(perWidgetState: true)
+        let host = WidgetHost(store: store, kind: "test")
+        let document = try await host.install(program(counter, actions: "function increment(ctx) {}"), digest: "d")
+        let first = try #require(try store.document(id: WidgetStore.address(document: document.id, instance: "a")))
+        let second = try #require(try store.document(id: WidgetStore.address(document: document.id, instance: "b")))
+
+        let added = try await host.perform(request(first, "Add"))
+        #expect(added.id == first.id && added.state["count"] == 1)
+        try await host.perform(request(added, "Add"))
+        #expect(try store.document(id: first.id)?.state["count"] == 2)
+        #expect(try store.document(id: second.id)?.state["count"] == 0)
+        #expect(try store.document(id: document.id)?.state["count"] == 0)
+    }
+
+    @Test func aNewCopyRefreshesAtOnce() async throws {
+        let store = try temporaryStore(perWidgetState: true)
+        let host = WidgetHost(store: store, kind: "test")
+        let refreshing = program("$count = 0\nroot = Widget([Text(\"\" + $count)])",
+                                 actions: "function load(ctx) { ctx.state.count += 1; }", refresh: "load")
+        let document = try await host.install(refreshing, digest: "d")
+        let copy = WidgetStore.address(document: document.id, instance: "a")
+        let refreshed = try await host.refresh(documentID: copy)
+        #expect(refreshed?.id == copy && refreshed?.state["count"] == 1)
+        #expect(try await host.refresh(documentID: copy) == nil)
+        #expect(try await host.refresh(documentID: document.id) == nil)
     }
 
     @Test func staleRevisionIsAConflict() async throws {

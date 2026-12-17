@@ -116,6 +116,28 @@ public struct WidgetDocument: Codable, Hashable, Sendable, Identifiable {
     }
 }
 
+/// One extra set of saved values for a document, kept for one placed widget when the store has
+/// `perWidgetState`. A document's default values are not listed as an instance.
+public struct WidgetInstance: Hashable, Sendable, Identifiable {
+    public let document: String
+    public let id: String
+    /// 1 for the document's oldest instance, counting up, for titles such as "Counter 2".
+    public let number: Int
+    public let createdAt: Date
+    public let updatedAt: Date
+
+    /// The value to pass as a document id to read or save this instance.
+    public var address: String { WidgetStore.address(document: document, instance: id) }
+
+    public init(document: String, id: String, number: Int, createdAt: Date, updatedAt: Date) {
+        self.document = document
+        self.id = id
+        self.number = number
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+    }
+}
+
 /// One `@Execute(function, args)` step for the host to run in `actions.js`.
 public struct ScriptCall: Hashable, Sendable {
     public let function: String

@@ -1,3 +1,4 @@
+import AppIntents
 import CoreFoundation
 import CoreLocation
 import Foundation
@@ -170,6 +171,34 @@ final class DemoTests: XCTestCase {
             }
             XCTAssertEqual(tree.dividerCount, family == .medium ? 1 : 0)
         }
+    }
+
+    func testCopyPickersFollowPerWidgetState() throws {
+        let url = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString + ".sqlite")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let program = try loadProgram("counter")
+        let defaults = try WidgetRuntime(program: program, language: .kit()).defaults
+        let document = try WidgetStore(url: url, account: "copies")
+            .install(program, digest: "d", defaults: defaults) { $0 }
+        func values(_ collection: IntentItemCollection<String>) -> [[String]] {
+            collection.sections.map { $0.items.map(\.value) }
+        }
+
+        let shared = try WidgetStore(url: url, account: "copies")
+        XCTAssertEqual(values(try WidgetInstancePicker.documents(in: shared)), [[document.id]])
+        XCTAssertTrue(values(try WidgetInstancePicker.items(for: document.id, in: shared)).isEmpty)
+
+        let perWidget = try WidgetStore(url: url, account: "copies", perWidgetState: true)
+        let copy = try XCTUnwrap(try perWidget.document(id: WidgetStore.address(document: document.id, instance: "a")))
+        let copies = try XCTUnwrap(values(try WidgetInstancePicker.items(for: document.id, in: perWidget)).first)
+        XCTAssertEqual(Array(copies.prefix(2)), [WidgetInstancePicker.sharedCopy, "a"])
+        XCTAssertEqual(copies.count, 3)
+        XCTAssertNotEqual(copies[2], try XCTUnwrap(values(try WidgetInstancePicker.items(for: document.id, in: perWidget)).first)[2])
+        XCTAssertTrue(values(try WidgetInstancePicker.items(for: nil, in: perWidget)).isEmpty)
+
+        let addresses = try XCTUnwrap(values(try WidgetInstancePicker.documents(in: perWidget)).first)
+        XCTAssertEqual(Array(addresses.prefix(2)), [document.id, copy.id])
+        XCTAssertEqual(WidgetStore.components(of: addresses[2]).document, document.id)
     }
 
     func testExampleUpgradesKeepInstalledState() async throws {

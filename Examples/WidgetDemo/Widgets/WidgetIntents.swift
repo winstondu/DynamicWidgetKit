@@ -1,5 +1,6 @@
 import AppIntents
 import DynamicWidgetKit
+import DynamicWidgetKitIntents
 import WidgetKit
 
 // Compiled only into the widget extension, so widget buttons and the Display picker
@@ -65,13 +66,11 @@ struct WidgetQuery: EntityQuery {
 }
 
 // Older systems can display the native entity picker but may deserialize a
-// selected entity as nil. Present the same documents by stable ID there.
+// selected entity as nil. Present the same documents by stable ID there. With
+// Demo.perWidgetState the list also offers each copy, valued by its address.
 struct WidgetOptions: DynamicOptionsProvider {
     func results() async throws -> IntentItemCollection<String> {
-        let items = try await WidgetQuery().suggestedEntities().map {
-            IntentItem($0.id, title: "\($0.title)")
-        }
-        return IntentItemCollection(sections: [IntentItemSection(items: items)])
+        try WidgetInstancePicker.documents(in: Demo.store())
     }
 }
 
@@ -84,4 +83,22 @@ struct SelectWidgetIntent: WidgetConfigurationIntent {
 struct SelectDocumentIntent: WidgetConfigurationIntent {
     static let title: LocalizedStringResource = "Choose a widget"
     @Parameter(title: "Widget", optionsProvider: WidgetOptions()) var documentID: String?
+}
+
+/// The Display configuration used when `Demo.perWidgetState` is on: a widget plus which copy of its state.
+struct SelectWidgetCopyIntent: WidgetConfigurationIntent {
+    static let title: LocalizedStringResource = "Choose a widget"
+    @Parameter(title: "Widget") var widget: WidgetEntity?
+    @Parameter(title: "Copy", optionsProvider: CopyOptions()) var copy: String?
+    var documentID: String? { widget.map { WidgetStore.address(document: $0.id, instance: copy) } }
+
+    struct CopyOptions: DynamicOptionsProvider {
+        @IntentParameterDependency<SelectWidgetCopyIntent>(\.$widget) var selection
+
+        func results() async throws -> IntentItemCollection<String> {
+            try WidgetInstancePicker.items(for: selection?.widget.id, in: Demo.store())
+        }
+
+        func defaultResult() async -> String? { WidgetInstancePicker.defaultCopy() }
+    }
 }

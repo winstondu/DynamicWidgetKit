@@ -27,8 +27,8 @@ private func install(_ store: WidgetStore, _ program: WidgetProgram = program(),
 
     deinit { try? FileManager.default.removeItem(at: directory) }
 
-    private func store(_ account: String = "local") throws -> WidgetStore {
-        try WidgetStore(url: url, account: account)
+    private func store(_ account: String = "local", perWidgetState: Bool = false) throws -> WidgetStore {
+        try WidgetStore(url: url, account: account, perWidgetState: perWidgetState)
     }
 
     @Test func stateSurvivesReopenAndDuplicateStaysPinned() throws {
@@ -236,9 +236,9 @@ private func install(_ store: WidgetStore, _ program: WidgetProgram = program(),
         let connection = try SQLiteConnection(url: url)
         let tables = try connection.query("SELECT name FROM sqlite_master ORDER BY name") { $0.text(0) }
         #expect(tables.contains("installation") && tables.contains("revisions") && tables.contains("documents")
-                && tables.contains("records"))
-        #expect(try connection.query("PRAGMA user_version") { $0.integer(0) } == [2])
-        try connection.execute("PRAGMA user_version = 3")
+                && tables.contains("instances") && tables.contains("records"))
+        #expect(try connection.query("PRAGMA user_version") { $0.integer(0) } == [3])
+        try connection.execute("PRAGMA user_version = 4")
         #expect(throws: WidgetError.newerStorage) { try self.store() }
     }
 
@@ -262,5 +262,160 @@ private func install(_ store: WidgetStore, _ program: WidgetProgram = program(),
         let updated = try store().install(program(2), digest: "two", defaults: defaults) { $0 }
         #expect(updated.id == document.id && updated.program.kitVersion == WidgetProgram.kitVersion)
         #expect(updated.state == defaults)
+    }
+
+    // MARK: - Per-widget state
+
+    @Test func addressesKeepSeparateStateWithPerWidgetState() throws {
+        let store = try store(perWidgetState: true)
+        let document = try install(store)
+        let first = WidgetStore.address(document: document.id, instance: "a")
+        let second = WidgetStore.address(document: document.id, instance: "b")
+
+        let a = try #require(try store.document(id: first))
+        #expect(a.id == first && a.state == defaults && a.stateVersion == 0)
+        #expect(a.updatedAt == Date(timeIntervalSince1970: 0))
+        let saved = try store.save(["count": 1], for: a)
+        #expect(saved.id == first && saved.state == ["count": 1] && saved.stateVersion == 1)
+
+        #expect(try store.document(id: second)?.state == defaults)
+        #expect(try store.document(id: document.id)?.state == defaults)
+        #expect(try store.document(id: first) == saved)
+        #expect(try store.instances(of: document.id).map(\.id) == ["a", "b"])
+        #expect(try store.instances(of: document.id).map(\.number) == [1, 2])
+        #expect(try store.instances(of: first).map(\.address) == [first, second])
+        #expect(try store.documents().map(\.id) == [document.id])
+
+        try store.removeInstance(second)
+        #expect(try store.instances(of: document.id).map(\.id) == ["a"])
+        #expect(throws: WidgetError.missingDocument) { try store.removeInstance(document.id) }
+        #expect(throws: WidgetError.missingDocument) { try store.removeInstance(second) }
+    }
+
+    @Test func withoutPerWidgetStateEveryAddressUsesTheLatestInstance() throws {
+        let perWidget = try store(perWidgetState: true)
+        let document = try install(perWidget)
+        let older = try perWidget.save(["count": 1], for: try #require(try perWidget.document(id: document.id + "#a")))
+        let newer = try perWidget.save(["count": 2], for: try #require(try perWidget.document(id: document.id + "#b")))
+        #expect(older.state != newer.state)
+
+        let shared = try store()
+        for address in [document.id, document.id + "#a", document.id + "#unknown"] {
+            let resolved = try #require(try shared.document(id: address))
+            #expect(resolved.id == document.id && resolved.state == ["count": 2])
+        }
+        #expect(try shared.documents().count == 1)
+        #expect(try shared.installedDocument(programKey: "test")?.state == ["count": 2])
+        let saved = try shared.save(["count": 3], for: try #require(try shared.document(id: document.id + "#a")))
+        #expect(saved.id == document.id)
+        #expect(try perWidget.document(id: document.id + "#b")?.state == ["count": 3])
+        #expect(try perWidget.document(id: document.id + "#a")?.state == ["count": 1])
+        // Shared stores never create instances.
+        #expect(try perWidget.instances(of: document.id).map(\.id) == ["a", "b"])
+    }
+
+    @Test func firstResolveCreatesAnInstanceOnce() throws {
+        let store = try store(perWidgetState: true)
+        let document = try install(store)
+        let address = WidgetStore.address(document: document.id, instance: "a")
+        let first = try #require(try store.document(id: address))
+        let saved = try store.save(["count": 5], for: first)
+        #expect(try store.document(id: address) == saved)
+        #expect(throws: WidgetError.conflict) { try store.save(["count": 6], for: first) }
+        #expect(try store.document(id: "missing#a") == nil)
+        #expect(try store.instances(of: "missing").isEmpty)
+    }
+
+    @Test func upgradeMigratesEveryInstanceAndStaleSavesConflict() throws {
+        let store = try store(perWidgetState: true)
+        let document = try install(store)
+        let copy = try store.save(["count": 7], for: try #require(try store.document(id: document.id + "#a")))
+        let copy2 = WidgetStore.address(document: document.id, instance: "b")
+        _ = try store.document(id: copy2)
+
+        var migrated: [WidgetState] = []
+        _ = try store.install(program(2), digest: "two", defaults: ["count": 0]) { state in
+            migrated.append(state)
+            return state.merging(["visible": true]) { current, _ in current }
+        }
+        #expect(migrated.count == 3)
+        #expect(try store.document(id: copy.id)?.state == ["count": 7, "visible": true])
+        #expect(try store.document(id: copy2)?.state == ["count": 41, "visible": true])
+        #expect(try store.document(id: document.id)?.program.revision == 2)
+        #expect(throws: WidgetError.conflict) { try store.save(["count": 8], for: copy) }
+        // A copy first seen after the upgrade starts from the new revision's defaults.
+        #expect(try store.document(id: document.id + "#c")?.state == ["count": 0])
+    }
+
+    @Test func duplicateCopiesTheAddressedInstance() throws {
+        let store = try store(perWidgetState: true)
+        let document = try install(store)
+        let copy = try store.save(["count": 9], for: try #require(try store.document(id: document.id + "#a")))
+        let pinned = try store.duplicate(id: copy.id)
+        #expect(pinned.id != document.id && pinned.state == ["count": 9] && pinned.title == "Counter Copy")
+        try store.rename(id: copy.id, title: "Mine")
+        #expect(try store.document(id: document.id)?.title == "Mine")
+    }
+
+    @Test func removeAndClearDeleteInstances() throws {
+        let store = try store(perWidgetState: true)
+        let document = try install(store)
+        _ = try store.document(id: document.id + "#a")
+        try store.remove(id: document.id + "#a")
+        let connection = try SQLiteConnection(url: url)
+        let count = { try connection.query("SELECT COUNT(*) FROM instances") { $0.integer(0) }.first ?? -1 }
+        #expect(try count() == 0)
+        let again = try install(store)
+        _ = try store.document(id: again.id + "#a")
+        #expect(try count() == 2)
+        try store.clearAccount()
+        #expect(try count() == 0)
+    }
+
+    /// A version 2 database kept one state on each document. It becomes the document's default instance.
+    @Test func version2DatabaseUpgrades() throws {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let legacy = try SQLiteConnection(url: url)
+        let stored = try JSONEncoder().encode(program())
+        let state = try JSONEncoder().encode(["count": 12] as WidgetState)
+        for statement in [
+            """
+            CREATE TABLE revisions (
+                account TEXT NOT NULL, program_key TEXT NOT NULL, revision INTEGER NOT NULL,
+                digest TEXT NOT NULL, program BLOB NOT NULL, defaults BLOB NOT NULL,
+                PRIMARY KEY (account, program_key, revision))
+            """,
+            """
+            CREATE TABLE documents (
+                account TEXT NOT NULL, id TEXT NOT NULL, program_key TEXT NOT NULL, revision INTEGER NOT NULL,
+                pinned INTEGER NOT NULL, title TEXT, state BLOB NOT NULL, state_version INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL DEFAULT (unixepoch()),
+                PRIMARY KEY (account, id),
+                FOREIGN KEY (account, program_key, revision) REFERENCES revisions (account, program_key, revision))
+            """,
+            "CREATE UNIQUE INDEX installation ON documents (account, program_key) WHERE pinned = 0",
+            "CREATE TABLE records (account TEXT NOT NULL, key TEXT NOT NULL, value BLOB NOT NULL, PRIMARY KEY (account, key))",
+            "PRAGMA user_version = 2",
+        ] {
+            try legacy.execute(statement)
+        }
+        try legacy.execute("INSERT INTO revisions VALUES ('local', 'test', 1, 'one', ?, ?)",
+                           [.blob(stored), .blob(try JSONEncoder().encode(defaults))])
+        try legacy.execute("INSERT INTO documents VALUES ('local', 'doc', 'test', 1, 0, 'Mine', ?, 4, 1000)",
+                           [.blob(state)])
+        try legacy.execute("INSERT INTO revisions VALUES ('other', 'test', 1, 'one', ?, ?)",
+                           [.blob(stored), .blob(try JSONEncoder().encode(defaults))])
+        try legacy.execute("INSERT INTO documents VALUES ('other', 'doc2', 'test', 1, 0, NULL, ?, 1, 1000)",
+                           [.blob(state)])
+
+        let upgraded = try #require(try store().document(id: "doc"))
+        #expect(upgraded.title == "Mine" && upgraded.state == ["count": 12] && upgraded.stateVersion == 4)
+        #expect(upgraded.updatedAt == Date(timeIntervalSince1970: 1000))
+        #expect(try store("other").document(id: "doc2")?.state == ["count": 12])
+        #expect(try legacy.query("PRAGMA user_version") { $0.integer(0) } == [3])
+        let columns = try legacy.query("SELECT name FROM pragma_table_info('documents')") { $0.text(0) ?? "" }
+        #expect(!columns.contains("state") && !columns.contains("updated_at"))
+        #expect(try store().save(["count": 13], for: upgraded).stateVersion == 5)
+        #expect(try store(perWidgetState: true).document(id: "doc")?.state == ["count": 13])
     }
 }
