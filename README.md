@@ -291,8 +291,9 @@ in the app and the extension to give each placed widget its own copy:
 - A document id may carry a copy: `WidgetStore.address(document:instance:)`
   returns `"<document>#<copy>"`. Pass it anywhere a document id goes
   (`store.document(id:)`, `host.refresh(documentID:)`, `DynamicWidget`, button
-  requests). The first read of a new copy creates it from the program's defaults,
-  and a refresh program refreshes it at once.
+  requests). A new copy reads as the program's defaults, and a refresh
+  program refreshes it at once. It is stored on its first save, so copies that
+  configuration screens and previews only read leave nothing behind.
 - A bare document id is the document's shared copy, so widgets placed before
   you turned the option on keep their state.
 - Without `perWidgetState`, the copy part is ignored, and every address reads

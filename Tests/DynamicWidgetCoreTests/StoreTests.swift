@@ -279,6 +279,8 @@ private func install(_ store: WidgetStore, _ program: WidgetProgram = program(),
         #expect(saved.id == first && saved.state == ["count": 1] && saved.stateVersion == 1)
 
         #expect(try store.document(id: second)?.state == defaults)
+        #expect(try store.instances(of: document.id).map(\.id) == ["a"])
+        _ = try store.save(["count": 2], for: try #require(try store.document(id: second)))
         #expect(try store.document(id: document.id)?.state == defaults)
         #expect(try store.document(id: first) == saved)
         #expect(try store.instances(of: document.id).map(\.id) == ["a", "b"])
@@ -316,11 +318,14 @@ private func install(_ store: WidgetStore, _ program: WidgetProgram = program(),
         #expect(try perWidget.instances(of: document.id).map(\.id) == ["a", "b"])
     }
 
-    @Test func firstResolveCreatesAnInstanceOnce() throws {
+    @Test func aNewInstanceIsStoredOnItsFirstSave() throws {
         let store = try store(perWidgetState: true)
         let document = try install(store)
         let address = WidgetStore.address(document: document.id, instance: "a")
         let first = try #require(try store.document(id: address))
+        #expect(try store.document(id: address) == first)
+        // Reads alone, such as a configuration screen's, store nothing.
+        #expect(try store.instances(of: document.id).isEmpty)
         let saved = try store.save(["count": 5], for: first)
         #expect(try store.document(id: address) == saved)
         #expect(throws: WidgetError.conflict) { try store.save(["count": 6], for: first) }
@@ -333,7 +338,7 @@ private func install(_ store: WidgetStore, _ program: WidgetProgram = program(),
         let document = try install(store)
         let copy = try store.save(["count": 7], for: try #require(try store.document(id: document.id + "#a")))
         let copy2 = WidgetStore.address(document: document.id, instance: "b")
-        _ = try store.document(id: copy2)
+        _ = try store.save(["count": 41], for: try #require(try store.document(id: copy2)))
 
         var migrated: [WidgetState] = []
         _ = try store.install(program(2), digest: "two", defaults: ["count": 0]) { state in
@@ -362,13 +367,13 @@ private func install(_ store: WidgetStore, _ program: WidgetProgram = program(),
     @Test func removeAndClearDeleteInstances() throws {
         let store = try store(perWidgetState: true)
         let document = try install(store)
-        _ = try store.document(id: document.id + "#a")
+        _ = try store.save(["count": 1], for: try #require(try store.document(id: document.id + "#a")))
         try store.remove(id: document.id + "#a")
         let connection = try SQLiteConnection(url: url)
         let count = { try connection.query("SELECT COUNT(*) FROM instances") { $0.integer(0) }.first ?? -1 }
         #expect(try count() == 0)
         let again = try install(store)
-        _ = try store.document(id: again.id + "#a")
+        _ = try store.save(["count": 1], for: try #require(try store.document(id: again.id + "#a")))
         #expect(try count() == 2)
         try store.clearAccount()
         #expect(try count() == 0)

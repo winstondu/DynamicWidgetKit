@@ -193,7 +193,8 @@ final class DemoTests: XCTestCase {
         XCTAssertEqual(try WidgetInstancePicker.choice(for: "unknown", in: shared).title, "Shared")
 
         let perWidget = try WidgetStore(url: url, account: "copies", perWidgetState: true)
-        let copy = try XCTUnwrap(try perWidget.document(id: WidgetStore.address(document: document.id, instance: "a")))
+        let unsaved = try XCTUnwrap(try perWidget.document(id: WidgetStore.address(document: document.id, instance: "a")))
+        let copy = try perWidget.save(unsaved.state, for: unsaved)
         let copies = try WidgetInstancePicker.choices(for: document.id, in: perWidget)
         XCTAssertEqual(copies.map(\.title), ["Shared", "Counter 1", "New"])
         XCTAssertEqual(Array(copies.map(\.id).prefix(2)), [WidgetInstancePicker.sharedInstance, "a"])

@@ -124,6 +124,17 @@ public final class WidgetStore: Sendable {
         let (documentID, instance) = Self.components(of: document.id)
         return try database.withLock { db in
             try db.transaction {
+                if perWidgetState, let instance {
+                    // The first save of an instance stores it, at state version 0, so the update below applies.
+                    try db.execute("""
+                        INSERT OR IGNORE INTO instances
+                            (account, document_id, instance_id, state, state_version, created_at, updated_at)
+                        SELECT d.account, d.id, ?, r.defaults, 0, ?, 0
+                        FROM documents d
+                        JOIN revisions r ON r.account = d.account AND r.program_key = d.program_key AND r.revision = d.revision
+                        WHERE d.account = ? AND d.id = ?
+                        """, [.text(instance), now(), .text(account), .text(documentID)])
+                }
                 let (selector, values) = instanceSelector(instance)
                 let changed = try db.execute("""
                     UPDATE instances SET state = ?, state_version = state_version + 1, updated_at = ?
@@ -267,22 +278,29 @@ public final class WidgetStore: Sendable {
         }
     }
 
-    /// Reads the instance an address names, creating it first when `perWidgetState` allows.
+    /// Reads the instance an address names. With `perWidgetState`, an instance not saved yet reads as
+    /// the program's defaults, never refreshed, without being stored: configuration screens and
+    /// previews resolve addresses that may never be placed.
     private func resolve(_ db: SQLiteConnection, address: String) throws -> WidgetDocument? {
         let (document, instance) = Self.components(of: address)
         guard perWidgetState, let instance else {
             return try documents(db, instance: defaultInstance, " AND d.id = ?", [.text(document)]).first
         }
-        try db.execute("""
-            INSERT OR IGNORE INTO instances
-                (account, document_id, instance_id, state, state_version, created_at, updated_at)
-            SELECT d.account, d.id, ?, r.defaults, 0, ?, 0
-            FROM documents d
+        let address = Self.address(document: document, instance: instance)
+        if let saved = try documents(db, instance: .named(instance), address: address,
+                                     " AND d.id = ?", [.text(document)]).first {
+            return saved
+        }
+        return try db.query("""
+            SELECT d.title, r.program, r.defaults FROM documents d
             JOIN revisions r ON r.account = d.account AND r.program_key = d.program_key AND r.revision = d.revision
             WHERE d.account = ? AND d.id = ?
-            """, [.text(instance), now(), .text(account), .text(document)])
-        return try documents(db, instance: .named(instance), address: Self.address(document: document, instance: instance),
-                             " AND d.id = ?", [.text(document)]).first
+            """, [.text(account), .text(document)]) { row in
+            let program = try row.decode(1, as: WidgetProgram.self)
+            return WidgetDocument(id: address, title: row.text(0) ?? program.title, program: program,
+                                  state: try row.decode(2, as: WidgetState.self), stateVersion: 0,
+                                  updatedAt: Date(timeIntervalSince1970: 0))
+        }.first
     }
 
     private func required(_ db: SQLiteConnection, id: String) throws -> WidgetDocument {
