@@ -346,7 +346,9 @@ values are addresses, and without `perWidgetState` it lists plain documents.
 The demo turns all of this on or off with `Demo.perWidgetState` in
 [Services.swift](Examples/WidgetDemo/Shared/Services.swift). App Intents reads
 an intent's parameters at build time, so the widget bundle chooses between an
-intent with a Widget Instance picker and one without.
+intent with a Widget Instance picker and one without. WidgetKit keeps the
+settings each placed widget was added with, so as a developer if you change the perWidgetState boolean,
+remove and add Display widgets again to gain or lose the row.
 
 ## Download format
 
