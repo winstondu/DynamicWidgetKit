@@ -30,14 +30,14 @@ public enum WidgetInstancePicker {
     public static func newInstance() -> WidgetInstanceChoice { WidgetInstanceChoice(id: UUID().uuidString, title: newTitle) }
 
     /// Choices for a "Widget Instance" parameter shown next to a document picker: the shared state, each
-    /// existing instance of `documentID`, and a new one. Empty without `perWidgetState` or a document.
+    /// existing instance of `documentID`, and a new one. Empty without a document. Without
+    /// `perWidgetState`, only the shared state, for a widget placed while the option was on.
     /// Pass the parameter's current value as `current`: while it names an instance not yet created,
     /// the new instance reuses it, so the picker shows it selected.
     public static func choices(for documentID: String?, current: String? = nil,
                                in store: WidgetStore) throws -> [WidgetInstanceChoice] {
-        guard store.perWidgetState, let documentID, let document = try store.document(id: documentID) else {
-            return []
-        }
+        guard let documentID, let document = try store.document(id: documentID) else { return [] }
+        guard store.perWidgetState else { return [WidgetInstanceChoice(id: sharedInstance, title: sharedTitle)] }
         let copies = try store.instances(of: document.id)
         let unused = current.flatMap { current in
             current.isEmpty || copies.contains { $0.id == current } ? nil : current
@@ -48,8 +48,12 @@ public enum WidgetInstancePicker {
     }
 
     /// The title for a stored "Widget Instance" value: the shared state, an existing instance, or a new one.
+    /// Without `perWidgetState` every value reads as the shared state, since the store ignores it. A
+    /// widget placed while the option was on keeps its Widget Instance row, and it then says so.
     public static func choice(for instanceID: String, in store: WidgetStore) throws -> WidgetInstanceChoice {
-        if instanceID == sharedInstance { return WidgetInstanceChoice(id: instanceID, title: sharedTitle) }
+        if instanceID == sharedInstance || !store.perWidgetState {
+            return WidgetInstanceChoice(id: instanceID, title: sharedTitle)
+        }
         guard let instance = try store.instance(id: instanceID),
               let document = try store.document(id: instance.document) else {
             return WidgetInstanceChoice(id: instanceID, title: newTitle)

@@ -348,7 +348,10 @@ The demo turns all of this on or off with `Demo.perWidgetState` in
 an intent's parameters at build time, so the widget bundle chooses between an
 intent with a Widget Instance picker and one without. WidgetKit keeps the
 settings each placed widget was added with, so as a developer if you change the perWidgetState boolean,
-remove and add Display widgets again to gain or lose the row.
+remove and add Display widgets again to gain or lose the row. A widget that keeps
+the row after the switch goes off is offered only Shared there, which is what it
+uses anyway. Its row shows its old title until Shared is picked, because WidgetKit
+keeps a widget's titles.
 
 ## Download format
 

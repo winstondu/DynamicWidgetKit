@@ -186,7 +186,11 @@ final class DemoTests: XCTestCase {
 
         let shared = try WidgetStore(url: url, account: "copies")
         XCTAssertEqual(values(try WidgetInstancePicker.documents(in: shared)), [[document.id]])
-        XCTAssertTrue(try WidgetInstancePicker.choices(for: document.id, in: shared).isEmpty)
+        XCTAssertEqual(try WidgetInstancePicker.choices(for: document.id, in: shared),
+                       [WidgetInstanceChoice(id: WidgetInstancePicker.sharedInstance, title: "Shared")])
+        XCTAssertTrue(try WidgetInstancePicker.choices(for: nil, in: shared).isEmpty)
+        // A widget placed while the option was on keeps its row; without the option it reads Shared.
+        XCTAssertEqual(try WidgetInstancePicker.choice(for: "unknown", in: shared).title, "Shared")
 
         let perWidget = try WidgetStore(url: url, account: "copies", perWidgetState: true)
         let copy = try XCTUnwrap(try perWidget.document(id: WidgetStore.address(document: document.id, instance: "a")))
