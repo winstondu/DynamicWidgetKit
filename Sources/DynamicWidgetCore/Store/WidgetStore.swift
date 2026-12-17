@@ -71,6 +71,16 @@ public final class WidgetStore: Sendable {
         }
     }
 
+    /// The instance with this id, of whichever document holds it. Instance ids are UUIDs, so at most one.
+    public func instance(id: String) throws -> WidgetInstance? {
+        guard !id.isEmpty else { return nil }
+        let document = try database.withLock {
+            try $0.query("SELECT document_id FROM instances WHERE account = ? AND instance_id = ? LIMIT 1",
+                         [.text(account), .text(id)]) { $0.text(0) ?? "" }.first
+        }
+        return try document.flatMap { try instances(of: $0).first { $0.id == id } }
+    }
+
     /// New program: inserts a document holding `defaults`. Same revision already installed: returns it.
     /// Older revision installed: stores `migrate(state)` of every instance under the new revision.
     /// Newer installed, or a different bundle already stored for this revision: `conflict`.

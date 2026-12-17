@@ -8,7 +8,7 @@ enum Demo {
     static let origin = URL(string: "https://dynamicwidgetkit.winstondu.com")!
 
     /// The one switch for per-widget state. On: each placed Display widget keeps its own state and
-    /// shows a Copy picker. Off: every Display widget showing a program shares one state.
+    /// shows a Widget Instance picker. Off: every Display widget showing a program shares one state.
     static let perWidgetState = true
 
     static let setupDirections = """

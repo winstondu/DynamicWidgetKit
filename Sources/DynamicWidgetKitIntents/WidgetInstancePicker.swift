@@ -2,33 +2,64 @@ import AppIntents
 import DynamicWidgetKit
 import Foundation
 
-/// Choices for widget configuration pickers when a store keeps state for each placed widget
-/// (`WidgetStore.perWidgetState`). The `DynamicOptionsProvider` types stay in your widget
-/// extension, since a provider that depends on another parameter names your intent type.
-public enum WidgetInstancePicker {
-    /// The value a "Copy" parameter stores to use a document's shared, default state.
-    public static let sharedCopy = ""
+/// One choice for a "Widget Instance" parameter: the value to store and the title to show.
+public struct WidgetInstanceChoice: Hashable, Sendable {
+    /// Pass to `WidgetStore.address(document:instance:)`. Empty for the shared state.
+    public let id: String
+    public let title: String
 
-    /// Choices for a "Copy" parameter shown next to a document picker: the shared state, each
-    /// existing copy of `documentID`, and a new copy. Empty without `perWidgetState` or a document.
-    /// Pass the parameter's value to `WidgetStore.address(document:instance:)`.
-    public static func items(for documentID: String?, in store: WidgetStore) throws -> IntentItemCollection<String> {
+    public init(id: String, title: String) {
+        self.id = id
+        self.title = title
+    }
+}
+
+/// Choices for widget configuration pickers when a store keeps state for each placed widget
+/// (`WidgetStore.perWidgetState`). The entity, query and provider types stay in your widget
+/// extension, since a query that depends on another parameter names your intent type.
+public enum WidgetInstancePicker {
+    /// The value a "Widget Instance" parameter stores to use a document's shared, default state.
+    public static let sharedInstance = ""
+    public static let sharedTitle = "Shared"
+    public static let newTitle = "New"
+
+    /// An instance that does not exist yet, for a "Widget Instance" parameter's default, so each newly placed
+    /// widget starts with its own state. If the system reuses one default for several placements,
+    /// they share. Give the parameter an entity built from this, not a bare string: a string
+    /// default shows its raw id.
+    public static func newInstance() -> WidgetInstanceChoice { WidgetInstanceChoice(id: UUID().uuidString, title: newTitle) }
+
+    /// Choices for a "Widget Instance" parameter shown next to a document picker: the shared state, each
+    /// existing instance of `documentID`, and a new one. Empty without `perWidgetState` or a document.
+    /// Pass the parameter's current value as `current`: while it names an instance not yet created,
+    /// the new instance reuses it, so the picker shows it selected.
+    public static func choices(for documentID: String?, current: String? = nil,
+                               in store: WidgetStore) throws -> [WidgetInstanceChoice] {
         guard store.perWidgetState, let documentID, let document = try store.document(id: documentID) else {
-            return IntentItemCollection(sections: [])
+            return []
         }
-        var items = [IntentItem(sharedCopy, title: "Shared")]
-        items += try store.instances(of: document.id).map { IntentItem($0.id, title: "\(document.title) \($0.number)") }
-        items.append(IntentItem(defaultCopy(), title: "New copy"))
-        return IntentItemCollection(sections: [IntentItemSection(items: items)])
+        let copies = try store.instances(of: document.id)
+        let unused = current.flatMap { current in
+            current.isEmpty || copies.contains { $0.id == current } ? nil : current
+        }
+        return [WidgetInstanceChoice(id: sharedInstance, title: sharedTitle)]
+            + copies.map { WidgetInstanceChoice(id: $0.id, title: "\(document.title) \($0.number)") }
+            + [unused.map { WidgetInstanceChoice(id: $0, title: newTitle) } ?? newInstance()]
     }
 
-    /// A new copy's value, for a "Copy" parameter's `defaultResult()`, so each newly placed widget
-    /// starts with its own state. If the system reuses one default for several placements, they share.
-    public static func defaultCopy() -> String { UUID().uuidString }
+    /// The title for a stored "Widget Instance" value: the shared state, an existing instance, or a new one.
+    public static func choice(for instanceID: String, in store: WidgetStore) throws -> WidgetInstanceChoice {
+        if instanceID == sharedInstance { return WidgetInstanceChoice(id: instanceID, title: sharedTitle) }
+        guard let instance = try store.instance(id: instanceID),
+              let document = try store.document(id: instance.document) else {
+            return WidgetInstanceChoice(id: instanceID, title: newTitle)
+        }
+        return WidgetInstanceChoice(id: instanceID, title: "\(document.title) \(instance.number)")
+    }
 
     /// Choices for a single picker that stores a document id. Without `perWidgetState`, one item for
-    /// each document. With it, a section per document holding its shared state, each copy and a new
-    /// copy, each valued with the address to store.
+    /// each document. With it, a section per document holding its shared state, each instance and a new
+    /// one, each valued with the address to store.
     public static func documents(in store: WidgetStore) throws -> IntentItemCollection<String> {
         let documents = try store.documents()
         guard store.perWidgetState else {
@@ -39,8 +70,8 @@ public enum WidgetInstancePicker {
             items += try store.instances(of: document.id).map {
                 IntentItem($0.address, title: "\(document.title) \($0.number)")
             }
-            let new = WidgetStore.address(document: document.id, instance: defaultCopy())
-            items.append(IntentItem(new, title: "\(document.title) – new copy"))
+            let new = WidgetStore.address(document: document.id, instance: newInstance().id)
+            items.append(IntentItem(new, title: "\(document.title) – \(newTitle)"))
             return IntentItemSection("\(document.title)", items: items)
         })
     }

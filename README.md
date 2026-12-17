@@ -74,8 +74,8 @@ When changing expected behavior, update these checks and the corresponding tests
   each placement.
 - **Per-widget state.** With `Demo.perWidgetState` on (the default), add two
   Display widgets showing Counter. Each should count on its own. **Edit Widget →
-  Copy** should list Shared, the existing copies by title and New copy. With it off,
-  the Copy row is gone and both widgets count together.
+  Widget Instance** should show New for a new widget, and list Shared, the existing instances by title and New.
+  With it off, the Widget Instance row is gone and both widgets count together.
 - **Shared App Group.** With the [setup above](#try-the-demo), check that the
   app and Console see the same downloads. Select an app-installed document in
   Display and confirm a widget tap persists when you reopen the app. Removing
@@ -305,33 +305,48 @@ drawing, so the copy has to be stored in the widget's configuration.
 `DynamicWidgetKitIntents` provides the choices for that:
 
 ```swift
-struct SelectWidgetCopyIntent: WidgetConfigurationIntent {
+struct SelectWidgetInstanceIntent: WidgetConfigurationIntent {
     static let title: LocalizedStringResource = "Choose a widget"
     @Parameter(title: "Widget") var widget: WidgetEntity?
-    @Parameter(title: "Copy", optionsProvider: CopyOptions()) var copy: String?
-    var documentID: String? { widget.map { WidgetStore.address(document: $0.id, instance: copy) } }
+    @Parameter(title: "Widget Instance") var instance: WidgetInstanceEntity?
+    var documentID: String? { widget.map { WidgetStore.address(document: $0.id, instance: instance?.id) } }
+}
 
-    struct CopyOptions: DynamicOptionsProvider {
-        @IntentParameterDependency<SelectWidgetCopyIntent>(\.$widget) var selection
-        func results() async throws -> IntentItemCollection<String> {
-            try WidgetInstancePicker.items(for: selection?.widget.id, in: store)
-        }
-        func defaultResult() async -> String? { WidgetInstancePicker.defaultCopy() }
+struct WidgetInstanceEntity: AppEntity {
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Widget Instance"
+    static let defaultQuery = WidgetInstanceQuery()
+    let id: String
+    let title: String
+    var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(title)") }
+    init(_ choice: WidgetInstanceChoice) { id = choice.id; title = choice.title }
+}
+
+struct WidgetInstanceQuery: EntityQuery {
+    // Depend only on other parameters: a query that depends on its own parameter
+    // leaves the configuration screen without options.
+    @IntentParameterDependency<SelectWidgetInstanceIntent>(\.$widget) var widget
+    func entities(for identifiers: [String]) async throws -> [WidgetInstanceEntity] {
+        try identifiers.map { WidgetInstanceEntity(try WidgetInstancePicker.choice(for: $0, in: store)) }
     }
+    func suggestedEntities() async throws -> [WidgetInstanceEntity] {
+        try WidgetInstancePicker.choices(for: widget?.widget.id, in: store).map(WidgetInstanceEntity.init)
+    }
+    func defaultResult() async -> WidgetInstanceEntity? { WidgetInstanceEntity(WidgetInstancePicker.newInstance()) }
 }
 ```
 
-`items(for:in:)` offers the shared copy, each existing copy and a new copy.
-`defaultResult()` gives each newly placed widget a new copy. If the system
-reuses one default for several placements, those widgets share until a
-different copy is chosen. A picker that stores one document id, such as a
+`choices(for:in:)` offers the shared state, each existing instance and "New".
+`defaultResult()` gives each newly placed widget a new instance. Use an entity
+for the instance, not a `String` parameter: a string default shows its raw id.
+If the system reuses one default for several placements, those widgets share
+until a different instance is chosen. A picker that stores one document id, such as a
 `String` parameter, can use `WidgetInstancePicker.documents(in:)` instead. Its
 values are addresses, and without `perWidgetState` it lists plain documents.
 
 The demo turns all of this on or off with `Demo.perWidgetState` in
 [Services.swift](Examples/WidgetDemo/Shared/Services.swift). App Intents reads
 an intent's parameters at build time, so the widget bundle chooses between an
-intent with a Copy picker and one without.
+intent with a Widget Instance picker and one without.
 
 ## Download format
 

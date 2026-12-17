@@ -18,7 +18,7 @@ protocol DisplaySelection: WidgetConfigurationIntent {
 
 extension SelectWidgetIntent: DisplaySelection {}
 extension SelectDocumentIntent: DisplaySelection {}
-extension SelectWidgetCopyIntent: DisplaySelection {}
+extension SelectWidgetInstanceIntent: DisplaySelection {}
 
 struct DisplayProvider<Selection: DisplaySelection>: AppIntentTimelineProvider {
     func placeholder(in context: Context) -> DisplayEntry { DisplayEntry(displaySize: context.displaySize, sample: true) }

@@ -67,7 +67,7 @@ struct WidgetQuery: EntityQuery {
 
 // Older systems can display the native entity picker but may deserialize a
 // selected entity as nil. Present the same documents by stable ID there. With
-// Demo.perWidgetState the list also offers each copy, valued by its address.
+// Demo.perWidgetState the list also offers each instance, valued by its address.
 struct WidgetOptions: DynamicOptionsProvider {
     func results() async throws -> IntentItemCollection<String> {
         try WidgetInstancePicker.documents(in: Demo.store())
@@ -85,20 +85,45 @@ struct SelectDocumentIntent: WidgetConfigurationIntent {
     @Parameter(title: "Widget", optionsProvider: WidgetOptions()) var documentID: String?
 }
 
-/// The Display configuration used when `Demo.perWidgetState` is on: a widget plus which copy of its state.
-struct SelectWidgetCopyIntent: WidgetConfigurationIntent {
+/// The Display configuration used when `Demo.perWidgetState` is on: a widget plus which instance
+/// of its state this placement uses.
+struct SelectWidgetInstanceIntent: WidgetConfigurationIntent {
     static let title: LocalizedStringResource = "Choose a widget"
     @Parameter(title: "Widget") var widget: WidgetEntity?
-    @Parameter(title: "Copy", optionsProvider: CopyOptions()) var copy: String?
-    var documentID: String? { widget.map { WidgetStore.address(document: $0.id, instance: copy) } }
+    @Parameter(title: "Widget Instance") var instance: WidgetInstanceEntity?
+    var documentID: String? { widget.map { WidgetStore.address(document: $0.id, instance: instance?.id) } }
+}
 
-    struct CopyOptions: DynamicOptionsProvider {
-        @IntentParameterDependency<SelectWidgetCopyIntent>(\.$widget) var selection
+/// Which instance of a widget's state a placement uses. An entity rather than a string, so a new
+/// instance shows as "New" instead of its id.
+struct WidgetInstanceEntity: AppEntity {
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Widget Instance"
+    static let defaultQuery = WidgetInstanceQuery()
 
-        func results() async throws -> IntentItemCollection<String> {
-            try WidgetInstancePicker.items(for: selection?.widget.id, in: Demo.store())
-        }
+    let id: String
+    let title: String
+    var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(title)") }
 
-        func defaultResult() async -> String? { WidgetInstancePicker.defaultCopy() }
+    init(_ choice: WidgetInstanceChoice) {
+        id = choice.id
+        title = choice.title
     }
+}
+
+// Depends only on the Widget parameter: a query that depends on its own parameter leaves the
+// configuration screen without options.
+struct WidgetInstanceQuery: EntityQuery {
+    @IntentParameterDependency<SelectWidgetInstanceIntent>(\.$widget) var widget
+
+    func entities(for identifiers: [String]) async throws -> [WidgetInstanceEntity] {
+        let store = try Demo.store()
+        return try identifiers.map { WidgetInstanceEntity(try WidgetInstancePicker.choice(for: $0, in: store)) }
+    }
+
+    func suggestedEntities() async throws -> [WidgetInstanceEntity] {
+        try WidgetInstancePicker.choices(for: widget?.widget.id, in: Demo.store())
+            .map(WidgetInstanceEntity.init)
+    }
+
+    func defaultResult() async -> WidgetInstanceEntity? { WidgetInstanceEntity(WidgetInstancePicker.newInstance()) }
 }

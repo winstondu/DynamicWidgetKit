@@ -285,6 +285,8 @@ private func install(_ store: WidgetStore, _ program: WidgetProgram = program(),
         #expect(try store.instances(of: document.id).map(\.number) == [1, 2])
         #expect(try store.instances(of: first).map(\.address) == [first, second])
         #expect(try store.documents().map(\.id) == [document.id])
+        #expect(try store.instance(id: "b")?.address == second && store.instance(id: "b")?.number == 2)
+        #expect(try store.instance(id: "") == nil && store.instance(id: "missing") == nil)
 
         try store.removeInstance(second)
         #expect(try store.instances(of: document.id).map(\.id) == ["a"])
