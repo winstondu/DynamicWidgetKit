@@ -76,8 +76,7 @@ final class DemoTests: XCTestCase {
                         ctx.state.accuracy = fix.accuracy;
                         return ctx.state;
                     }
-                    """,
-                state: ["latitude": 0, "longitude": 0, "accuracy": 0]
+                    """
             )
         )
         let document = try await host.install(program, digest: UUID().uuidString)
@@ -189,7 +188,8 @@ final class DemoTests: XCTestCase {
             var previous = program
             previous.revision = revision
             previous.kitVersion = 2
-            let installed = try store.install(previous, digest: "old", defaults: previous.files.state) { $0 }
+            let defaults = try WidgetRuntime(program: program, language: .kit()).defaults
+            let installed = try store.install(previous, digest: "old", defaults: defaults) { $0 }
             try store.save(saved, for: installed)
             let updated = try await host.install(program, digest: "new")
             XCTAssertEqual(updated.id, installed.id)
@@ -211,6 +211,7 @@ final class DemoTests: XCTestCase {
 
         let counterProgram = try loadProgram("counter")
         let travelProgram = try loadProgram("travel")
+        let travelDefaults = try WidgetRuntime(program: travelProgram, language: .kit()).defaults
         let familyProgram = WidgetProgram(
             programKey: "family", revision: 2, title: "Family",
             files: .init(
@@ -218,8 +219,7 @@ final class DemoTests: XCTestCase {
                     $count = 0
                     run = Button("Run", @Set($count, $count + 1), null, null, null, null, $family == "small")
                     root = Widget([Text("" + $count), run])
-                    """,
-                state: ["count": 0]
+                    """
             )
         )
         let host = try WidgetHost.current()
@@ -240,7 +240,7 @@ final class DemoTests: XCTestCase {
                 XCTAssertEqual(try connection().document(id: travel.id)?.state[item.lowercased()], true)
             }
             _ = try await intent(travel, "Clear list", family: size).perform()
-            XCTAssertEqual(try connection().document(id: travel.id)?.state, travelProgram.files.state)
+            XCTAssertEqual(try connection().document(id: travel.id)?.state, travelDefaults)
         }
         do {
             _ = try await intent(family, "Run", family: .small).perform()
@@ -420,11 +420,12 @@ final class DemoTests: XCTestCase {
         }
 
         let subway = try loadSnapshotProgram("subway")
+        let runtime = try WidgetRuntime(program: subway, language: .kit())
         let fixtureData = try fixture()
         var refreshedState = try await runSubwayRefresh(subway, network: FixtureNetwork(response: fixtureData))
         // Time uses the system clock, while arrival countdowns use the fixture's entry date.
         refreshedState["updated"] = .number(defaultSnapshotDate.timeIntervalSince1970 - 60)
-        XCTAssertEqual(Set(refreshedState.keys), Set(subway.files.state.keys))
+        XCTAssertEqual(Set(refreshedState.keys), Set(runtime.defaults.keys))
         let refreshedSubway = try install(subway, state: refreshedState)
 
         // Exercise the actual shortening logic with a long heading and two-digit countdowns.
@@ -436,7 +437,7 @@ final class DemoTests: XCTestCase {
         longState["updated"] = refreshedState["updated"]
         XCTAssertEqual(longState["mediumGroups"]?.arrayValue?.first?["heading"], "Northern Manhattan")
         let longSubway = try install(subway, state: longState)
-        let emptySubway = try install(subway, state: subway.files.state)
+        let emptySubway = try install(subway, state: runtime.defaults)
 
         // State saved by subway revision 3, whose medium groups had no divider and two trains.
         var revision3State = refreshedState
@@ -447,7 +448,6 @@ final class DemoTests: XCTestCase {
         })
         let revision3Subway = try install(subway, state: revision3State)
 
-        let runtime = try WidgetRuntime(program: subway, language: .kit())
         for document in [emptySubway, longSubway, refreshedSubway, revision3Subway] {
             let widget = DynamicWidget(document: document, now: subwayDate)
             XCTAssertNil(widget.failure)
@@ -463,7 +463,7 @@ final class DemoTests: XCTestCase {
         XCTAssertEqual(revision3Medium.dividerCount, 0)
         XCTAssertEqual(revision3Medium.arrivalCount, 4)
 
-        var vacationState = subway.files.state
+        var vacationState = runtime.defaults
         vacationState["vacation"] = true
         let vacationSubway = try install(subway, state: vacationState)
         var failedState = refreshedState
@@ -543,8 +543,7 @@ private func loadProgram(_ key: String, programKey: String? = nil) throws -> Wid
         kitVersion: manifest.kitVersion,
         files: .init(
             layout: try String(contentsOf: directory.appending(path: "layout.openui"), encoding: .utf8),
-            actions: try String(contentsOf: directory.appending(path: "actions.js"), encoding: .utf8),
-            state: try JSONDecoder().decode(WidgetState.self, from: Data(contentsOf: directory.appending(path: "state.json")))
+            actions: try String(contentsOf: directory.appending(path: "actions.js"), encoding: .utf8)
         )
     )
 }
@@ -564,7 +563,8 @@ private func runSubwayRefresh(_ program: WidgetProgram, network: FixtureNetwork,
         "location": { _ in ["latitude": 40.680438, "longitude": -73.950426, "accuracy": 5] },
         ProgramNetwork.capabilityName: { await network.respond(to: $0) }
     ]
-    return try await ProgramScript.run("refresh", in: program.files.actions, state: program.files.state,
+    return try await ProgramScript.run("refresh", in: program.files.actions,
+                                       state: WidgetRuntime(program: program, language: .kit()).defaults,
                                        now: now, capabilities: capabilities, prelude: ProgramNetwork.prelude)
 }
 

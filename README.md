@@ -1,9 +1,9 @@
 # DynamicWidgetKit
 
 DynamicWidgetKit loads a widget that a server describes and shows it as native
-WidgetKit content. A downloaded widget is a *program*: a manifest plus three
-files (an OpenUI layout, optional JavaScript actions, and default state). The
-package has three jobs:
+WidgetKit content. A downloaded widget is a *program*: a manifest plus two
+files (an OpenUI layout that declares the default state, and optional
+JavaScript actions). The package has three jobs:
 
 - **Render** the layout in the widget extension with SwiftUI.
 - **Handle presses** by updating bound state, running built-in actions or
@@ -15,7 +15,7 @@ The package knows nothing about any particular program. Example programs and
 the demo app live outside it.
 
 [Browse the catalog](https://dynamicwidgetkit.winstondu.com) ·
-[REST API](https://dynamicwidgetkit.winstondu.com/v1/programs?kit=5&limit=2) ·
+[REST API](https://dynamicwidgetkit.winstondu.com/v1/programs?kit=6&limit=2) ·
 [Program sources](Examples/Programs) · [Architecture](#architecture)
 
 ## Home Screen demos
@@ -127,9 +127,9 @@ only after the catalog is republished with a new revision. `WidgetCatalog`
 accepts only HTTPS origins. To test against your own catalog, deploy the Worker
 (see [Server](Server)) and point `Demo.origin` at its HTTPS URL.
 
-This build runs [kit version 5](#kit-version). The example revisions are Counter
-5, Travel 4 and Subway 8. The demo lists each program once the catalog serves
-a revision for kit version 5.
+This build runs [kit version 6](#kit-version). The example revisions are Counter
+6, Travel 5 and Subway 9. The demo lists each program once the catalog serves
+a revision for kit version 6.
 
 ## Architecture
 
@@ -285,17 +285,16 @@ Each program is an immutable JSON bundle:
 ```json
 {
   "programKey": "counter",
-  "revision": 5,
+  "revision": 6,
   "title": "Counter",
   "summary": "Count from 0, even offline.",
   "permissions": [],
   "network": [],
   "families": ["small", "medium", "large"],
-  "kitVersion": 5,
+  "kitVersion": 6,
   "files": {
     "layout.openui": "$count = 0\n...",
-    "actions.js": "",
-    "state.json": { "count": 0 }
+    "actions.js": ""
   }
 }
 ```
@@ -304,22 +303,24 @@ Each program is an immutable JSON bundle:
 - `network` lists the exact lowercase hosts that `fetch` may reach.
 - `refresh` (optional) names the `actions.js` function the host runs on a
   timeline reload.
-- `kitVersion` must be `5`, the kit version of this build (see below).
+- `kitVersion` must be `6`, the kit version of this build (see below).
 
 The sources are under `Examples/Programs/<key>/` as `program.json`,
-`layout.openui`, `actions.js` and `state.json`.
+`layout.openui` and `actions.js`. `layout.openui` also holds the program's
+initial state, in its `$name = default` declarations.
 
 ### Kit version
 
-`WidgetProgram.kitVersion` is **5**. It identifies the component library,
+`WidgetProgram.kitVersion` is **6**. It identifies the component library,
 OpenUILang revision, JavaScript context and download format a build supports.
 Only programs with that exact `kitVersion` run. Older documents stay listed,
 including those whose bundles used `libraryVersion` and `languageVersion`.
-The decoder reads the old library version as the kit version. An incompatible
+The decoder reads the old library version as the kit version and ignores the
+`state.json` file that bundles before kit version 6 carried. An incompatible
 program shows an error card until a matching revision replaces it.
 
 The catalog keeps revisions for every kit version. `WidgetCatalog` requests
-`GET /v1/programs?kit=5` to list each program's latest compatible revision.
+`GET /v1/programs?kit=6` to list each program's latest compatible revision.
 Programs without a matching revision are omitted.
 
 When a change to the kit is not compatible with existing programs, increment
@@ -336,15 +337,15 @@ such a fix also publish the new version's program again as a higher revision.
 
 `layout.openui` is OpenUILang source. Statements are `name = expression`; the
 statement named `root` must be a `Widget`. State variables are declared with a
-default, such as `$count = 0`, and stored without the `$`. `state.json` may
-override those defaults but may not add keys. Every statement must be reachable
-from `root`; an unused one is an error.
+default, such as `$count = 0`, and stored without the `$`. The declaration is
+the variable's only default. Every statement must be reachable from `root`; an
+unused one is an error.
 
 Two read-only variables are injected: `$family` (`"small"`, `"medium"` or
 `"large"`) and `$now` (the Unix time in **milliseconds** of the entry being
 rendered, as `Date.now()` in JavaScript).
 
-### Components (kit version 5)
+### Components (kit version 6)
 
 Arguments are positional. A `?` marks an optional argument. Use `null` to skip
 one before a later argument. The [kit library spec](Tests/DynamicWidgetCoreTests/Fixtures/kit-library.json)

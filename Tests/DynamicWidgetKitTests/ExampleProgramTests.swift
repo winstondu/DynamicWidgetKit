@@ -223,8 +223,7 @@ private func examples(_ key: String) throws -> WidgetProgram {
     func read(_ name: String) throws -> Data { try Data(contentsOf: directory.appending(path: name)) }
     let manifest = try JSONDecoder().decode(Manifest.self, from: read("program.json"))
     let files = WidgetProgram.Files(layout: String(decoding: try read("layout.openui"), as: UTF8.self),
-                                    actions: String(decoding: try read("actions.js"), as: UTF8.self),
-                                    state: try JSONDecoder().decode(WidgetState.self, from: read("state.json")))
+                                    actions: String(decoding: try read("actions.js"), as: UTF8.self))
     return WidgetProgram(programKey: manifest.programKey, revision: manifest.revision, title: manifest.title,
                          summary: manifest.summary, permissions: manifest.permissions, network: manifest.network,
                          families: manifest.families, refresh: manifest.refresh,

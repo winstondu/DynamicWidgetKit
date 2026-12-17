@@ -4,7 +4,7 @@ import Synchronization
 
 public struct WidgetRuntime: Sendable {
     public let program: WidgetProgram
-    /// Layout defaults overlaid with `files.state`.
+    /// The values the layout declares.
     public let defaults: WidgetState
     /// `program.refresh` plus every `@Execute` function seen when rendering `defaults` in each family.
     public let scriptFunctions: Set<String>
@@ -14,7 +14,7 @@ public struct WidgetRuntime: Sendable {
     public init(program: WidgetProgram, language: WidgetLanguage) throws {
         try Self.validate(program)
         let layout = try Layout(program.files.layout, library: language.library)
-        let defaults = try Self.complete(program.files.state, over: layout.declared)
+        let defaults = try Self.complete([:], over: layout.declared)
         var functions = Set(program.refresh.map { [$0] } ?? [])
         for family in program.families {
             functions.formUnion(try layout.resolve(defaults, family: family, now: .now).scriptFunctions)
@@ -68,7 +68,6 @@ public struct WidgetRuntime: Sendable {
             ("refresh", { program.refresh.map(isIdentifier) ?? true }),
             ("layout size", { program.files.layout.utf8.count <= WidgetProgram.Limit.layout }),
             ("actions size", { program.files.actions.utf8.count <= WidgetProgram.Limit.actions }),
-            ("state size", { JSONValue.object(program.files.state).encodedSize <= WidgetProgram.Limit.state }),
             ("bundle size", { try JSONEncoder().encode(program).count <= WidgetProgram.Limit.bundle })
         ]
         if let failed = try checks.first(where: { try !$0.passed() }) {
