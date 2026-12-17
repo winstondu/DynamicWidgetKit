@@ -72,6 +72,10 @@ When changing expected behavior, update these checks and the corresponding tests
   Download each example. Its status should become **Downloaded** and it should
   appear in **Edit Widget → Widget** on Display. Select a different program for
   each placement.
+- **Per-widget state.** With `Demo.perWidgetState` on (the default), add two
+  Display widgets showing Counter. Each should count on its own. **Edit Widget →
+  Widget Instance** should show New for a new widget, and list Shared, the existing instances by title and New.
+  With it off, the Widget Instance row is gone and both widgets count together.
 - **Shared App Group.** With the [setup above](#try-the-demo), check that the
   app and Console see the same downloads. Select an app-installed document in
   Display and confirm a widget tap persists when you reopen the app. Removing
@@ -276,7 +280,91 @@ permission are marked privacy-sensitive.
 
 Every failure is a `WidgetError`. Reload the affected WidgetKit kind after you
 install, rename or remove documents or switch accounts. `clearAccount()`
-removes the account's documents, stored revisions and records.
+removes the account's documents, their per-widget copies, stored revisions and records.
+
+### State for each placed widget
+
+By default, every widget that shows a document shares its state, so two Counter
+widgets count together. Pass `perWidgetState: true` to `WidgetStore(url:account:perWidgetState:)`
+in the app and the extension to give each placed widget its own copy:
+
+- A document id may carry a copy: `WidgetStore.address(document:instance:)`
+  returns `"<document>#<copy>"`. Pass it anywhere a document id goes
+  (`store.document(id:)`, `host.refresh(documentID:)`, `DynamicWidget`, button
+  requests). A new copy reads as the program's defaults, and a refresh
+  program refreshes it at once. It is stored on its first save, so copies that
+  configuration screens and previews only read leave nothing behind.
+- A bare document id is the document's shared copy, so widgets placed before
+  you turned the option on keep their state.
+- Without `perWidgetState`, the copy part is ignored, and every address reads
+  and writes the document's most recently created copy.
+- Catalog updates migrate every copy. `instances(of:)` lists a document's
+  copies, and `removeInstance(_:)` deletes one.
+
+WidgetKit tells a timeline provider nothing about which placement it is
+drawing, so the copy has to be stored in the widget's configuration.
+`DynamicWidgetKitIntents` provides the choices for that:
+
+```swift
+struct SelectWidgetIntent: WidgetConfigurationIntent {
+    static let title: LocalizedStringResource = "Choose a widget"
+    @Parameter(title: "Widget") var widget: WidgetEntity?
+    @Parameter(title: "Widget Instance") var instance: WidgetInstanceEntity?
+    var documentID: String? { widget.map { WidgetStore.address(document: $0.id, instance: instance?.id) } }
+
+    // The row shows only when the instance has a value; it gets one only with perWidgetState.
+    static var parameterSummary: some ParameterSummary {
+        When(\.$instance, .hasAnyValue) {
+            Summary { \.$widget; \.$instance }
+        } otherwise: {
+            Summary { \.$widget }
+        }
+    }
+}
+
+struct WidgetInstanceEntity: AppEntity {
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Widget Instance"
+    static let defaultQuery = WidgetInstanceQuery()
+    let id: String
+    let title: String
+    var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(title)") }
+    init(_ choice: WidgetInstanceChoice) { id = choice.id; title = choice.title }
+}
+
+struct WidgetInstanceQuery: EntityQuery {
+    // Depend only on other parameters: a query that depends on its own parameter
+    // leaves the configuration screen without options.
+    @IntentParameterDependency<SelectWidgetIntent>(\.$widget) var widget
+    func entities(for identifiers: [String]) async throws -> [WidgetInstanceEntity] {
+        try identifiers.map { WidgetInstanceEntity(try WidgetInstancePicker.choice(for: $0, in: store)) }
+    }
+    func suggestedEntities() async throws -> [WidgetInstanceEntity] {
+        try WidgetInstancePicker.choices(for: widget?.widget.id, in: store).map(WidgetInstanceEntity.init)
+    }
+    func defaultResult() async -> WidgetInstanceEntity? {
+        (try? WidgetInstancePicker.defaultChoice(in: store)).map(WidgetInstanceEntity.init)
+    }
+}
+```
+
+`choices(for:in:)` offers the shared state, each existing instance and "New".
+`defaultChoice(in:)` gives each newly placed widget a new instance with
+`perWidgetState`, and nothing without it, which hides the row. Use an entity
+for the instance, not a `String` parameter: a string default shows its raw id.
+If the system reuses one default for several placements, those widgets share
+until a different instance is chosen. A picker that stores one document id, such as a
+`String` parameter, can use `WidgetInstancePicker.documents(in:)` instead. Its
+values are addresses, and without `perWidgetState` it lists plain documents.
+
+The demo turns all of this on or off with `Demo.perWidgetState` in
+[Services.swift](Examples/WidgetDemo/Shared/Services.swift). Keep one intent type
+for the kind whichever way the switch is set: a placed widget saved with a
+different intent type than the kind now uses draws only a placeholder. WidgetKit keeps the
+settings each placed widget was added with, so if you change the perWidgetState boolean,
+remove and add Display widgets again to gain or lose the row. A widget that keeps
+the row after the switch goes off is offered only Shared there, which is what it
+uses anyway. Its row shows its old title until Shared is picked, because WidgetKit
+keeps a widget's titles.
 
 ## Download format
 

@@ -1,3 +1,4 @@
+import AppIntents
 import CoreFoundation
 import CoreLocation
 import Foundation
@@ -100,9 +101,9 @@ final class DemoTests: XCTestCase {
         for key in ["counter", "travel", "subway"] {
             let program = try loadProgram(key)
             switch key {
-            case "counter": XCTAssertEqual(program.revision, 5)
-            case "travel": XCTAssertEqual(program.revision, 4)
-            default: XCTAssertEqual(program.revision, 8)
+            case "counter": XCTAssertEqual(program.revision, 6)
+            case "travel": XCTAssertEqual(program.revision, 5)
+            default: XCTAssertEqual(program.revision, 9)
             }
             if key == "subway" {
                 let functions = try await ProgramScript.functionNames(in: program.files.actions)
@@ -123,7 +124,7 @@ final class DemoTests: XCTestCase {
 
     func testSubwayRevision4PreservesSavedColumnsUntilRefresh() throws {
         let program = try loadProgram("subway")
-        XCTAssertEqual(program.revision, 8)
+        XCTAssertEqual(program.revision, 9)
         let runtime = try WidgetRuntime(program: program, language: .kit())
         let now = Date.now
         let trains: [[String: Any]] = (0..<16).map { index in
@@ -170,6 +171,50 @@ final class DemoTests: XCTestCase {
             }
             XCTAssertEqual(tree.dividerCount, family == .medium ? 1 : 0)
         }
+    }
+
+    func testInstancePickersFollowPerWidgetState() throws {
+        let url = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString + ".sqlite")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let program = try loadProgram("counter")
+        let defaults = try WidgetRuntime(program: program, language: .kit()).defaults
+        let document = try WidgetStore(url: url, account: "copies")
+            .install(program, digest: "d", defaults: defaults) { $0 }
+        func values(_ collection: IntentItemCollection<String>) -> [[String]] {
+            collection.sections.map { $0.items.map(\.value) }
+        }
+
+        let shared = try WidgetStore(url: url, account: "copies")
+        XCTAssertEqual(values(try WidgetInstancePicker.documents(in: shared)), [[document.id]])
+        XCTAssertEqual(try WidgetInstancePicker.choices(for: document.id, in: shared),
+                       [WidgetInstanceChoice(id: WidgetInstancePicker.sharedInstance, title: "Shared")])
+        XCTAssertTrue(try WidgetInstancePicker.choices(for: nil, in: shared).isEmpty)
+        // A widget placed while the option was on keeps its row; without the option it reads Shared.
+        XCTAssertEqual(try WidgetInstancePicker.choice(for: "unknown", in: shared).title, "Shared")
+
+        let perWidget = try WidgetStore(url: url, account: "copies", perWidgetState: true)
+        let unsaved = try XCTUnwrap(try perWidget.document(id: WidgetStore.address(document: document.id, instance: "a")))
+        let copy = try perWidget.save(unsaved.state, for: unsaved)
+        let copies = try WidgetInstancePicker.choices(for: document.id, in: perWidget)
+        XCTAssertEqual(copies.map(\.title), ["Shared", "Counter 1", "New"])
+        XCTAssertEqual(Array(copies.map(\.id).prefix(2)), [WidgetInstancePicker.sharedInstance, "a"])
+        XCTAssertNotEqual(copies[2].id, try WidgetInstancePicker.choices(for: document.id, in: perWidget)[2].id)
+        // A selected new instance is offered again until it exists, so it shows as selected.
+        XCTAssertEqual(try WidgetInstancePicker.choices(for: document.id, current: "b", in: perWidget).last,
+                       WidgetInstanceChoice(id: "b", title: "New"))
+        XCTAssertEqual(try WidgetInstancePicker.choices(for: document.id, current: "a", in: perWidget).last?.title, "New")
+        XCTAssertNotEqual(try WidgetInstancePicker.choices(for: document.id, current: "a", in: perWidget).last?.id, "a")
+        XCTAssertTrue(try WidgetInstancePicker.choices(for: nil, in: perWidget).isEmpty)
+        XCTAssertEqual(try WidgetInstancePicker.choice(for: "a", in: perWidget).title, "Counter 1")
+        XCTAssertEqual(try WidgetInstancePicker.choice(for: "", in: perWidget).title, "Shared")
+        XCTAssertEqual(try WidgetInstancePicker.choice(for: "unknown", in: perWidget).title, "New")
+        XCTAssertEqual(WidgetInstancePicker.newInstance().title, "New")
+        XCTAssertNil(WidgetInstancePicker.defaultChoice(in: shared))
+        XCTAssertEqual(WidgetInstancePicker.defaultChoice(in: perWidget)?.title, "New")
+
+        let addresses = try XCTUnwrap(values(try WidgetInstancePicker.documents(in: perWidget)).first)
+        XCTAssertEqual(Array(addresses.prefix(2)), [document.id, copy.id])
+        XCTAssertEqual(WidgetStore.components(of: addresses[2]).document, document.id)
     }
 
     func testExampleUpgradesKeepInstalledState() async throws {
@@ -263,7 +308,7 @@ final class DemoTests: XCTestCase {
               let largeColumns = result["largeColumns"]?.arrayValue else {
             return XCTFail("The example action did not return subway state.")
         }
-        XCTAssertEqual(program.revision, 8)
+        XCTAssertEqual(program.revision, 9)
         XCTAssertEqual(station, "Nostrand Av")
         XCTAssertEqual(lines.compactMap { $0["route"]?.stringValue }, ["A", "C"])
         XCTAssertEqual(groups.compactMap { $0["directionId"] }, [false, true])

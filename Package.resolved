@@ -1,0 +1,24 @@
+{
+  "originHash" : "71931e4289fff04ebced28eb3ddb533522e53c1b49945efdb5e7c601ee04549a",
+  "pins" : [
+    {
+      "identity" : "openui",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/winstondu/openui.git",
+      "state" : {
+        "branch" : "winston/widgetkit-simplify",
+        "revision" : "35e22c0023d6ff50e589bc8aeabfcc1de90f3342"
+      }
+    },
+    {
+      "identity" : "swift-syntax",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/swiftlang/swift-syntax.git",
+      "state" : {
+        "revision" : "050f1a346fbbac0ca2cfb15a95274f7bd1cf0ccf",
+        "version" : "604.0.0"
+      }
+    }
+  ],
+  "version" : 3
+}

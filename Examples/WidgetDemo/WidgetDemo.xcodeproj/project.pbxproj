@@ -3,7 +3,7 @@
 	archiveVersion = 1;
 	classes = {
 	};
-	objectVersion = 77;
+	objectVersion = 63;
 	objects = {
 
 /* Begin PBXBuildFile section */
@@ -20,17 +20,17 @@
 		4BDBEFF0E82C0BD494631FB2 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 9BE1CA2F7CD41A1E7F0AC4D6 /* Assets.xcassets */; };
 		5F1A2B3C4D5E6F7081920314 /* ProgramSnapshotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E0F1A2B3C4D5E6F70819203 /* ProgramSnapshotTests.swift */; };
 		6559321C06EA93CEB6E3C75D /* IconButtonSnapshotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75DB3079E65EFE77B8ADA875 /* IconButtonSnapshotTests.swift */; };
+		7C3118629B96035AE60FA3A1 /* CatalogBrowser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E37A97D8AF5A01DB41BCF12 /* CatalogBrowser.swift */; };
 		9A83BFEBB6196D48957DED0D /* DeviceLocation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86AC774C4C26A1BFFAC9F3BC /* DeviceLocation.swift */; };
 		9CC6160D9E5E3B5360D82366 /* Programs in Resources */ = {isa = PBXBuildFile; fileRef = 6C11F651B5A7773A05609F6C /* Programs */; };
 		A00E9DA36C247E0162653976 /* WidgetDemo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54962A13D0E2A0AC8DAEC2B7 /* WidgetDemo.swift */; };
-		7C3118629B96035AE60FA3A1 /* CatalogBrowser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E37A97D8AF5A01DB41BCF12 /* CatalogBrowser.swift */; };
-		DAE39AFD884A9D1712642C8F /* CatalogBrowser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E37A97D8AF5A01DB41BCF12 /* CatalogBrowser.swift */; };
 		B6C5D94A11F77CC2AA4AD435 /* Services.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD54558670048AD61C42D36B /* Services.swift */; };
 		C8F7B7A37BA4F1A932E18EB4 /* Services.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD54558670048AD61C42D36B /* Services.swift */; };
 		C914F9442F0D966A2C699641 /* WidgetExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 4A66C86AF039A31AE11265DB /* WidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		CF1F3AEDAE0641577B1731CD /* Icon.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 4D0A122239D79D59658F0A6D /* Icon.xcassets */; };
 		CFDCC0F4ED46CA3F82142C8C /* WidgetIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA4A02A8DA8FF8BC90F31B49 /* WidgetIntents.swift */; };
 		D9800D1112EB4C8A850DBA9F /* DeviceLocation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86AC774C4C26A1BFFAC9F3BC /* DeviceLocation.swift */; };
+		DAE39AFD884A9D1712642C8F /* CatalogBrowser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E37A97D8AF5A01DB41BCF12 /* CatalogBrowser.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -65,10 +65,9 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
-		0305597837379F42577F4162 /* WidgetDemo.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = WidgetDemo.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		9E37A97D8AF5A01DB41BCF12 /* CatalogBrowser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CatalogBrowser.swift; sourceTree = "<group>"; };
+		0305597837379F42577F4162 /* WidgetDemo.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = WidgetDemo.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		189814279529EE0C331AEF22 /* Console.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Console.swift; sourceTree = "<group>"; };
-		4A66C86AF039A31AE11265DB /* WidgetExtension.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = WidgetExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		4A66C86AF039A31AE11265DB /* WidgetExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = WidgetExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		4D0A122239D79D59658F0A6D /* Icon.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Icon.xcassets; sourceTree = "<group>"; };
 		54962A13D0E2A0AC8DAEC2B7 /* WidgetDemo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetDemo.swift; sourceTree = "<group>"; };
 		636A6BE84FADEC4EC4D14C4A /* DynamicWidgetKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = DynamicWidgetKit; path = ../..; sourceTree = SOURCE_ROOT; };
@@ -80,6 +79,7 @@
 		86AC774C4C26A1BFFAC9F3BC /* DeviceLocation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceLocation.swift; sourceTree = "<group>"; };
 		9BE1CA2F7CD41A1E7F0AC4D6 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		9D65B9EB24E6F06CE6120D28 /* DemoTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoTests.swift; sourceTree = "<group>"; };
+		9E37A97D8AF5A01DB41BCF12 /* CatalogBrowser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CatalogBrowser.swift; sourceTree = "<group>"; };
 		A3B2768705646BD07129AB4C /* Library.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Library.swift; sourceTree = "<group>"; };
 		AA4A02A8DA8FF8BC90F31B49 /* WidgetIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetIntents.swift; sourceTree = "<group>"; };
 		C4875850F792A60DA6E564FF /* transiter.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = transiter.json; sourceTree = "<group>"; };
@@ -288,7 +288,6 @@
 			packageReferences = (
 				542250999B14CEB4DBD70D8A /* XCLocalSwiftPackageReference "../.." */,
 			);
-			preferredProjectObjectVersion = 77;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
@@ -471,6 +470,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
+				DEVELOPMENT_TEAM = 6KR5UHZLG2;
 				INFOPLIST_FILE = "Widgets-Info.plist";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -503,6 +503,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
+				DEVELOPMENT_TEAM = 6KR5UHZLG2;
 				INFOPLIST_FILE = "Widgets-Info.plist";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -520,6 +521,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
+				DEVELOPMENT_TEAM = 6KR5UHZLG2;
 				ENABLE_APP_INTENTS_METADATA_GENERATION = NO;
 				INFOPLIST_FILE = "App-Info.plist";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -601,6 +603,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
+				DEVELOPMENT_TEAM = 6KR5UHZLG2;
 				ENABLE_APP_INTENTS_METADATA_GENERATION = NO;
 				INFOPLIST_FILE = "App-Info.plist";
 				LD_RUNPATH_SEARCH_PATHS = (
