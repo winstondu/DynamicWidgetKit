@@ -74,24 +74,35 @@ struct WidgetOptions: DynamicOptionsProvider {
     }
 }
 
+/// The Display configuration on iOS 27 and later. It keeps one type whichever way
+/// `Demo.perWidgetState` is set: WidgetKit cannot load a placed widget whose saved intent type
+/// differs from the kind's, and shows it as a placeholder. The Widget Instance row shows only when
+/// it has a value, and it gets a default only while the switch is on.
 struct SelectWidgetIntent: WidgetConfigurationIntent {
     static let title: LocalizedStringResource = "Choose a widget"
     @Parameter(title: "Widget") var widget: WidgetEntity?
-    var documentID: String? { widget?.id }
+    @Parameter(title: "Widget Instance") var instance: WidgetInstanceEntity?
+
+    // Without the option, the store ignores the instance part of the address.
+    var documentID: String? { widget.map { WidgetStore.address(document: $0.id, instance: instance?.id) } }
+
+    static var parameterSummary: some ParameterSummary {
+        When(\.$instance, .hasAnyValue) {
+            Summary {
+                \.$widget
+                \.$instance
+            }
+        } otherwise: {
+            Summary {
+                \.$widget
+            }
+        }
+    }
 }
 
 struct SelectDocumentIntent: WidgetConfigurationIntent {
     static let title: LocalizedStringResource = "Choose a widget"
     @Parameter(title: "Widget", optionsProvider: WidgetOptions()) var documentID: String?
-}
-
-/// The Display configuration used when `Demo.perWidgetState` is on: a widget plus which instance
-/// of its state this placement uses.
-struct SelectWidgetInstanceIntent: WidgetConfigurationIntent {
-    static let title: LocalizedStringResource = "Choose a widget"
-    @Parameter(title: "Widget") var widget: WidgetEntity?
-    @Parameter(title: "Widget Instance") var instance: WidgetInstanceEntity?
-    var documentID: String? { widget.map { WidgetStore.address(document: $0.id, instance: instance?.id) } }
 }
 
 /// Which instance of a widget's state a placement uses. An entity rather than a string, so a new
@@ -113,7 +124,7 @@ struct WidgetInstanceEntity: AppEntity {
 // Depends only on the Widget parameter: a query that depends on its own parameter leaves the
 // configuration screen without options.
 struct WidgetInstanceQuery: EntityQuery {
-    @IntentParameterDependency<SelectWidgetInstanceIntent>(\.$widget) var widget
+    @IntentParameterDependency<SelectWidgetIntent>(\.$widget) var widget
 
     func entities(for identifiers: [String]) async throws -> [WidgetInstanceEntity] {
         let store = try Demo.store()
@@ -125,5 +136,7 @@ struct WidgetInstanceQuery: EntityQuery {
             .map(WidgetInstanceEntity.init)
     }
 
-    func defaultResult() async -> WidgetInstanceEntity? { WidgetInstanceEntity(WidgetInstancePicker.newInstance()) }
+    func defaultResult() async -> WidgetInstanceEntity? {
+        (try? WidgetInstancePicker.defaultChoice(in: Demo.store())).map(WidgetInstanceEntity.init)
+    }
 }

@@ -305,11 +305,20 @@ drawing, so the copy has to be stored in the widget's configuration.
 `DynamicWidgetKitIntents` provides the choices for that:
 
 ```swift
-struct SelectWidgetInstanceIntent: WidgetConfigurationIntent {
+struct SelectWidgetIntent: WidgetConfigurationIntent {
     static let title: LocalizedStringResource = "Choose a widget"
     @Parameter(title: "Widget") var widget: WidgetEntity?
     @Parameter(title: "Widget Instance") var instance: WidgetInstanceEntity?
     var documentID: String? { widget.map { WidgetStore.address(document: $0.id, instance: instance?.id) } }
+
+    // The row shows only when the instance has a value; it gets one only with perWidgetState.
+    static var parameterSummary: some ParameterSummary {
+        When(\.$instance, .hasAnyValue) {
+            Summary { \.$widget; \.$instance }
+        } otherwise: {
+            Summary { \.$widget }
+        }
+    }
 }
 
 struct WidgetInstanceEntity: AppEntity {
@@ -324,19 +333,22 @@ struct WidgetInstanceEntity: AppEntity {
 struct WidgetInstanceQuery: EntityQuery {
     // Depend only on other parameters: a query that depends on its own parameter
     // leaves the configuration screen without options.
-    @IntentParameterDependency<SelectWidgetInstanceIntent>(\.$widget) var widget
+    @IntentParameterDependency<SelectWidgetIntent>(\.$widget) var widget
     func entities(for identifiers: [String]) async throws -> [WidgetInstanceEntity] {
         try identifiers.map { WidgetInstanceEntity(try WidgetInstancePicker.choice(for: $0, in: store)) }
     }
     func suggestedEntities() async throws -> [WidgetInstanceEntity] {
         try WidgetInstancePicker.choices(for: widget?.widget.id, in: store).map(WidgetInstanceEntity.init)
     }
-    func defaultResult() async -> WidgetInstanceEntity? { WidgetInstanceEntity(WidgetInstancePicker.newInstance()) }
+    func defaultResult() async -> WidgetInstanceEntity? {
+        (try? WidgetInstancePicker.defaultChoice(in: store)).map(WidgetInstanceEntity.init)
+    }
 }
 ```
 
 `choices(for:in:)` offers the shared state, each existing instance and "New".
-`defaultResult()` gives each newly placed widget a new instance. Use an entity
+`defaultChoice(in:)` gives each newly placed widget a new instance with
+`perWidgetState`, and nothing without it, which hides the row. Use an entity
 for the instance, not a `String` parameter: a string default shows its raw id.
 If the system reuses one default for several placements, those widgets share
 until a different instance is chosen. A picker that stores one document id, such as a
@@ -344,10 +356,10 @@ until a different instance is chosen. A picker that stores one document id, such
 values are addresses, and without `perWidgetState` it lists plain documents.
 
 The demo turns all of this on or off with `Demo.perWidgetState` in
-[Services.swift](Examples/WidgetDemo/Shared/Services.swift). App Intents reads
-an intent's parameters at build time, so the widget bundle chooses between an
-intent with a Widget Instance picker and one without. WidgetKit keeps the
-settings each placed widget was added with, so as a developer if you change the perWidgetState boolean,
+[Services.swift](Examples/WidgetDemo/Shared/Services.swift). Keep one intent type
+for the kind whichever way the switch is set: a placed widget saved with a
+different intent type than the kind now uses draws only a placeholder. WidgetKit keeps the
+settings each placed widget was added with, so if you change the perWidgetState boolean,
 remove and add Display widgets again to gain or lose the row. A widget that keeps
 the row after the switch goes off is offered only Shared there, which is what it
 uses anyway. Its row shows its old title until Shared is picked, because WidgetKit

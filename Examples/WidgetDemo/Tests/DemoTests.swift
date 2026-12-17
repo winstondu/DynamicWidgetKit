@@ -208,6 +208,8 @@ final class DemoTests: XCTestCase {
         XCTAssertEqual(try WidgetInstancePicker.choice(for: "", in: perWidget).title, "Shared")
         XCTAssertEqual(try WidgetInstancePicker.choice(for: "unknown", in: perWidget).title, "New")
         XCTAssertEqual(WidgetInstancePicker.newInstance().title, "New")
+        XCTAssertNil(WidgetInstancePicker.defaultChoice(in: shared))
+        XCTAssertEqual(WidgetInstancePicker.defaultChoice(in: perWidget)?.title, "New")
 
         let addresses = try XCTUnwrap(values(try WidgetInstancePicker.documents(in: perWidget)).first)
         XCTAssertEqual(Array(addresses.prefix(2)), [document.id, copy.id])

@@ -29,6 +29,12 @@ public enum WidgetInstancePicker {
     /// default shows its raw id.
     public static func newInstance() -> WidgetInstanceChoice { WidgetInstanceChoice(id: UUID().uuidString, title: newTitle) }
 
+    /// The default for a "Widget Instance" parameter: a new instance with `perWidgetState`, otherwise
+    /// none, so a summary can hide the row with `When(\.$instance, .hasAnyValue)`.
+    public static func defaultChoice(in store: WidgetStore) -> WidgetInstanceChoice? {
+        store.perWidgetState ? newInstance() : nil
+    }
+
     /// Choices for a "Widget Instance" parameter shown next to a document picker: the shared state, each
     /// existing instance of `documentID`, and a new one. Empty without a document. Without
     /// `perWidgetState`, only the shared state, for a widget placed while the option was on.
